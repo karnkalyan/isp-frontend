@@ -11,6 +11,16 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "react-hot-toast"
 import { Save, Loader2, Upload, AlertTriangle, Database } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 import { apiRequest, buildApiAssetUrl } from "@/lib/api"
 
@@ -187,6 +197,12 @@ export function SystemSettings() {
 
   const [syncingRadius, setSyncingRadius] = useState(false)
   const [deduplicatingRadius, setDeduplicatingRadius] = useState(false)
+  const [dedupPreview, setDedupPreview] = useState<{
+    totalDuplicatesFound: number
+    radcheck: number
+    radusergroup: number
+    radgroupreply: number
+  } | null>(null)
 
   const handleDeduplicateRadius = async () => {
     setDeduplicatingRadius(true)
@@ -200,15 +216,23 @@ export function SystemSettings() {
         toast.success("No duplicate RADIUS entries found.")
         return
       }
-      const confirmed = window.confirm(
-        `Found ${totalFound} older duplicate RADIUS rows:\n` +
-        `• radcheck: ${preview?.radcheck?.duplicatesFound || 0}\n` +
-        `• radusergroup: ${preview?.radusergroup?.duplicatesFound || 0}\n` +
-        `• radgroupreply: ${preview?.radgroupreply?.duplicatesFound || 0}\n\n` +
-        `Keep the latest row for each user/group and delete all older duplicates?`
-      )
-      if (!confirmed) return
+      setDedupPreview({
+        totalDuplicatesFound: totalFound,
+        radcheck: Number(preview?.radcheck?.duplicatesFound || 0),
+        radusergroup: Number(preview?.radusergroup?.duplicatesFound || 0),
+        radgroupreply: Number(preview?.radgroupreply?.duplicatesFound || 0),
+      })
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to check RADIUS duplicates")
+    } finally {
+      setDeduplicatingRadius(false)
+    }
+  }
 
+  const handleConfirmDeduplicateRadius = async () => {
+    setDedupPreview(null)
+    setDeduplicatingRadius(true)
+    try {
       const res = await apiRequest<any>("/services/radius/deduplicate", {
         method: "POST",
         body: JSON.stringify({ dryRun: false })
@@ -1453,6 +1477,31 @@ export function SystemSettings() {
           </div>
         </CardContainer>
       </div>
+
+      <AlertDialog open={!!dedupPreview} onOpenChange={(open) => { if (!open) setDedupPreview(null) }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clean Older Duplicate RADIUS Rows?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>Found <strong>{dedupPreview?.totalDuplicatesFound || 0}</strong> older duplicate RADIUS rows:</p>
+                <ul className="list-disc pl-5 space-y-1">
+                  <li><code>radcheck</code>: {dedupPreview?.radcheck || 0}</li>
+                  <li><code>radusergroup</code>: {dedupPreview?.radusergroup || 0}</li>
+                  <li><code>radgroupreply</code>: {dedupPreview?.radgroupreply || 0}</li>
+                </ul>
+                <p>The latest row (highest ID) for each user/group will be kept and all older duplicates will be deleted.</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmDeduplicateRadius}>
+              Delete Older Duplicates
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

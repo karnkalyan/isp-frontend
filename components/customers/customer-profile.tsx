@@ -4589,7 +4589,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     <span className="font-medium">{customer.subscribedPkg.packageName}</span>
                   </div>
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Package Price:</span>
+                    <span className="text-muted-foreground">Package Price (Renewal W/ Tax):</span>
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                      {formatPrice((customer.subscribedPkg as any).renewAmountWithTax ?? customer.subscribedPkg.price)}
+                    </span>
+                  </div>
+                  {(customer.subscribedPkg as any).initialTotalWithTax != null && (
+                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                      <span className="text-muted-foreground">Initial Total (W/ Tax):</span>
+                      <span className="font-medium">{formatPrice((customer.subscribedPkg as any).initialTotalWithTax)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <span className="text-muted-foreground">Base Price (Excl. Tax):</span>
                     <span className="font-medium">{formatPrice(customer.subscribedPkg.price)}</span>
                   </div>
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
