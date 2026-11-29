@@ -57,7 +57,7 @@ type LogItem = {
     message: string
 }
 
-type TabType = "branches" | "plans" | "packages" | "leads" | "customers" | "olts"
+type TabType = "branches" | "plans" | "packages" | "leads" | "customers" | "olts" | "users"
 
 const INTERNET_PLAN_CSV_EXAMPLE = [
     "Plan Name,Plan Code,Service,NAS Type,Priority,Package Type,Connection Type,Download Speed (Mbps),Upload Speed (Mbps),INT Upload,FIR Download,Local Upload,Local Download,Organization,Branch,Allow Rename,FUP Apply,Is FUP Package,Only Renewal,Popular,High Priority,FUP Limit (GB),Apply Framed Pool,Framed Pool Value,Vendor-Specific Profiles,Custom Radius Attributes,Description",
@@ -123,7 +123,7 @@ function ImportHubContent() {
     const router = useRouter()
 
     const paramType = searchParams ? (searchParams.get("type") as TabType) : "branches"
-    const initialType: TabType = ["branches", "plans", "packages", "leads", "customers", "olts"].includes(paramType)
+    const initialType: TabType = ["branches", "plans", "packages", "leads", "customers", "olts", "users"].includes(paramType)
         ? paramType
         : "branches"
 
@@ -380,6 +380,7 @@ function ImportHubContent() {
             else if (activeTab === "leads") endpoint = "/import/leads"
             else if (activeTab === "customers") endpoint = "/import/customers"
             else if (activeTab === "olts") endpoint = "/import/olts"
+            else if (activeTab === "users") endpoint = "/import/users"
 
             const BATCH_SIZE = 50
             const totalRows = parsedRows.length
@@ -591,6 +592,13 @@ function ImportHubContent() {
                         >
                             <Server className="h-4 w-4" />
                             OLTs & PON
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="users"
+                            className="gap-2 py-2.5 data-[state=active]:bg-indigo-600 data-[state=active]:text-white font-semibold rounded-lg text-xs sm:text-sm"
+                        >
+                            <Users className="h-4 w-4" />
+                            Users & Staff
                         </TabsTrigger>
                     </TabsList>
 
@@ -1864,6 +1872,53 @@ function ImportHubContent() {
                                     </div>
                                 </CardContainer>
                             </div>
+                        </div>
+                    </TabsContent>
+
+                    {/* ================= 7. USERS & STAFF TAB ================= */}
+                    <TabsContent value="users" className="space-y-6 mt-6">
+                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div className="lg:col-span-2 space-y-6">
+                                <CardContainer
+                                    title="Upload Users & Field Staff"
+                                    description="Creates Organizations & Branches from Excel, links multi-branch access, and sets default password (arrownet123)"
+                                >
+                                    <div className="space-y-5">
+                                        <div className="border-2 border-dashed border-border hover:border-indigo-500/50 transition-colors rounded-xl p-8 text-center bg-muted/20">
+                                            <input
+                                                type="file"
+                                                id="users-file-input"
+                                                className="hidden"
+                                                accept=".xlsx,.xls,.csv,.json"
+                                                onChange={handleFileUpload}
+                                            />
+                                            <label
+                                                htmlFor="users-file-input"
+                                                className="cursor-pointer flex flex-col items-center gap-3"
+                                            >
+                                                <div className="h-12 w-12 rounded-full bg-indigo-500/10 flex items-center justify-center text-indigo-500">
+                                                    <Upload className="h-6 w-6" />
+                                                </div>
+                                                <div>
+                                                    <p className="font-semibold text-sm">
+                                                        {fileName ? `Selected: ${fileName}` : "Click to upload Users & Staff Excel (.xlsx / .csv)"}
+                                                    </p>
+                                                    <p className="text-xs text-muted-foreground mt-1">
+                                                        Columns: Name, Username, Email, Password, Mobile, Role, Org Name, Org Branch
+                                                    </p>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </CardContainer>
+                            </div>
+                            <CardContainer title="Import Notes" description="User & Branch Mapping">
+                                <div className="text-xs text-muted-foreground space-y-2">
+                                    <p>• Default password is <code>arrownet123</code> if Password is blank.</p>
+                                    <p>• Missing Organizations (<code>Org Name</code>) and Branches (<code>Org Branch</code>) are auto-created.</p>
+                                    <p>• Comma-separated branches in <code>Org Branch</code> are all linked to the user.</p>
+                                </div>
+                            </CardContainer>
                         </div>
                     </TabsContent>
                 </Tabs>
