@@ -41,7 +41,9 @@ interface PackageOption {
 interface BranchOption {
   id: number
   name: string
+  code?: string
   parentId?: number | null
+  parent?: { id: number; name: string } | null
 }
 
 export interface CustomerFiltersProps {
@@ -180,12 +182,39 @@ export function CustomerFilters({
     new Map(branches.map((b) => [String(b.id), b])).values()
   )
 
+  const toDisambiguatedOptions = (items: BranchOption[]) => {
+    const nameCounts = new Map<string, number>()
+    for (const b of items) {
+      const key = b.name.trim().toLowerCase()
+      nameCounts.set(key, (nameCounts.get(key) || 0) + 1)
+    }
+
+    return [...items]
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id)
+      .map((b) => {
+        const isDuplicateName = (nameCounts.get(b.name.trim().toLowerCase()) || 0) > 1
+        const details: string[] = []
+        if (isDuplicateName) {
+          if (b.parent?.name && currentFilters.organizationId === "all") {
+            details.push(`Org: ${b.parent.name}`)
+          }
+          if (b.code) {
+            details.push(`Code: ${b.code}`)
+          } else {
+            details.push(`ID: ${b.id}`)
+          }
+        }
+        return {
+          value: String(b.id),
+          label: b.name,
+          ...(details.length > 0 ? { description: details.join(" • ") } : {}),
+        }
+      })
+  }
+
   const organizationOptions = [
     { value: "all", label: "All Organizations" },
-    ...uniqueBranches
-      .filter((b) => !b.parentId)
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((b) => ({ value: String(b.id), label: b.name })),
+    ...toDisambiguatedOptions(uniqueBranches.filter((b) => !b.parentId)),
   ]
 
   const filteredBranchList = (() => {
@@ -197,9 +226,7 @@ export function CustomerFilters({
 
   const branchOptions = [
     { value: "all", label: "All Branches" },
-    ...filteredBranchList
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((b) => ({ value: String(b.id), label: b.name })),
+    ...toDisambiguatedOptions(filteredBranchList),
   ]
 
   const packageOptions = [
