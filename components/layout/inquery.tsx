@@ -308,12 +308,18 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
     const handleAsteriskCallEvent = (event: any) => {
       const payload = event?.data || event
-      const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || '')
-      const called = String(payload?.called || payload?.to || payload?.Exten || '')
-      const channel = String(payload?.channel || '')
+      const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || '').trim()
+      const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || '').trim()
+      const channel = String(payload?.channel || payload?.Channel || '').trim()
+      const channel2 = String(payload?.channel2 || payload?.Channel2 || '').trim()
 
       if (!assignedExtension) return
-      const isForMe = caller === assignedExtension || called === assignedExtension || channel.includes(`/${assignedExtension}`)
+      const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([@:-]|$)`)
+      const isForMe =
+        caller === assignedExtension ||
+        called === assignedExtension ||
+        extRegex.test(channel) ||
+        extRegex.test(channel2)
       if (!isForMe) return
 
       setActivePBX("asterisk")

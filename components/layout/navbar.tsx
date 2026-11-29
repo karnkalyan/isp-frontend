@@ -17,6 +17,7 @@ import { InquiryDialog } from "@/components/layout/inquery";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/api";
+import { getDefaultVoipProvider } from "@/lib/voip";
 import { useWebSocket } from "@/contexts/WebSocketContext";
 
 interface NavbarProps {
@@ -31,7 +32,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [inquiryDialogOpen, setInquiryDialogOpen] = useState(false);
   const [activeCallsCount, setActiveCallsCount] = useState(0);
-  const [yeastarConfigured, setYeastarConfigured] = useState(false);
+  const [voipConfigured, setVoipConfigured] = useState(false);
+  const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk">("yeastar");
   const { user } = useAuth();
   const { on } = useWebSocket();
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
@@ -63,42 +65,73 @@ export function Navbar({ onMenuClick }: NavbarProps) {
     // Customer accounts never use the PBX controls. Avoid probing Yeastar from
     // every customer portal page (including the dashboard and chat).
     if (isCustomer) {
-      setYeastarConfigured(false);
+      setVoipConfigured(false);
       setActiveCallsCount(0);
       return;
     }
     let alive = true;
-    const checkYeastarStatus = async () => {
+    const checkVoipStatus = async (): Promise<{ configured: boolean; provider: "yeastar" | "asterisk" }> => {
       try {
-        const status = await apiRequest<any>("/yeaster/status", { method: "GET", suppressToast: true });
-        const configured = Boolean(status?.configured || status?.isActive || status?.enabled);
-        if (alive) setYeastarConfigured(configured);
-        return configured;
+        const preferred = await getDefaultVoipProvider().catch(() => null);
+        const [yeastarRes, asteriskRes] = await Promise.allSettled([
+          apiRequest<any>("/yeaster/status", { method: "GET", suppressToast: true }),
+          apiRequest<any>("/asterisk/status", { method: "GET", suppressToast: true }),
+        ]);
+        const yeastarOk =
+          yeastarRes.status === "fulfilled" &&
+          Boolean(yeastarRes.value?.configured || yeastarRes.value?.isActive || yeastarRes.value?.enabled);
+        const asteriskOk =
+          asteriskRes.status === "fulfilled" &&
+          Boolean(
+            asteriskRes.value?.configured ||
+            asteriskRes.value?.isActive ||
+            asteriskRes.value?.enabled ||
+            asteriskRes.value?.connected ||
+            asteriskRes.value?.amiConnected
+          );
+
+        const configured = yeastarOk || asteriskOk || Boolean(assignedExtension);
+        let provider: "yeastar" | "asterisk" = preferred || "yeastar";
+        if (provider === "yeastar" && !yeastarOk && asteriskOk) provider = "asterisk";
+        if (provider === "asterisk" && !asteriskOk && yeastarOk) provider = "yeastar";
+
+        if (alive) {
+          setVoipConfigured(configured);
+          setVoipProvider(provider);
+        }
+        return { configured, provider };
       } catch {
-        if (alive) setYeastarConfigured(false);
-        return false;
+        const fallbackConfigured = Boolean(assignedExtension);
+        if (alive) setVoipConfigured(fallbackConfigured);
+        return { configured: fallbackConfigured, provider: voipProvider };
       }
     };
 
-    const checkActiveCalls = async (configured = yeastarConfigured) => {
+    const checkActiveCalls = async (configured = voipConfigured, provider = voipProvider) => {
       if (!configured || !assignedExtension) {
         setActiveCallsCount(0);
         return;
       }
       try {
-        const response = await apiRequest<any>(`/yeaster/calls/my-extension`, { method: "GET", suppressToast: true });
+        const endpoint = provider === "asterisk" ? "/asterisk/calls/my-extension" : "/yeaster/calls/my-extension";
+        let response = await apiRequest<any>(endpoint, { method: "GET", suppressToast: true }).catch(() => null);
+        if (!response?.data?.calllist?.length) {
+          const fallbackEndpoint = provider === "asterisk" ? "/yeaster/calls/my-extension" : "/asterisk/calls/my-extension";
+          const fb = await apiRequest<any>(fallbackEndpoint, { method: "GET", suppressToast: true }).catch(() => null);
+          if (fb?.data?.calllist?.length) response = fb;
+        }
         const count = (response?.data?.calllist || []).reduce(
           (total: number, item: any) => total + (item.numbercalls?.length || 0),
           0
         );
-        setActiveCallsCount(count);
+        if (alive) setActiveCallsCount(count);
       } catch (error) {
         console.error("Failed to fetch active calls:", error);
-        setActiveCallsCount(0);
+        if (alive) setActiveCallsCount(0);
       }
     };
 
-    checkYeastarStatus().then((configured) => checkActiveCalls(configured));
+    checkVoipStatus().then(({ configured, provider }) => checkActiveCalls(configured, provider));
 
     const handleCallEvent = (event: any) => {
       const eventType = String(event?.eventType || event?.data?.event || "").toLowerCase();
@@ -112,7 +145,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
         String(member.outbound?.from || "") === assignedExtension ||
         String(member.outbound?.to || "") === assignedExtension
       );
-      if (!yeastarConfigured || !isForMe) return;
+      if (!isForMe) return;
 
       const statuses = members.flatMap((member: any) => [
         member.ext?.memberstatus,
@@ -121,19 +154,62 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       ].filter(Boolean));
       const ended = eventType === "newcdr" || statuses.some((status: string) => String(status).toUpperCase() === "BYE");
       setActiveCallsCount(prev => ended ? Math.max(0, prev - 1) : Math.max(1, prev));
+      setVoipProvider("yeastar");
+      setVoipConfigured(true);
       setInquiryDialogOpen(true);
-      checkActiveCalls();
+      checkActiveCalls(true, "yeastar");
+    };
+
+    const matchesAsteriskExtension = (payload: any) => {
+      if (!assignedExtension) return false;
+      const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim();
+      const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim();
+      const channel = String(payload?.channel || payload?.Channel || "").trim();
+      const channel2 = String(payload?.channel2 || payload?.Channel2 || "").trim();
+      const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([@:-]|$)`);
+      return (
+        caller === assignedExtension ||
+        called === assignedExtension ||
+        extRegex.test(channel) ||
+        extRegex.test(channel2)
+      );
+    };
+
+    const handleAsteriskCallEvent = (event: any, ended = false) => {
+      const payload = event?.data || event || {};
+      if (!matchesAsteriskExtension(payload)) return;
+
+      setVoipProvider("asterisk");
+      setVoipConfigured(true);
+      setActiveCallsCount(prev => ended ? Math.max(0, prev - 1) : Math.max(1, prev));
+      setInquiryDialogOpen(true);
+      checkActiveCalls(true, "asterisk");
     };
 
     const unsubscribeStatus = on("yeastar.call.status", handleCallEvent);
     const unsubscribeEvent = on("yeastar.event", handleCallEvent);
+    const unsubscribeAstStart = on("asterisk.call.start", (e: any) => handleAsteriskCallEvent(e, false));
+    const unsubscribeAstAnswer = on("asterisk.call.answered", (e: any) => handleAsteriskCallEvent(e, false));
+    const unsubscribeAstEnd = on("asterisk.call.end", (e: any) => handleAsteriskCallEvent(e, true));
+    const unsubscribeAstGeneric = on("asterisk.event", (e: any) => {
+      const evName = String(e?.eventType || e?.Event || "").toLowerCase();
+      if (["newchannel", "newstate", "bridgeenter", "bridge"].includes(evName)) {
+        handleAsteriskCallEvent(e, false);
+      } else if (evName === "hangup") {
+        handleAsteriskCallEvent(e, true);
+      }
+    });
 
     return () => {
       alive = false;
       unsubscribeStatus();
       unsubscribeEvent();
+      unsubscribeAstStart();
+      unsubscribeAstAnswer();
+      unsubscribeAstEnd();
+      unsubscribeAstGeneric();
     };
-  }, [on, assignedExtension, yeastarConfigured, isCustomer, user]);
+  }, [on, assignedExtension, voipConfigured, voipProvider, isCustomer, user]);
 
   const handleOpenChange = (open: boolean) => {
     setSearchModalOpen(open);
@@ -207,7 +283,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
             )}
             
             {/* Inquiry Button */}
-            {yeastarConfigured && (
+            {(voipConfigured || Boolean(assignedExtension)) && (
               <Button
                 variant="ghost"
                 size="icon"
@@ -251,7 +327,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
 
       <SearchModal open={searchModalOpen} onOpenChange={handleOpenChange} initialQuery={searchQuery} />
 
-      {yeastarConfigured && (
+      {(voipConfigured || Boolean(assignedExtension)) && (
         <InquiryDialog
           open={inquiryDialogOpen}
           onOpenChange={setInquiryDialogOpen}

@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, ChevronDown, Check, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw } from "lucide-react"
+import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
@@ -527,6 +527,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     const statusLower = status.toLowerCase()
     const variants: Record<string, string> = {
       active: "bg-green-500/10 text-green-500 border-green-500/20",
+      trial: "bg-blue-500/10 text-blue-500 border-blue-500/20",
       suspended: "bg-amber-500/10 text-amber-500 border-amber-500/20",
       inactive: "bg-red-500/10 text-red-500 border-red-500/20",
     }
@@ -953,6 +954,15 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                 <MessageSquare className="mr-2 h-4 w-4" /> Send SMS
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
+                              {String(customer.status || "").toLowerCase() === "trial" ? (
+                                <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'active')}>
+                                  <CheckCircle className="mr-2 h-4 w-4 text-green-500" /> Change to Active
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'trial')}>
+                                  <Clock className="mr-2 h-4 w-4 text-blue-500" /> Change to Trial
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSub>
                                 <DropdownMenuSubTrigger>
                                   <User className="mr-2 h-4 w-4" /> Change Status
@@ -960,6 +970,9 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                 <DropdownMenuSubContent>
                                   <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'active')}>
                                     Active
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'trial')}>
+                                    Trial
                                   </DropdownMenuItem>
                                   <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'inactive')}>
                                     Inactive

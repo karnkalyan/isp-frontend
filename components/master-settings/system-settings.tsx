@@ -139,6 +139,7 @@ export function SystemSettings() {
     allowDuplicateLeadEmail: "false",
     autoGenerateRadius: "false",
     autoGenerateCustomerLogin: "false",
+    radiusNasMode: "decentralized",
     auto_update_radius_password: false,
     // NEW: global discount settings for members
     newMemberDiscount: {
@@ -352,6 +353,7 @@ export function SystemSettings() {
             allowDuplicateLeadEmail: data.allowDuplicateLeadEmail || prev.allowDuplicateLeadEmail,
             autoGenerateRadius: data.autoGenerateRadius || prev.autoGenerateRadius,
             autoGenerateCustomerLogin: data.autoGenerateCustomerLogin || prev.autoGenerateCustomerLogin,
+            radiusNasMode: data.radiusNasMode || prev.radiusNasMode,
             auto_update_radius_password: data.auto_update_radius_password === 'true' || data.auto_update_radius_password === 'Enable' || data.autoUpdateRadiusPassword === 'true',
             newMemberDiscount: data.newMemberDiscount ? JSON.parse(data.newMemberDiscount) : prev.newMemberDiscount,
             renewalDiscount: data.renewalDiscount ? JSON.parse(data.renewalDiscount) : prev.renewalDiscount,
@@ -1445,6 +1447,27 @@ export function SystemSettings() {
                   <SelectItem value="optional">Not Required (Optional)</SelectItem>
                   <SelectItem value="branch_only">Branch Compulsory</SelectItem>
                   <SelectItem value="both">Branch &amp; Sub-Branch Compulsory</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-center justify-between rounded-lg border p-4 gap-4">
+              <div className="space-y-0.5">
+                <Label className="text-base">RADIUS NAS Architecture</Label>
+                <p className="text-xs text-muted-foreground">
+                  Central NAS (BNG) omits NAS-IP-Address on customer RADIUS provisioning; Decentralized inserts NAS-IP-Address
+                </p>
+              </div>
+              <Select
+                value={settings.radiusNasMode || "decentralized"}
+                onValueChange={(value) => updateSetting("radiusNasMode", value)}
+              >
+                <SelectTrigger className="w-[280px]">
+                  <SelectValue placeholder="Select NAS mode" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="decentralized">Decentralized NAS (Insert NAS-IP-Address)</SelectItem>
+                  <SelectItem value="centralized">Central NAS / BNG (No NAS-IP-Address)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

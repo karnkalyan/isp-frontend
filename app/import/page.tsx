@@ -1909,6 +1909,20 @@ function ImportHubContent() {
                                                 </div>
                                             </label>
                                         </div>
+
+                                        <div className="flex items-center justify-between pt-2">
+                                            <p className="text-xs font-medium text-muted-foreground">
+                                                {parsedRows.length > 0 ? `✅ ${parsedRows.length} Users & Staff ready for import` : "No file loaded yet"}
+                                            </p>
+                                            <Button
+                                                onClick={handleExecuteImport}
+                                                disabled={loading || parsedRows.length === 0}
+                                                className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-6"
+                                            >
+                                                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Users className="h-4 w-4" />}
+                                                Start Users & Staff Import
+                                            </Button>
+                                        </div>
                                     </div>
                                 </CardContainer>
                             </div>

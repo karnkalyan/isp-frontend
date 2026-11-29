@@ -665,42 +665,34 @@ export function DisconnectSessionManagement() {
     setSelectedRecipients([])
     try {
       const endpoint = "/customer"
-      const params = new URLSearchParams({ limit: "all" })
+      const params = new URLSearchParams({
+        limit: "all",
+        skipSessions: "true",
+        light: "true",
+      })
       if (filters.status !== "all") params.append("status", filters.status)
       if (filters.oltId !== "all") params.append("oltId", filters.oltId)
       if (filters.oltPort) params.append("oltPort", filters.oltPort)
       if (filters.splitterId !== "all") params.append("splitterId", filters.splitterId)
-      if (selectedBranches.length === 1 && selectedHeadOffices.length === 0 && selectedSubBranches.length === 0) {
-        params.append("branchId", String(selectedBranches[0]))
+      const scopedBranchIds = getSelectedBranchScope()
+      if (scopedBranchIds.size > 0) {
+        params.append("branchIds", Array.from(scopedBranchIds).join(","))
       }
-      if (selectedSubBranches.length === 1) {
-        params.append("subBranchId", String(selectedSubBranches[0]))
+      if (selectedPackages.length > 0) {
+        params.append("planIds", selectedPackages.join(","))
       }
-      if (selectedPackages.length === 1) {
-        params.append("planId", String(selectedPackages[0]))
+      if (selectedPools.length > 0) {
+        params.append("poolNames", selectedPools.join(","))
       }
       if (debouncedFullAddressKeywords.length > 0) {
         params.append("area", debouncedFullAddressKeywords.join(","))
       }
 
       const res = await apiRequest<any>(`${endpoint}?${params.toString()}`)
-      const sessionsRes = await apiRequest<any>("/customer/sessions?limit=10000").catch(() => null)
-      const sessionRows = Array.isArray(sessionsRes)
-        ? sessionsRes
-        : (sessionsRes?.sessions || sessionsRes?.data?.sessions || sessionsRes?.data || [])
-      const sessionMap: Record<string, any> = {}
-      if (Array.isArray(sessionRows)) {
-        sessionRows.forEach((session: any) => {
-          const key = String(session.username || session.userName || session.user_name || "").toLowerCase()
-          if (key) sessionMap[key] = session
-        })
-      }
-      setActiveSessionByUsername(sessionMap)
       const raw = Array.isArray(res) ? res : (res?.data || [])
 
-      // Filter locally so Head Office selection includes every nested branch below it.
+      // Filter locally only if needed as fallback
       let filteredRaw = raw
-      const scopedBranchIds = getSelectedBranchScope()
 
       if (scopedBranchIds.size > 0) {
         filteredRaw = filteredRaw.filter((item: any) => {
@@ -763,7 +755,7 @@ export function DisconnectSessionManagement() {
     } finally {
       setLoading(false)
     }
-  }, [filters.status, filters.oltId, filters.oltPort, filters.splitterId, getSelectedBranchScope, debouncedFullAddressKeywords])
+  }, [filters.status, filters.oltId, filters.oltPort, filters.splitterId, selectedPackages, selectedPools, getSelectedBranchScope, debouncedFullAddressKeywords])
 
   // Debounced trigger for reloading recipient list ONLY when a filter is active
   useEffect(() => {
