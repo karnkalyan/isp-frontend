@@ -114,12 +114,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       }
       try {
         const endpoint = provider === "asterisk" ? "/asterisk/calls/my-extension" : "/yeaster/calls/my-extension";
-        let response = await apiRequest<any>(endpoint, { method: "GET", suppressToast: true }).catch(() => null);
-        if (!response?.data?.calllist?.length) {
-          const fallbackEndpoint = provider === "asterisk" ? "/yeaster/calls/my-extension" : "/asterisk/calls/my-extension";
-          const fb = await apiRequest<any>(fallbackEndpoint, { method: "GET", suppressToast: true }).catch(() => null);
-          if (fb?.data?.calllist?.length) response = fb;
-        }
+        const response = await apiRequest<any>(endpoint, { method: "GET", suppressToast: true }).catch(() => null);
         const count = (response?.data?.calllist || []).reduce(
           (total: number, item: any) => total + (item.numbercalls?.length || 0),
           0

@@ -488,8 +488,8 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
         } catch (e) {}
       }
 
-      // If primary returned nothing or failed, try the other PBX
-      if (!data?.data?.calllist?.length) {
+      // Only fall back to the other PBX if no preferred PBX was configured
+      if (!data?.data?.calllist?.length && !preferredPBX) {
         const fallbackPBX: "yeastar" | "asterisk" = foundPBX === "asterisk" ? "yeastar" : "asterisk"
         try {
           const fbData = await apiRequest<InquiryResponse>(
@@ -575,24 +575,28 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       setFetchingExtensions(true)
       let extensions: Extension[] = []
 
-      // 1. Try Yeastar extensions first
-      try {
-        const data = await apiRequest<ExtensionListResponse>("/yeaster/extensions/db", {
-          method: "GET",
-          suppressToast: true,
-        })
-        if (data.success) {
-          const list = Array.isArray(data.data) ? data.data : (data.data.extlist || [])
-          extensions = list.map((extension) => ({
-            ...extension,
-            number: extension.number || extension.extensionNumber || "",
-            username: extension.username || extension.extensionName || extension.extensionNumber || ""
-          }))
-        }
-      } catch (e) {}
+      const preferredPBX = await getDefaultVoipProvider().catch(() => null)
 
-      // 2. Fallback to Asterisk extensions if Yeastar returned 0 extensions
-      if (extensions.length === 0) {
+      // 1. Try Yeastar extensions first only if preferred is not asterisk
+      if (preferredPBX !== "asterisk") {
+        try {
+          const data = await apiRequest<ExtensionListResponse>("/yeaster/extensions/db", {
+            method: "GET",
+            suppressToast: true,
+          })
+          if (data.success) {
+            const list = Array.isArray(data.data) ? data.data : (data.data.extlist || [])
+            extensions = list.map((extension) => ({
+              ...extension,
+              number: extension.number || extension.extensionNumber || "",
+              username: extension.username || extension.extensionName || extension.extensionNumber || ""
+            }))
+          }
+        } catch (e) {}
+      }
+
+      // 2. Fetch Asterisk extensions if preferred is asterisk or Yeastar returned 0 extensions
+      if (extensions.length === 0 && preferredPBX !== "yeastar") {
         try {
           const astData = await apiRequest<any>("/asterisk/extensions/db", {
             method: "GET",
