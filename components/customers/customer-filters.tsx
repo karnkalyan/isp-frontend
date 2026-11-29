@@ -176,21 +176,28 @@ export function CustomerFilters({
     currentFilters.branchId !== "all" ||
     currentFilters.connectionType !== "all"
 
+  const uniqueBranches = Array.from(
+    new Map(branches.map((b) => [String(b.id), b])).values()
+  )
+
   const organizationOptions = [
     { value: "all", label: "All Organizations" },
-    ...branches
+    ...uniqueBranches
       .filter((b) => !b.parentId)
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((b) => ({ value: String(b.id), label: b.name })),
   ]
 
+  const filteredBranchList = (() => {
+    if (currentFilters.organizationId === "all") return uniqueBranches
+    const children = uniqueBranches.filter((b) => String(b.parentId) === currentFilters.organizationId)
+    if (children.length > 0) return children
+    return uniqueBranches.filter((b) => String(b.id) === currentFilters.organizationId)
+  })()
+
   const branchOptions = [
     { value: "all", label: "All Branches" },
-    ...branches
-      .filter((b) => {
-        if (currentFilters.organizationId === "all") return true
-        return String(b.parentId) === currentFilters.organizationId || String(b.id) === currentFilters.organizationId
-      })
+    ...filteredBranchList
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((b) => ({ value: String(b.id), label: b.name })),
   ]

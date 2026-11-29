@@ -35,7 +35,8 @@ const REPORT_TYPES = [
   { value: "branches", label: "Branch Performance Statistics", description: "Download total customers, open tasks, and closed tickets per branch." },
   { value: "yeastar-logs", label: "Yeastar PBX Sync Logs", description: "Export detailed API event logs and sync audits of Yeastar VoIP Integration." },
   { value: "asterisk-logs", label: "Asterisk VoIP Call Logs", description: "Export VoIP call logs, start times, durations, trunks, and call directions." },
-  { value: "sms-logs", label: "Aakash SMS Delivery Logs", description: "Export transactional and campaign SMS transmission history and statuses." }
+  { value: "sms-logs", label: "Aakash SMS Delivery Logs", description: "Export transactional and campaign SMS transmission history and statuses." },
+  { value: "external-payments", label: "External Payments Report", description: "Export external payment logs (eSewa, Khalti, etc.) filtered by status and date." }
 ]
 
 export default function ReportsPage() {
@@ -147,9 +148,9 @@ export default function ReportsPage() {
   }
 
   // Dynamic filter visibility checks
-  const hasDateFilter = ["leads", "tasks", "tickets", "sms-logs"].includes(selectedReport)
-  const hasStatusFilter = ["leads", "customers", "tasks", "tickets", "drums", "sms-logs"].includes(selectedReport)
-  const hasBranchFilter = ["leads", "customers", "tasks", "tickets", "users"].includes(selectedReport)
+  const hasDateFilter = ["leads", "tasks", "tickets", "sms-logs", "external-payments"].includes(selectedReport)
+  const hasStatusFilter = ["leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments"].includes(selectedReport)
+  const hasBranchFilter = ["leads", "customers", "tasks", "tickets", "users", "external-payments"].includes(selectedReport)
   const hasUserFilter = ["sms-logs"].includes(selectedReport)
 
   const handleExport = (format: string) => {
@@ -293,6 +294,13 @@ export default function ReportsPage() {
                                 <SelectItem value="QUALIFIED">Qualified</SelectItem>
                                 <SelectItem value="CONVERTED">Converted</SelectItem>
                                 <SelectItem value="LOST">Lost</SelectItem>
+                              </>
+                            )}
+                            {selectedReport === "external-payments" && (
+                              <>
+                                <SelectItem value="COMPLETED">Completed</SelectItem>
+                                <SelectItem value="FAILED">Failed</SelectItem>
+                                <SelectItem value="PENDING">Pending</SelectItem>
                               </>
                             )}
                             {selectedReport === "customers" && (

@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, ChevronDown, Check, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send } from "lucide-react"
+import { MoreHorizontal, ChevronDown, Check, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
@@ -608,7 +608,18 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
 
   if (loading) {
     return (
-      <CardContainer title="Customers" description="All registered customers">
+      <CardContainer
+      title="Customers"
+      description="All registered customers"
+      actions={[
+        {
+          label: loading ? "Refreshing..." : "Refresh",
+          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters),
+          variant: "outline" as const,
+          icon: <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />,
+        },
+      ]}
+    >
         <div className="flex justify-center items-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
@@ -618,7 +629,18 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
 
   if (error) {
     return (
-      <CardContainer title="Customers" description="All registered customers">
+      <CardContainer
+      title="Customers"
+      description="All registered customers"
+      actions={[
+        {
+          label: loading ? "Refreshing..." : "Refresh",
+          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters),
+          variant: "outline" as const,
+          icon: <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />,
+        },
+      ]}
+    >
         <div className="flex flex-col items-center py-12 gap-2">
           <AlertTriangle className="h-8 w-8 text-destructive" />
           <p className="text-sm text-muted-foreground">{error}</p>
@@ -662,7 +684,18 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       variant="destructive"
       onConfirm={confirmBulkDelete}
     />
-    <CardContainer title="Customers" description="All registered customers">
+    <CardContainer
+      title="Customers"
+      description="All registered customers"
+      actions={[
+        {
+          label: loading ? "Refreshing..." : "Refresh",
+          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters),
+          variant: "outline" as const,
+          icon: <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />,
+        },
+      ]}
+    >
       {summary && (
         <div className="mb-3 flex flex-wrap items-center gap-4 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-medium text-white shadow-sm">
           <span>Total: <strong className="font-bold">{summary.total.toLocaleString()}</strong></span>
@@ -803,7 +836,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                           <div>
                             <div className="font-medium">{plan?.packagePlanDetails?.planName ?? 'N/A'}</div>
                             <div className="text-xs text-muted-foreground">
-                              {plan?.packageDuration ?? ''} • {plan?.price ? formatPrice(plan.price) : 'N/A'}
+                              {plan?.packageDuration ?? ''}
                             </div>
                             <div className="text-xs text-muted-foreground">
                               {plan?.packagePlanDetails?.downSpeed ?? 0} Mbps

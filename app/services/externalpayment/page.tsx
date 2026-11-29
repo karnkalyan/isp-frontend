@@ -51,6 +51,8 @@ export default function ExternalPaymentPage() {
   const [failedSearch, setFailedSearch] = useState("")
   const [failedPage, setFailedPage] = useState(1)
   const [failedPagination, setFailedPagination] = useState({ total: 0, totalPages: 1 })
+  const [resyncingId, setResyncingId] = useState<number | null>(null)
+  const [resyncingAll, setResyncingAll] = useState(false)
 
   // Quick Push / Recharge Tester state
   const [identifierType, setIdentifierType] = useState("all")
@@ -178,6 +180,49 @@ export default function ExternalPaymentPage() {
       setFailedLoading(false)
     }
   }, [failedPage, failedSearch])
+
+  const handleResyncSingle = async (item: any) => {
+    if (!item?.id) return
+    setResyncingId(item.id)
+    try {
+      const res = await apiRequest<any>(`/externalpayment/transactions/${item.id}/resync`, {
+        method: "POST",
+      })
+      if (res?.success) {
+        toast.success(res.message || `Resynced & renewed ${res?.data?.username || ""}`)
+        if (selectedRequest?.id === item.id) setSelectedRequest(null)
+        loadFailedLogs()
+        loadTransactions()
+      } else {
+        toast.error(res?.error || "Failed to resync external payment")
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to resync external payment")
+    } finally {
+      setResyncingId(null)
+    }
+  }
+
+  const handleResyncAllFailed = async () => {
+    setResyncingAll(true)
+    try {
+      const res = await apiRequest<any>("/externalpayment/transactions/resync-failed", {
+        method: "POST",
+        body: JSON.stringify({ limit: 200 }),
+      })
+      if (res?.success) {
+        toast.success(`Resynced ${res.succeeded || 0}/${res.total || 0} failed request(s) (${res.failed || 0} still failed)`)
+        loadFailedLogs()
+        loadTransactions()
+      } else {
+        toast.error(res?.error || "Failed to resync failed logs")
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to resync failed logs")
+    } finally {
+      setResyncingAll(false)
+    }
+  }
 
   useEffect(() => {
     loadTransactions()
@@ -526,10 +571,18 @@ export default function ExternalPaymentPage() {
                 <Button
                   variant="outline"
                   onClick={loadFailedLogs}
-                  disabled={failedLoading}
+                  disabled={failedLoading || resyncingAll}
                 >
                   <RefreshCw className={`mr-2 h-4 w-4 ${failedLoading ? "animate-spin" : ""}`} />
                   Refresh Logs
+                </Button>
+                <Button
+                  variant="default"
+                  onClick={handleResyncAllFailed}
+                  disabled={resyncingAll || failedLogs.length === 0}
+                >
+                  <RefreshCw className={`mr-2 h-4 w-4 ${resyncingAll ? "animate-spin" : ""}`} />
+                  {resyncingAll ? "Resyncing..." : "Resync All Failed"}
                 </Button>
               </div>
 
@@ -589,18 +642,33 @@ export default function ExternalPaymentPage() {
                             </Badge>
                           </td>
                           <td className="p-3 text-center">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 px-2 text-xs text-primary hover:underline"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedRequest(item)
-                              }}
-                            >
-                              <Eye className="h-3.5 w-3.5 mr-1" />
-                              View
-                            </Button>
+                            <div className="flex items-center justify-center gap-1">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-2 text-xs"
+                                disabled={resyncingId === item.id || resyncingAll}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleResyncSingle(item)
+                                }}
+                              >
+                                <RefreshCw className={`h-3.5 w-3.5 mr-1 ${resyncingId === item.id ? "animate-spin" : ""}`} />
+                                {resyncingId === item.id ? "..." : "Resync"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 px-2 text-xs text-primary hover:underline"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelectedRequest(item)
+                                }}
+                              >
+                                <Eye className="h-3.5 w-3.5 mr-1" />
+                                View
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       )
@@ -783,6 +851,19 @@ export default function ExternalPaymentPage() {
                       <pre className="p-3 bg-zinc-950 text-zinc-100 rounded-md text-xs font-mono overflow-x-auto max-h-48">
                         {JSON.stringify(selectedRequest.packageDetails, null, 2)}
                       </pre>
+                    </div>
+                  )}
+
+                  {selectedRequest.status === "FAILED" && (
+                    <div className="flex justify-end pt-2 border-t">
+                      <Button
+                        type="button"
+                        onClick={() => handleResyncSingle(selectedRequest)}
+                        disabled={resyncingId === selectedRequest.id || resyncingAll}
+                      >
+                        <RefreshCw className={`mr-2 h-4 w-4 ${resyncingId === selectedRequest.id ? "animate-spin" : ""}`} />
+                        {resyncingId === selectedRequest.id ? "Resyncing & Renewing..." : "Resync & Renew Customer"}
+                      </Button>
                     </div>
                   )}
                 </div>
