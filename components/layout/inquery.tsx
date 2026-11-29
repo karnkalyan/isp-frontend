@@ -31,6 +31,7 @@ import {
   AlertCircle, Headphones, ArrowRight, Bell, PhoneForwarded
 } from "lucide-react"
 import { apiRequest } from "@/lib/api"
+import { getDefaultVoipProvider } from "@/lib/voip"
 import { toast } from "react-hot-toast"
 import { useRouter } from "next/navigation"
 import { useWebSocket } from "@/contexts/WebSocketContext"
@@ -453,10 +454,11 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       }
       
       let data: InquiryResponse | null = null
-      let foundPBX: "yeastar" | "asterisk" = "yeastar"
+      const preferredPBX = await getDefaultVoipProvider().catch(() => null)
+      let foundPBX: "yeastar" | "asterisk" = preferredPBX || activePBX
 
-      // Try primary or previously detected PBX first
-      if (activePBX === "asterisk") {
+      // Try detected/preferred PBX first
+      if (foundPBX === "asterisk") {
         try {
           data = await apiRequest<InquiryResponse>("/asterisk/calls/my-extension", {
             method: "GET",
@@ -468,7 +470,7 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
         } catch (e) {}
       }
 
-      if (!data?.data?.calllist?.length) {
+      if (!data?.data?.calllist?.length && foundPBX === "yeastar") {
         try {
           data = await apiRequest<InquiryResponse>("/yeaster/calls/my-extension", {
             method: "GET",
@@ -480,16 +482,17 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
         } catch (e) {}
       }
 
-      // If Yeastar returned nothing or failed, try Asterisk
-      if (!data?.data?.calllist?.length && foundPBX !== "asterisk") {
+      // If primary returned nothing or failed, try the other PBX
+      if (!data?.data?.calllist?.length) {
+        const fallbackPBX: "yeastar" | "asterisk" = foundPBX === "asterisk" ? "yeastar" : "asterisk"
         try {
-          const astData = await apiRequest<InquiryResponse>("/asterisk/calls/my-extension", {
-            method: "GET",
-            suppressToast: true,
-          })
-          if (astData?.data?.calllist?.length) {
-            data = astData
-            foundPBX = "asterisk"
+          const fbData = await apiRequest<InquiryResponse>(
+            fallbackPBX === "asterisk" ? "/asterisk/calls/my-extension" : "/yeaster/calls/my-extension",
+            { method: "GET", suppressToast: true }
+          )
+          if (fbData?.data?.calllist?.length) {
+            data = fbData
+            foundPBX = fallbackPBX
           }
         } catch (e) {}
       }

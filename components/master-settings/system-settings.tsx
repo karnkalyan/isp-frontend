@@ -1380,6 +1380,24 @@ export function SystemSettings() {
                 onCheckedChange={(checked) => updateSetting("isVpsVersion", checked)}
               />
             </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/60 dark:border-amber-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-amber-900 dark:text-amber-300">Show First Invoice on External / eSewa Online Payment</Label>
+                  <span className="text-[10px] font-semibold bg-amber-200/80 text-amber-800 dark:bg-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded">
+                    {settings.showFirstInvoiceOnExternalPayment === "true" || settings.showFirstInvoiceOnExternalPayment === true ? "Yes" : "No"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  If Yes, unpaid/first invoices are included in External Payment, eSewa, and Khalti inquiry &amp; payment totals. If No, only renewal package pricing is shown.
+                </p>
+              </div>
+              <Switch
+                checked={settings.showFirstInvoiceOnExternalPayment === "true" || settings.showFirstInvoiceOnExternalPayment === true}
+                onCheckedChange={(checked) => updateSetting("showFirstInvoiceOnExternalPayment", checked.toString())}
+              />
+            </div>
           </div>
         </CardContainer>
 

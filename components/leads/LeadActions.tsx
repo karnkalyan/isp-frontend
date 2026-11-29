@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { toast } from "react-hot-toast"
 import { useConfirmToast } from "@/hooks/use-confirm-toast"
 import { apiRequest } from "@/lib/api"
+import { makeVoipCall } from "@/lib/voip"
 import { useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
 import { FollowUpDialog } from "./FollowUpDialog"
@@ -76,16 +77,7 @@ export function LeadActions({ lead, onDelete, onConvert, onFollowUp, users = [] 
                 return
             }
 
-            apiRequest(`/yeaster/calls/make`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    extension,
-                    caller: extension,
-                    callee: phoneNumber,
-                    number: phoneNumber,
-                    autoanswer: "yes",
-                })
-            })
+            makeVoipCall({ extension, number: phoneNumber })
                 .then(() => toast.success("Calling " + phoneNumber))
                 .catch((error: any) => {
                     const message = String(error?.message || "")

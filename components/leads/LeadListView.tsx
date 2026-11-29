@@ -69,6 +69,7 @@ import {
 } from "lucide-react"
 import { useConfirmToast } from "@/hooks/use-confirm-toast"
 import { apiRequest } from "@/lib/api"
+import { makeVoipCall } from "@/lib/voip"
 import { SearchableSelect, type Option } from "@/components/ui/searchable-select"
 import { Slider } from "@/components/ui/slider"
 
@@ -825,16 +826,7 @@ export function ActiveLeads({
             return
         }
         try {
-            await apiRequest(`/yeaster/calls/make`, {
-                method: 'POST',
-                body: JSON.stringify({
-                    extension,
-                    caller: extension,
-                    callee: phoneNumber,
-                    number: phoneNumber,
-                    autoanswer: "yes",
-                })
-            })
+            await makeVoipCall({ extension, number: phoneNumber })
             toast.success("Calling " + phoneNumber)
         } catch (error: any) {
             console.error("Call error:", error)

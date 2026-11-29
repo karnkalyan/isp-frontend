@@ -303,11 +303,12 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                                 <span>{item.itemName}</span>
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-medium">{new Intl.NumberFormat('en-NP').format(item.itemPrice)}</span>
-                                                    {(item.itemName.includes("Adjustment") || item.itemName.includes("Manual")) && (
+                                                    {!order.isPaid && (
                                                         <Button 
                                                             variant="ghost" 
                                                             size="icon" 
-                                                            className="h-6 w-6 text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                            className="h-6 w-6 text-rose-500 opacity-70 group-hover:opacity-100 transition-opacity"
+                                                            title="Remove item from unpaid invoice"
                                                             onClick={async () => {
                                                                 if(confirm("Delete this adjustment?")) {
                                                                     try {

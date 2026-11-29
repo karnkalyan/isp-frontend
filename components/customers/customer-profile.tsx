@@ -70,6 +70,7 @@ import {
   History
 } from "lucide-react"
 import { apiRequest, buildApiAssetUrl, getDynamicBaseUrl } from "@/lib/api"
+import { makeVoipCall } from "@/lib/voip"
 import { ServicesAPI } from "@/lib/api/service"
 import { useAuth } from "@/contexts/AuthContext"
 import { Switch } from "@/components/ui/switch"
@@ -2442,16 +2443,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     }
 
     try {
-      await apiRequest(`/yeaster/calls/make`, {
-        method: "POST",
-        body: JSON.stringify({
-          extension,
-          caller: extension,
-          callee: phoneNumber,
-          number: phoneNumber,
-          autoanswer: "yes",
-        })
-      })
+      await makeVoipCall({ extension, number: phoneNumber })
       toast.success(`Calling ${phoneNumber}`)
     } catch (error: any) {
       const message = String(error?.message || "")

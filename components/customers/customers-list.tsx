@@ -26,6 +26,7 @@ import { CardContainer } from "@/components/ui/card-container"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { toast } from "react-hot-toast"
 import { apiRequest, buildApiAssetUrl } from "@/lib/api"
+import { makeVoipCall } from "@/lib/voip"
 import { useAuth } from "@/contexts/AuthContext"
 import { CustomerFilterValues } from "./customer-filters"
 
@@ -228,16 +229,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     }
 
     try {
-      await apiRequest(`/yeaster/calls/make`, {
-        method: "POST",
-        body: JSON.stringify({
-          extension,
-          caller: extension,
-          callee: phoneNumber,
-          number: phoneNumber,
-          autoanswer: "yes",
-        })
-      })
+      await makeVoipCall({ extension, number: phoneNumber })
       toast.success(`Calling ${phoneNumber}`)
     } catch (error: any) {
       const message = String(error?.message || "")
