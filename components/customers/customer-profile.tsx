@@ -2177,40 +2177,24 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       return
     }
 
-    let frame: number, slot: number, port: number
+    let autofindParams: number[] = []
 
-    if (hwProvisionDetails.useSplitter) {
-      if (!hwProvisionDetails.splitterId) {
-        toast.error("Please select a splitter first")
-        return
-      }
-
+    if (hwProvisionDetails.useSplitter && hwProvisionDetails.splitterId) {
       const path = getSplitterPath(hwProvisionDetails.splitterId)
       const boardPortStr = resolveSplitterBoardPort(path)
-
-      if (!boardPortStr) {
-        toast.error("Unable to determine board port from splitter hierarchy. Please ensure the root splitter is connected to an OLT service board.")
-        return
+      if (boardPortStr) {
+        const parts = boardPortStr.split('/').map(Number)
+        if (parts.length === 3 && !parts.some(isNaN)) {
+          autofindParams = parts
+        }
       }
-
-      const parts = boardPortStr.split('/').map(Number)
-      if (parts.length !== 3 || parts.some(isNaN)) {
-        toast.error(`Invalid board port format from splitter: ${boardPortStr}. Expected frame/slot/port.`)
-        return
-      }
-      [frame, slot, port] = parts
-    } else {
-      // Direct OLT mode
-      if (!hwProvisionDetails.oltPort) {
-        toast.error("Please enter the OLT port (frame/slot/port) for direct connection")
-        return
-      }
+    } else if (hwProvisionDetails.oltPort) {
       const parts = hwProvisionDetails.oltPort.split('/').map(Number)
       if (parts.length !== 3 || parts.some(isNaN)) {
         toast.error("OLT port must be in format frame/slot/port (e.g., 0/0/1)")
         return
       }
-      [frame, slot, port] = parts
+      autofindParams = parts
     }
 
     setIsAutoFinding(true)
@@ -2224,7 +2208,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         method: "POST",
         body: JSON.stringify({
           action: "autofind",
-          params: [frame, slot, port],
+          params: autofindParams,
         }),
         headers: { "Content-Type": "application/json" },
       })
@@ -5658,8 +5642,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           onClick={handleAutoFindOnt}
                           disabled={
                             isAutoFinding ||
-                            !hwProvisionDetails.oltId ||
-                            (hwProvisionDetails.useDirectOLT && !hwProvisionDetails.oltPort)
+                            !hwProvisionDetails.oltId
                           }
                         >
                           {isAutoFinding ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -5705,12 +5688,34 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
                         {discoveredOnts.length > 0 && (
                           <div className="space-y-2">
-                            <Label htmlFor="discoveredOntSelect" className="text-xs font-medium">Select Discovered ONT</Label>
+                            <Label htmlFor="discoveredOntSelect" className="text-xs font-medium">
+                              Select Discovered ONT ({discoveredOnts.length} found)
+                            </Label>
                             <SearchableSelect
-                              options={discoveredOnts.map((ont) => ({
-                                value: ont.ont_id_details,
-                                label: `${ont.ont_id_details} (on ${ont.interface})`,
-                              }))}
+                              options={discoveredOnts.map((ont) => {
+                                const availableDevices = hwDevices.length > 0 ? hwDevices : (customer?.devices || [])
+                                const norm = normalizeIdentifier(ont.ont_id_details)
+                                const matched = availableDevices.find((d: any) => {
+                                  if (d.deviceType !== "ONT") return false
+                                  return [
+                                    d.macAddress,
+                                    d.serialNumber,
+                                    d.ponSerial,
+                                    convertToPonHex(d.serialNumber || "", d.brand || d.model),
+                                    convertToPonHex(d.ponSerial || "", d.brand || d.model),
+                                  ]
+                                    .map(normalizeIdentifier)
+                                    .filter(Boolean)
+                                    .includes(norm)
+                                })
+                                return {
+                                  value: ont.ont_id_details,
+                                  label: `${ont.ont_id_details} (on ${ont.interface})`,
+                                  description: matched
+                                    ? `Matched device: ${matched.brand || ""} ${matched.model || ""}`.trim()
+                                    : "Not in customer/assigned devices (cannot register)",
+                                }
+                              })}
                               value={selectedDiscoveredOnt?.ont_id_details || ''}
                               onValueChange={(value) => {
                                 const val = Array.isArray(value) ? value[0] : value
@@ -5746,7 +5751,10 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
               <DialogFooter>
                 <Button variant="outline" onClick={() => setAssignHardwareOpen(false)}>Cancel</Button>
-                <Button onClick={handleHwProvisionSave} disabled={hwProvisionLoading}>
+                <Button
+                  onClick={handleHwProvisionSave}
+                  disabled={hwProvisionLoading || (discoveredOnts.length > 0 && (!selectedDiscoveredOnt || !matchedDeviceForOnt))}
+                >
                   {hwProvisionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   {hardwareDialogMode === "change-olt" ? "Save OLT / PON Change" : "Device Provision"}
                 </Button>

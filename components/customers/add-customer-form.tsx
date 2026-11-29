@@ -2355,42 +2355,24 @@ export function AddCustomerForm() {
       return;
     }
 
-    let frame: number, slot: number, port: number;
+    let autofindParams: number[] = [];
 
-    if (provisionDetails.useSplitter) {
-      if (!provisionDetails.splitterId) {
-        toast.error("Please select a splitter first");
-        return;
-      }
-
-      const selectedSplitter = splitters.find(s => s.id.toString() === provisionDetails.splitterId);
-      const ultimateOlt = findUltimateOltForSplitter(provisionDetails.splitterId);
+    if (provisionDetails.useSplitter && provisionDetails.splitterId) {
       const path = getSplitterPath(provisionDetails.splitterId);
       const boardPortStr = resolveSplitterBoardPort(path);
-
-      if (!boardPortStr) {
-        toast.error("Unable to determine board port from splitter");
-        return;
+      if (boardPortStr) {
+        const parts = boardPortStr.split('/').map(Number);
+        if (parts.length === 3 && !parts.some(isNaN)) {
+          autofindParams = parts;
+        }
       }
-
-      const parts = boardPortStr.split('/').map(Number);
-      if (parts.length !== 3 || parts.some(isNaN)) {
-        toast.error(`Invalid board port format from splitter: ${boardPortStr}`);
-        return;
-      }
-      [frame, slot, port] = parts;
-    } else {
-      // Direct OLT mode
-      if (!provisionDetails.oltPort) {
-        toast.error("Please enter the OLT port (frame/slot/port) for direct connection");
-        return;
-      }
+    } else if (provisionDetails.oltPort) {
       const parts = provisionDetails.oltPort.split('/').map(Number);
       if (parts.length !== 3 || parts.some(isNaN)) {
         toast.error("OLT port must be in format frame/slot/port (e.g., 0/0/1)");
         return;
       }
-      [frame, slot, port] = parts;
+      autofindParams = parts;
     }
 
     setIsAutoFinding(true);
@@ -2404,7 +2386,7 @@ export function AddCustomerForm() {
         method: "POST",
         body: JSON.stringify({
           action: "autofind",
-          params: [frame, slot, port],
+          params: autofindParams,
         }),
         headers: { "Content-Type": "application/json" },
       });
@@ -4756,8 +4738,7 @@ export function AddCustomerForm() {
                               onClick={handleAutoFindOnt}
                               disabled={
                                 isAutoFinding ||
-                                !provisionDetails.oltId ||
-                                (provisionDetails.useDirectOLT && !provisionDetails.oltPort)
+                                !provisionDetails.oltId
                               }
                             >
                               {isAutoFinding ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
@@ -4796,12 +4777,31 @@ export function AddCustomerForm() {
 
                           {discoveredOnts.length > 0 && (
                             <div className="space-y-2">
-                              <Label htmlFor="discoveredOntSelect">Select Discovered ONT</Label>
+                              <Label htmlFor="discoveredOntSelect">Select Discovered ONT ({discoveredOnts.length} found)</Label>
                               <SearchableSelect
-                                options={discoveredOnts.map((ont) => ({
-                                  value: ont.ont_id_details,
-                                  label: `${ont.ont_id_details} (on ${ont.interface})`,
-                                }))}
+                                options={discoveredOnts.map((ont) => {
+                                  const norm = normalizeIdentifier(ont.ont_id_details)
+                                  const matched = devices.find((d) => {
+                                    if (d.deviceType !== "ONT") return false
+                                    return [
+                                      d.macAddress,
+                                      d.serialNumber,
+                                      d.ponSerial,
+                                      convertToPonHex(d.serialNumber || "", d.brand || d.model),
+                                      convertToPonHex(d.ponSerial || "", d.brand || d.model),
+                                    ]
+                                      .map(normalizeIdentifier)
+                                      .filter(Boolean)
+                                      .includes(norm)
+                                  })
+                                  return {
+                                    value: ont.ont_id_details,
+                                    label: `${ont.ont_id_details} (on ${ont.interface})`,
+                                    description: matched
+                                      ? `Matched device: ${matched.brand || ""} ${matched.model || ""}`.trim()
+                                      : "Not in your added devices (cannot register)",
+                                  }
+                                })}
                                 value={selectedDiscoveredOnt?.ont_id_details || ''}
                                 onValueChange={(value) => handleSelectDiscoveredOnt(Array.isArray(value) ? value[0] : value)}
                                 placeholder="Choose an ONT from the list"
