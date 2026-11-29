@@ -609,15 +609,19 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
     }
   }, [device, open])
 
-  // Fetch branch stock
+  // Fetch branch / provisioning stock
   useEffect(() => {
     if (open && user?.id) {
       setLoadingInventory(true)
-      apiRequest(`/inventory?type=${encodeURIComponent(formData.deviceType)}&status=ASSIGNED_TO_USER&userId=${user.id}`)
+      const selectedBranch =
+        typeof window !== "undefined" ? localStorage.getItem("selected-branch-id") : null
+      const branchQuery =
+        selectedBranch && selectedBranch !== "all"
+          ? `&branchId=${encodeURIComponent(selectedBranch)}`
+          : ""
+      apiRequest(`/inventory?type=${encodeURIComponent(formData.deviceType)}&forProvisioning=true${branchQuery}`)
         .then(data => {
-          const available = (data || []).filter((item: any) =>
-            item.status === "ASSIGNED_TO_USER" && Number(item.userId) === Number(user.id) && !item.customerId
-          )
+          const available = (data || []).filter((item: any) => !item.customerId)
           setInventoryItems(available)
         })
         .catch(console.error)

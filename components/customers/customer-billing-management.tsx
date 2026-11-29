@@ -284,6 +284,31 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                         <Badge variant={order.isPaid ? "success" : "warning"}>
                                             {order.isPaid ? "Paid" : "Pending"}
                                         </Badge>
+                                        {!order.isPaid && (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={order.approvedForOnlinePayment ? "default" : "outline"}
+                                                className="h-6 px-2 text-[11px]"
+                                                onClick={async () => {
+                                                    try {
+                                                        const nextVal = !order.approvedForOnlinePayment
+                                                        await apiRequest(`/billing/orders/${order.id}/approve-payment`, {
+                                                            method: "POST",
+                                                            body: JSON.stringify({ approved: nextVal })
+                                                        })
+                                                        toast({
+                                                            title: nextVal ? "Approved for Online / External Payment" : "Removed from Online / External Payment"
+                                                        })
+                                                        refreshCustomer()
+                                                    } catch (e: any) {
+                                                        toast({ title: "Error", description: e.message, variant: "destructive" })
+                                                    }
+                                                }}
+                                            >
+                                                {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
+                                            </Button>
+                                        )}
                                     </div>
                                     <span className="text-xs text-muted-foreground">{new Date(order.orderDate).toLocaleDateString()}</span>
                                 </div>
