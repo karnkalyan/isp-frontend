@@ -1014,6 +1014,28 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
+  const canReadServices = isAdminUser || hasPermission("services_read")
+  const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    apiRequest<any>("/services/isp", { suppressToast: true })
+      .then((res) => {
+        if (!alive) return
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
+        const activeCodes = new Set<string>()
+        for (const item of rawList) {
+          const isActive = item?.isActive !== false && item?.isDeleted !== true
+          const code = String(item?.service?.code || item?.code || "").toUpperCase()
+          if (isActive && code) activeCodes.add(code)
+        }
+        setEnabledIspServices(activeCodes)
+      })
+      .catch(() => {
+        if (alive) setEnabledIspServices(new Set())
+      })
+    return () => { alive = false }
+  }, [])
   const [formData, setFormData] = useState<CustomerDevice & { ponSerial?: string }>({
     deviceType: "ONT",
     brand: "",
@@ -1401,6 +1423,28 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
+  const canReadServices = isAdminUser || hasPermission("services_read")
+  const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    apiRequest<any>("/services/isp", { suppressToast: true })
+      .then((res) => {
+        if (!alive) return
+        const rawList = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []
+        const activeCodes = new Set<string>()
+        for (const item of rawList) {
+          const isActive = item?.isActive !== false && item?.isDeleted !== true
+          const code = String(item?.service?.code || item?.code || "").toUpperCase()
+          if (isActive && code) activeCodes.add(code)
+        }
+        setEnabledIspServices(activeCodes)
+      })
+      .catch(() => {
+        if (alive) setEnabledIspServices(new Set())
+      })
+    return () => { alive = false }
+  }, [])
   const roleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isFieldStaff = roleName.includes("field staff") || roleName.includes("field_staff")
   const [activeTab, setActiveTab] = useState("overview")
@@ -2864,74 +2908,84 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   }, [renewPackageOpen])
 
   useEffect(() => {
-    if (customer?.customerUniqueId) {
-      const fetchTshul = async () => {
-        setLoadingTshul(true)
-        try {
-          const res = await apiRequest(`/services/tshul/customers/${customer.customerUniqueId}`)
-          if (res.configured === false) {
-            setTshulDetails(null)
-            setTshulMessage(res.message || "TSHUL service is not configured.")
-          } else if (res.success) {
-            setTshulDetails(res.data)
-            setTshulMessage("")
-          }
-        } catch (error: any) {
-          setTshulDetails(null)
-          setTshulMessage(error.message || "TSHUL service is not configured.")
-        } finally {
-          setLoadingTshul(false)
-        }
-      }
-      fetchTshul()
+    if (!customer?.customerUniqueId || enabledIspServices === null) return
+    if (!enabledIspServices.has("TSHUL") || !canReadServices) {
+      setTshulDetails(null)
+      setTshulMessage(!enabledIspServices.has("TSHUL") ? "TSHUL service is not enabled." : "Insufficient permission to view TSHUL details.")
+      setLoadingTshul(false)
+      return
     }
-  }, [customer?.customerUniqueId])
+    const fetchTshul = async () => {
+      setLoadingTshul(true)
+      try {
+        const res = await apiRequest(`/services/tshul/customers/${customer.customerUniqueId}`, { suppressToast: true })
+        if (res.configured === false) {
+          setTshulDetails(null)
+          setTshulMessage(res.message || "TSHUL service is not configured.")
+        } else if (res.success) {
+          setTshulDetails(res.data)
+          setTshulMessage("")
+        }
+      } catch (error: any) {
+        setTshulDetails(null)
+        setTshulMessage(error.message || "TSHUL service is not configured.")
+      } finally {
+        setLoadingTshul(false)
+      }
+    }
+    fetchTshul()
+  }, [customer?.customerUniqueId, enabledIspServices, canReadServices])
 
   useEffect(() => {
-    if (customer) {
-      const linkedUsername = getLinkedNettvUsername(customer)
-      const nettvIsProvisioned = Boolean(customer.subscribedApps?.some((app) => {
-        const serviceCode = String(app.service?.code || "").toUpperCase()
-        const serviceName = String(app.service?.name || "").toUpperCase()
-        return serviceCode === "NETTV" || serviceName.includes("NETTV")
-      }))
-
-      if (!nettvIsProvisioned) {
-        setNettvDetails(null)
-        setNettvMessage("NetTV is not provisioned for this customer.")
-        setLoadingNettv(false)
-        return
-      }
-      if (!linkedUsername) {
-        setNettvDetails(null)
-        setNettvMessage("NetTV is marked provisioned but no subscriber username is linked. Reprovision NetTV to link it.")
-        setLoadingNettv(false)
-        return
-      }
-
-      const fetchNettv = async () => {
-        setLoadingNettv(true)
-        try {
-          const res = await apiRequest(`/services/nettv/subscribers/${encodeURIComponent(linkedUsername)}`)
-          if (res.configured === false) {
-            setNettvDetails(null)
-            setNettvMessage(res.message || "NetTV service is not configured.")
-          } else if (res.success) {
-            setNettvDetails(res.data)
-            setNettvMessage("")
-            const ordersResponse = await ServicesAPI.getNetTVOrders(1, 100, linkedUsername).catch(() => null)
-            setNettvOrders(unwrapCustomerNettvList(ordersResponse?.data))
-          }
-        } catch (error: any) {
-          setNettvDetails(null)
-          setNettvMessage(error.message || "NetTV service is not configured.")
-        } finally {
-          setLoadingNettv(false)
-        }
-      }
-      fetchNettv()
+    if (!customer || enabledIspServices === null) return
+    if (!enabledIspServices.has("NETTV") || !canReadServices) {
+      setNettvDetails(null)
+      setNettvMessage(!enabledIspServices.has("NETTV") ? "NetTV service is not enabled." : "Insufficient permission to view NetTV details.")
+      setLoadingNettv(false)
+      return
     }
-  }, [customer])
+    const linkedUsername = getLinkedNettvUsername(customer)
+    const nettvIsProvisioned = Boolean(customer.subscribedApps?.some((app) => {
+      const serviceCode = String(app.service?.code || "").toUpperCase()
+      const serviceName = String(app.service?.name || "").toUpperCase()
+      return serviceCode === "NETTV" || serviceName.includes("NETTV")
+    }))
+
+    if (!nettvIsProvisioned) {
+      setNettvDetails(null)
+      setNettvMessage("NetTV is not provisioned for this customer.")
+      setLoadingNettv(false)
+      return
+    }
+    if (!linkedUsername) {
+      setNettvDetails(null)
+      setNettvMessage("NetTV is marked provisioned but no subscriber username is linked. Reprovision NetTV to link it.")
+      setLoadingNettv(false)
+      return
+    }
+
+    const fetchNettv = async () => {
+      setLoadingNettv(true)
+      try {
+        const res = await apiRequest(`/services/nettv/subscribers/${encodeURIComponent(linkedUsername)}`, { suppressToast: true })
+        if (res.configured === false) {
+          setNettvDetails(null)
+          setNettvMessage(res.message || "NetTV service is not configured.")
+        } else if (res.success) {
+          setNettvDetails(res.data)
+          setNettvMessage("")
+          const ordersResponse = await ServicesAPI.getNetTVOrders(1, 100, linkedUsername).catch(() => null)
+          setNettvOrders(unwrapCustomerNettvList(ordersResponse?.data))
+        }
+      } catch (error: any) {
+        setNettvDetails(null)
+        setNettvMessage(error.message || "NetTV service is not configured.")
+      } finally {
+        setLoadingNettv(false)
+      }
+    }
+    fetchNettv()
+  }, [customer, enabledIspServices, canReadServices])
 
     const toggleSetting = (setting: keyof typeof networkSettings) => {
     setNetworkSettings((prev) => ({ ...prev, [setting]: !prev[setting] }))
