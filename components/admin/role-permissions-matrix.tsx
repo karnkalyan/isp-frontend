@@ -50,6 +50,7 @@ const SIDEBAR_PERMISSION_TREE: SidebarSectionGroup[] = [
           { label: "Main Dashboard", perms: ["dashboard_main"] },
           { label: "Today's Dashboard", perms: ["dashboard_today"] },
           { label: "Customer Dashboard", perms: ["dashboard_customer"] },
+          { label: "Expiring Dashboard", perms: ["dashboard_expiring"] },
           { label: "Finance Dashboard", perms: ["dashboard_finance"] },
           { label: "NAS Dashboard", perms: ["dashboard_nas"] },
           { label: "System Information", perms: ["dashboard_system_info"] },
@@ -331,6 +332,7 @@ const SPECIAL_PERMISSION_GROUPS: {
   {
     title: "Customer & Subscription Special Permissions",
     items: [
+      { label: "Export Data (Customers, Dashboards & Reports)", perms: ["export_data"] },
       { label: "* Customer Detail Page Limited Permission", perms: ["customer_detail_limited"], danger: true },
       { label: "Display Activity Logs in Customer", perms: ["customer_display_activity_logs"] },
       { label: "* Hide Customer List By Default", perms: ["customer_hide_list_by_default"], danger: true },

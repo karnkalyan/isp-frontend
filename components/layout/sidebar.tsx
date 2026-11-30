@@ -93,13 +93,14 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Dashboards",
         icon: Activity,
-        permission: ["dashboard_overview", "dashboard_realtime", "dashboard_main", "dashboard_today", "dashboard_customer", "dashboard_finance", "dashboard_nas", "dashboard_system_info"],
+        permission: ["dashboard_overview", "dashboard_realtime", "dashboard_main", "dashboard_today", "dashboard_customer", "dashboard_expiring", "dashboard_finance", "dashboard_nas", "dashboard_system_info"],
         submenu: [
           { title: "Overview", href: "/dashboard/overview", permission: "dashboard_overview" },
           { title: "Real-Time Monitoring", href: "/dashboard/real-time", permission: "dashboard_realtime" },
           { title: "Main Dashboard", href: "/dashboards/main", permission: "dashboard_main" },
           { title: "Today's Dashboard", href: "/dashboards/today", permission: "dashboard_today" },
           { title: "Customer Dashboard", href: "/dashboards/customer", permission: "dashboard_customer" },
+          { title: "Expiring Dashboard", href: "/dashboards/expiring", permission: "dashboard_expiring" },
           { title: "Finance Dashboard", href: "/dashboards/finance", permission: "dashboard_finance" },
           { title: "NAS Dashboard", href: "/dashboards/nas", permission: "dashboard_nas" },
           { title: "System Information", href: "/dashboards/system-information", permission: "dashboard_system_info" },

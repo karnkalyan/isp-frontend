@@ -1556,6 +1556,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [adjustDiscountValue, setAdjustDiscountValue] = useState("")
   const [adjustDiscountLabel, setAdjustDiscountLabel] = useState("")
   const [adjustSubmitting, setAdjustSubmitting] = useState(false)
+  const [editingAdjustItemId, setEditingAdjustItemId] = useState<number | null>(null)
+  const [editingAdjustItemPrice, setEditingAdjustItemPrice] = useState("")
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
   const [payOrderReceipt, setPayOrderReceipt] = useState("")
@@ -4277,6 +4279,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             setAdjustItemPrice("")
             setAdjustDiscountValue("")
             setAdjustDiscountLabel("")
+            setEditingAdjustItemId(null)
+            setEditingAdjustItemPrice("")
           }
         }}
       >
@@ -4286,51 +4290,134 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               Adjust / Discount Invoice #{adjustOrderTarget?.invoiceId || adjustOrderTarget?.id}
             </DialogTitle>
             <DialogDescription>
-              Add custom charges, apply a flat or percentage discount, or remove items from this unpaid invoice.
+              Edit item amounts, add custom charges, apply a flat or percentage discount, or remove items. Taxes &amp; VAT recalculate automatically.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
               <h4 className="text-sm font-semibold mb-2">Current Items & Adjustments</h4>
               {adjustOrderTarget?.items && adjustOrderTarget.items.length > 0 ? (
-                <div className="border rounded-lg divide-y max-h-56 overflow-y-auto">
+                <div className="border rounded-lg divide-y max-h-64 overflow-y-auto">
                   {adjustOrderTarget.items.map((item: any) => {
                     const isDiscount = Number(item.itemPrice) < 0
+                    const isEditing = editingAdjustItemId === item.id
                     return (
-                      <div key={item.id} className="flex justify-between items-center p-2.5 text-sm">
-                        <div className="min-w-0 pr-3">
+                      <div key={item.id} className="flex justify-between items-center gap-2 p-2.5 text-sm">
+                        <div className="min-w-0 flex-1 pr-2">
                           <div className="font-medium truncate">{item.itemName}</div>
-                          <div className={`text-xs ${isDiscount ? "text-amber-600 font-semibold" : "text-muted-foreground"}`}>
-                            {isDiscount ? `- NPR ${Math.abs(Number(item.itemPrice)).toLocaleString()}` : `NPR ${Number(item.itemPrice).toLocaleString()}`}
-                          </div>
+                          {isEditing ? (
+                            <div className="flex items-center gap-1.5 mt-1">
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={editingAdjustItemPrice}
+                                onChange={(e) => setEditingAdjustItemPrice(e.target.value)}
+                                className="h-7 w-28 text-xs"
+                                disabled={adjustSubmitting}
+                                autoFocus
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 px-2 text-xs"
+                                disabled={adjustSubmitting}
+                                onClick={async () => {
+                                  const nextPrice = parseFloat(editingAdjustItemPrice)
+                                  if (isNaN(nextPrice)) {
+                                    toast.error("Please enter a valid amount")
+                                    return
+                                  }
+                                  try {
+                                    setAdjustSubmitting(true)
+                                    const res = await apiRequest<any>("/billing/adjustments/update", {
+                                      method: "POST",
+                                      body: JSON.stringify({
+                                        detailId: item.id,
+                                        itemPrice: nextPrice,
+                                      }),
+                                    })
+                                    toast.success("Amount updated & taxes recalculated")
+                                    setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                                    setEditingAdjustItemId(null)
+                                    setEditingAdjustItemPrice("")
+                                    const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                    if (updatedCustomer) setCustomer(updatedCustomer)
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Failed to update amount")
+                                  } finally {
+                                    setAdjustSubmitting(false)
+                                  }
+                                }}
+                              >
+                                Save
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 text-xs"
+                                disabled={adjustSubmitting}
+                                onClick={() => {
+                                  setEditingAdjustItemId(null)
+                                  setEditingAdjustItemPrice("")
+                                }}
+                              >
+                                Cancel
+                              </Button>
+                            </div>
+                          ) : (
+                            <div className={`text-xs ${isDiscount ? "text-amber-600 font-semibold" : "text-muted-foreground"}`}>
+                              {isDiscount ? `- NPR ${Math.abs(Number(item.itemPrice)).toLocaleString()}` : `NPR ${Number(item.itemPrice).toLocaleString()}`}
+                            </div>
+                          )}
                         </div>
-                        {canRemoveInvoiceRows && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={adjustSubmitting}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                          onClick={async () => {
-                            try {
-                              setAdjustSubmitting(true)
-                              const res = await apiRequest<any>("/billing/adjustments/remove", {
-                                method: "POST",
-                                body: JSON.stringify({ detailId: item.id }),
-                              })
-                              toast.success("Item removed")
-                              setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
-                              const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                              if (updatedCustomer) setCustomer(updatedCustomer)
-                            } catch (err: any) {
-                              toast.error(err?.message || "Failed to remove item")
-                            } finally {
-                              setAdjustSubmitting(false)
-                            }
-                          }}
-                        >
-                          Remove
-                        </Button>
+                        {!isEditing && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            {canAdjustInvoice && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={adjustSubmitting}
+                                className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/30 h-7 px-2 text-xs"
+                                onClick={() => {
+                                  setEditingAdjustItemId(item.id)
+                                  setEditingAdjustItemPrice(String(item.itemPrice ?? 0))
+                                }}
+                              >
+                                <Pencil className="h-3.5 w-3.5 mr-1" />
+                                Edit
+                              </Button>
+                            )}
+                            {canRemoveInvoiceRows && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                disabled={adjustSubmitting}
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/30 h-7 px-2 text-xs"
+                                onClick={async () => {
+                                  try {
+                                    setAdjustSubmitting(true)
+                                    const res = await apiRequest<any>("/billing/adjustments/remove", {
+                                      method: "POST",
+                                      body: JSON.stringify({ detailId: item.id }),
+                                    })
+                                    toast.success("Item removed & taxes recalculated")
+                                    setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                                    const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                    if (updatedCustomer) setCustomer(updatedCustomer)
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Failed to remove item")
+                                  } finally {
+                                    setAdjustSubmitting(false)
+                                  }
+                                }}
+                              >
+                                Remove
+                              </Button>
+                            )}
+                          </div>
                         )}
                       </div>
                     )
@@ -4698,7 +4785,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 <div className="flex items-center"><Calendar className="mr-1 h-4 w-4" /> Member Since: {formatDate(customer.createdAt)}</div>
               </div>
               <div className="text-xs text-muted-foreground mt-2">
-                Customer ID: {customer.customerUniqueId || `CUST-${customer.id.toString().padStart(3, '0')}`} | ISP: {customer.isp.companyName} | Lead ID: {customer.leadId || "N/A"}
+                Customer ID: {customer.customerUniqueId || `CUST-${customer.id.toString().padStart(3, '0')}`} | ISP: {customer.isp.companyName}
+                {((customer as any).organizationName || (customer as any).branch?.parent?.name || (customer as any).branch?.name) && (
+                  <> | Org: {(customer as any).organizationName || (customer as any).branch?.parent?.name || (customer as any).branch?.name}</>
+                )}
+                {((customer as any).branchName || (customer as any).subBranch?.name || (customer as any).branch?.name) && (
+                  <> | Branch: {(customer as any).branchName || (customer as any).subBranch?.name || (customer as any).branch?.name}</>
+                )}
+                {" "}| Lead ID: {customer.leadId || "N/A"}
               </div>
             </div>
           </div>
@@ -4895,6 +4989,39 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                     <span className="text-muted-foreground">ISP Provider:</span>
                     <span className="font-medium">{customer.isp.companyName}</span>
+                  </div>
+                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <span className="text-muted-foreground">Organization:</span>
+                    <div className="text-right">
+                      <div className="font-medium">
+                        {(customer as any).organizationName ||
+                          (customer as any).subBranch?.parent?.name ||
+                          (customer as any).branch?.parent?.name ||
+                          (customer as any).branch?.name ||
+                          "N/A"}
+                      </div>
+                      {((customer as any).organizationCode || (customer as any).branch?.parent?.code || (customer as any).branch?.code) && (
+                        <div className="text-xs text-muted-foreground">
+                          Code: {(customer as any).organizationCode || (customer as any).branch?.parent?.code || (customer as any).branch?.code}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <span className="text-muted-foreground">Branch:</span>
+                    <div className="text-right">
+                      <div className="font-medium">
+                        {(customer as any).branchName ||
+                          (customer as any).subBranch?.name ||
+                          (customer as any).branch?.name ||
+                          "N/A"}
+                      </div>
+                      {((customer as any).branchCode || (customer as any).subBranch?.code || (customer as any).branch?.code) && (
+                        <div className="text-xs text-muted-foreground">
+                          Code: {(customer as any).branchCode || (customer as any).subBranch?.code || (customer as any).branch?.code}
+                        </div>
+                      )}
+                    </div>
                   </div>
                   {customer.membership && (
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">

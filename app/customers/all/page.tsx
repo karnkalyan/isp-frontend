@@ -49,7 +49,6 @@ function CustomersPageContent() {
     ...(hasPermission("nav_customers_import")
       ? [{ label: "Import Customers", href: "/import?type=customers" }]
       : []),
-    { label: "Export", href: "#" },
   ]
 
   return (

@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback } from "react"
 import { CardContainer } from "@/components/ui/card-container"
 import { StatusBadge } from "@/components/ui/status-badge"
-import { MoreHorizontal, FileText, Loader2, Printer, Search, Trash, Plus, ExternalLink, AlertTriangle, Percent, Tag, SlidersHorizontal, CheckCircle2, MinusCircle, Sparkles } from "lucide-react"
+import { MoreHorizontal, FileText, Loader2, Printer, Search, Trash, Plus, ExternalLink, AlertTriangle, Percent, Tag, SlidersHorizontal, CheckCircle2, MinusCircle, Sparkles, Pencil, Check, X } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -408,6 +408,8 @@ export function InvoicesList() {
   const [newItemName, setNewItemName] = useState("")
   const [newItemPrice, setNewItemPrice] = useState("")
   const [adjustmentSubmitting, setAdjustmentSubmitting] = useState(false)
+  const [editingItemId, setEditingItemId] = useState<number | null>(null)
+  const [editingItemPrice, setEditingItemPrice] = useState("")
   const [addonCharges, setAddonCharges] = useState<any[]>([])
   const [tscPercentage, setTscPercentage] = useState(10)
   const [paymentMethods, setPaymentMethods] = useState<any[]>([])
@@ -710,7 +712,7 @@ export function InvoicesList() {
           detailId
         })
       })
-      toast.success("Adjustment removed successfully")
+      toast.success("Adjustment removed & taxes recalculated")
       
       // Update adjustingInvoice details
       setAdjustingInvoice((prev: any) => ({
@@ -721,6 +723,37 @@ export function InvoicesList() {
       fetchInvoices()
     } catch (err: any) {
       toast.error(err.message || "Failed to remove adjustment")
+    } finally {
+      setAdjustmentSubmitting(false)
+    }
+  }
+
+  const handleUpdateAdjustment = async (detailId: number) => {
+    const nextPrice = parseFloat(editingItemPrice)
+    if (isNaN(nextPrice)) {
+      toast.error("Please enter a valid amount")
+      return
+    }
+    try {
+      setAdjustmentSubmitting(true)
+      const res = await apiRequest("/billing/adjustments/update", {
+        method: "POST",
+        body: JSON.stringify({
+          detailId,
+          itemPrice: nextPrice
+        })
+      })
+      toast.success("Amount updated & taxes recalculated")
+      setAdjustingInvoice((prev: any) => ({
+        ...prev,
+        amount: res.totalAmount,
+        items: res.items
+      }))
+      setEditingItemId(null)
+      setEditingItemPrice("")
+      fetchInvoices()
+    } catch (err: any) {
+      toast.error(err.message || "Failed to update amount")
     } finally {
       setAdjustmentSubmitting(false)
     }
@@ -1173,8 +1206,8 @@ export function InvoicesList() {
       </Dialog>
 
       {/* Adjust Invoice Items Modal */}
-      <Dialog open={!!adjustingInvoice} onOpenChange={(open) => { if (!open) { setAdjustingInvoice(null); setNewItemName(""); setNewItemPrice(""); } }}>
-        <DialogContent className="max-w-lg">
+      <Dialog open={!!adjustingInvoice} onOpenChange={(open) => { if (!open) { setAdjustingInvoice(null); setNewItemName(""); setNewItemPrice(""); setEditingItemId(null); setEditingItemPrice(""); } }}>
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <SlidersHorizontal className="h-5 w-5 text-blue-500" />
@@ -1183,14 +1216,18 @@ export function InvoicesList() {
           </DialogHeader>
           <div className="space-y-4 my-2">
             <div>
-              <h4 className="text-sm font-semibold mb-2 text-foreground">Current Items & Adjustments</h4>
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="text-sm font-semibold text-foreground">Current Items & Adjustments</h4>
+                <span className="text-[11px] text-muted-foreground">Taxes &amp; VAT recalculate automatically</span>
+              </div>
               {adjustingInvoice?.items && adjustingInvoice.items.length > 0 ? (
-                <div className="border border-border rounded-lg divide-y divide-border overflow-hidden bg-background max-h-56 overflow-y-auto">
+                <div className="border border-border rounded-lg divide-y divide-border overflow-hidden bg-background max-h-64 overflow-y-auto">
                   {adjustingInvoice.items.map((item: any) => {
                     const isDiscount = Number(item.itemPrice) < 0
+                    const isEditing = editingItemId === item.id
                     return (
-                      <div key={item.id} className="flex justify-between items-center p-3 text-sm">
-                        <div className="flex-1 min-w-0 pr-4">
+                      <div key={item.id} className="flex justify-between items-center gap-2 p-3 text-sm">
+                        <div className="flex-1 min-w-0 pr-2">
                           <div className="flex items-center gap-2">
                             <p className="font-medium text-foreground truncate">{item.itemName}</p>
                             {isDiscount && (
@@ -1199,21 +1236,76 @@ export function InvoicesList() {
                               </span>
                             )}
                           </div>
-                          <p className={`text-xs ${isDiscount ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-muted-foreground"}`}>
-                            {isDiscount ? `- ${formatNpr(Math.abs(item.itemPrice))}` : formatNpr(item.itemPrice)}
-                          </p>
+                          {isEditing ? (
+                            <div className="flex items-center gap-1.5 mt-1.5">
+                              <Input
+                                type="number"
+                                step="0.01"
+                                value={editingItemPrice}
+                                onChange={(e) => setEditingItemPrice(e.target.value)}
+                                className="h-7 w-28 text-xs"
+                                disabled={adjustmentSubmitting}
+                                autoFocus
+                              />
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 px-2 text-xs gap-1"
+                                disabled={adjustmentSubmitting}
+                                onClick={() => handleUpdateAdjustment(item.id)}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Save
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 px-2 text-xs"
+                                disabled={adjustmentSubmitting}
+                                onClick={() => {
+                                  setEditingItemId(null)
+                                  setEditingItemPrice("")
+                                }}
+                              >
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <p className={`text-xs ${isDiscount ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-muted-foreground"}`}>
+                              {isDiscount ? `- ${formatNpr(Math.abs(item.itemPrice))}` : formatNpr(item.itemPrice)}
+                            </p>
+                          )}
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={adjustmentSubmitting}
-                          onClick={() => handleRemoveAdjustment(item.id)}
-                          className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                          title="Remove item from invoice"
-                        >
-                          <Trash className="h-4 w-4" />
-                          <span className="sr-only">Delete</span>
-                        </Button>
+                        {!isEditing && (
+                          <div className="flex items-center gap-1 shrink-0">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={adjustmentSubmitting}
+                              onClick={() => {
+                                setEditingItemId(item.id)
+                                setEditingItemPrice(String(item.itemPrice ?? 0))
+                              }}
+                              className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                              title="Edit item amount"
+                            >
+                              <Pencil className="h-4 w-4" />
+                              <span className="sr-only">Edit Amount</span>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              disabled={adjustmentSubmitting}
+                              onClick={() => handleRemoveAdjustment(item.id)}
+                              className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                              title="Remove item from invoice"
+                            >
+                              <Trash className="h-4 w-4" />
+                              <span className="sr-only">Delete</span>
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     )
                   })}

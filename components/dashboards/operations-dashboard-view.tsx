@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react"
 import Link from "next/link"
 import { apiRequest } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,6 +27,8 @@ interface OperationsDashboardViewProps {
 }
 
 export function OperationsDashboardView({ title, defaultRange = "today" }: OperationsDashboardViewProps) {
+  const { hasPermission } = useAuth()
+  const canExportData = hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report")
   const todayStr = new Date().toISOString().slice(0, 10)
   const weekAgoStr = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)
 
@@ -108,10 +111,12 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
             Go
           </Button>
-          <Button variant="outline" onClick={handleExportExcel} disabled={orgRows.length === 0} className="gap-2">
-            <Download className="h-4 w-4" />
-            Export Excel
-          </Button>
+          {canExportData && (
+            <Button variant="outline" onClick={handleExportExcel} disabled={orgRows.length === 0} className="gap-2">
+              <Download className="h-4 w-4" />
+              Export Excel
+            </Button>
+          )}
         </div>
       </div>
 
@@ -151,27 +156,28 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
         <Card className="bg-amber-500 text-white border-0 hover:brightness-105 transition">
           <CardContent className="p-4">
             <div className="text-2xl font-bold flex items-center gap-1.5 flex-wrap">
-              <Link href="/customers/all?expiryFilter=expiring_today" className="hover:underline" title="View Customers Expiring Today">
+              <Link href="/dashboards/expiring?preset=today" className="hover:underline" title="View Subscribers Expiring Today">
                 {Number(kpis.expiringToday ?? 0).toLocaleString()}
               </Link>
               <span className="opacity-70">/</span>
-              <Link href="/customers/all?expiryFilter=expiring_tomorrow" className="hover:underline" title="View Customers Expiring Tomorrow">
+              <Link href="/dashboards/expiring?preset=tomorrow" className="hover:underline" title="View Subscribers Expiring Tomorrow">
                 {Number(kpis.expiringTomorrow ?? 0).toLocaleString()}
               </Link>
               <span className="opacity-70">/</span>
-              <Link href="/customers/all?expiryFilter=expiring_soon" className="hover:underline" title="View Customers Expiring in Next 3 Days">
+              <Link href="/dashboards/expiring?preset=3days" className="hover:underline" title="View Subscribers Expiring in Next 3 Days">
                 {Number(kpis.expiringSoon ?? 0).toLocaleString()}
               </Link>
             </div>
             <div className="text-xs opacity-90 mt-1">Expiring Today / Tomorrow / Next 3 Days</div>
             <div className="flex flex-wrap gap-1.5 mt-1.5 text-[10px]">
-              <Link href="/customers/all?expiryFilter=expiring_today" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Today</Link>
-              <Link href="/customers/all?expiryFilter=expiring_tomorrow" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Tomorrow</Link>
-              <Link href="/customers/all?expiryFilter=expiring_soon" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Next 3 Days</Link>
+              <Link href="/dashboards/expiring?preset=today" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Today</Link>
+              <Link href="/dashboards/expiring?preset=tomorrow" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Tomorrow</Link>
+              <Link href="/dashboards/expiring?preset=3days" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Next 3 Days</Link>
+              <Link href="/dashboards/expiring?preset=7days" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">7 Days</Link>
             </div>
           </CardContent>
         </Card>
-        <Link href="/customers/all?expiryFilter=expired" className="block">
+        <Link href="/dashboards/expiring?preset=expired" className="block">
           <Card className="bg-rose-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer">
             <CardContent className="p-4">
               <div className="text-2xl font-bold">{Number(kpis.expiredCustomers ?? 0).toLocaleString()}</div>

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "react-hot-toast"
 import { FileSpreadsheet, FileText, Loader2, BarChart3, Users, UserPlus, Package, Ticket, ListChecks } from "lucide-react"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 
 type Branch = {
   id: number
@@ -40,6 +41,8 @@ const REPORT_TYPES = [
 ]
 
 export default function ReportsPage() {
+  const { hasPermission } = useAuth()
+  const canExportData = hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report")
   const [branches, setBranches] = useState<Branch[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
   const [users, setUsers] = useState<User[]>([])
@@ -384,49 +387,55 @@ export default function ReportsPage() {
             )}
 
             {/* Actions Block */}
-            <div className="pt-4 border-t flex flex-col sm:flex-row gap-3">
-              <Button
-                variant="outline"
-                onClick={() => handleExport("csv")}
-                disabled={downloading !== null}
-                className="flex-1 flex items-center justify-center gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
-              >
-                {downloading === `${selectedReport}_csv` ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                )}
-                <span>Export CSV</span>
-              </Button>
+            {canExportData ? (
+              <div className="pt-4 border-t flex flex-col sm:flex-row gap-3">
+                <Button
+                  variant="outline"
+                  onClick={() => handleExport("csv")}
+                  disabled={downloading !== null}
+                  className="flex-1 flex items-center justify-center gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  {downloading === `${selectedReport}_csv` ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  )}
+                  <span>Export CSV</span>
+                </Button>
 
-              <Button
-                variant="outline"
-                onClick={() => handleExport("excel")}
-                disabled={downloading !== null}
-                className="flex-1 flex items-center justify-center gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
-              >
-                {downloading === `${selectedReport}_excel` ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileSpreadsheet className="h-4 w-4 text-blue-600" />
-                )}
-                <span>Export Excel</span>
-              </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => handleExport("excel")}
+                  disabled={downloading !== null}
+                  className="flex-1 flex items-center justify-center gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  {downloading === `${selectedReport}_excel` ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileSpreadsheet className="h-4 w-4 text-blue-600" />
+                  )}
+                  <span>Export Excel</span>
+                </Button>
 
-              <Button
-                variant="outline"
-                onClick={() => handleExport("pdf")}
-                disabled={downloading !== null}
-                className="flex-1 flex items-center justify-center gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
-              >
-                {downloading === `${selectedReport}_pdf` ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <FileText className="h-4 w-4 text-rose-600" />
-                )}
-                <span>Export PDF</span>
-              </Button>
-            </div>
+                <Button
+                  variant="outline"
+                  onClick={() => handleExport("pdf")}
+                  disabled={downloading !== null}
+                  className="flex-1 flex items-center justify-center gap-2 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                >
+                  {downloading === `${selectedReport}_pdf` ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileText className="h-4 w-4 text-rose-600" />
+                  )}
+                  <span>Export PDF</span>
+                </Button>
+              </div>
+            ) : (
+              <div className="pt-4 border-t text-xs text-muted-foreground">
+                Export is disabled for your role. Contact an administrator to enable <strong>Export Data</strong> permission.
+              </div>
+            )}
           </div>
         </CardContainer>
       </div>
