@@ -127,6 +127,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(res.user);
       setImpersonating(true);
       if (typeof window !== "undefined") {
+        if (res.user.branchId) {
+          localStorage.setItem("selected-branch-id", String(res.user.branchId));
+        } else {
+          localStorage.removeItem("selected-branch-id");
+        }
         window.location.href = "/dashboard/overview";
       }
     }
@@ -141,6 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(res.user);
       setImpersonating(false);
       if (typeof window !== "undefined") {
+        localStorage.removeItem("selected-branch-id");
         window.location.href = "/dashboard/overview";
       }
     }
