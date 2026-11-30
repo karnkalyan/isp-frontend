@@ -461,45 +461,29 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       
       let data: InquiryResponse | null = null
       const preferredPBX = await getDefaultVoipProvider().catch(() => null)
-      let foundPBX: "yeastar" | "asterisk" = preferredPBX || activePBX
+      if (!preferredPBX) {
+        setCallData({ success: true, data: { status: "Idle", calllist: [] } })
+        onCallsCountChange?.(0)
+        setLoading(false)
+        setRefreshing(false)
+        return
+      }
+      let foundPBX: "yeastar" | "asterisk" = preferredPBX
 
-      // Try detected/preferred PBX first
+      // Call only the configured/enabled PBX
       if (foundPBX === "asterisk") {
         try {
           data = await apiRequest<InquiryResponse>("/asterisk/calls/my-extension", {
             method: "GET",
             suppressToast: true,
           })
-          if (data?.data?.calllist?.length) {
-            foundPBX = "asterisk"
-          }
         } catch (e) {}
-      }
-
-      if (!data?.data?.calllist?.length && foundPBX === "yeastar") {
+      } else {
         try {
           data = await apiRequest<InquiryResponse>("/yeaster/calls/my-extension", {
             method: "GET",
             suppressToast: true,
           })
-          if (data?.data?.calllist?.length) {
-            foundPBX = "yeastar"
-          }
-        } catch (e) {}
-      }
-
-      // Only fall back to the other PBX if no preferred PBX was configured
-      if (!data?.data?.calllist?.length && !preferredPBX) {
-        const fallbackPBX: "yeastar" | "asterisk" = foundPBX === "asterisk" ? "yeastar" : "asterisk"
-        try {
-          const fbData = await apiRequest<InquiryResponse>(
-            fallbackPBX === "asterisk" ? "/asterisk/calls/my-extension" : "/yeaster/calls/my-extension",
-            { method: "GET", suppressToast: true }
-          )
-          if (fbData?.data?.calllist?.length) {
-            data = fbData
-            foundPBX = fallbackPBX
-          }
         } catch (e) {}
       }
 
@@ -577,8 +561,8 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
       const preferredPBX = await getDefaultVoipProvider().catch(() => null)
 
-      // 1. Try Yeastar extensions first only if preferred is not asterisk
-      if (preferredPBX !== "asterisk") {
+      // 1. Fetch Yeastar extensions only if Yeastar is the active/preferred PBX
+      if (preferredPBX === "yeastar") {
         try {
           const data = await apiRequest<ExtensionListResponse>("/yeaster/extensions/db", {
             method: "GET",
@@ -595,8 +579,8 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
         } catch (e) {}
       }
 
-      // 2. Fetch Asterisk extensions if preferred is asterisk or Yeastar returned 0 extensions
-      if (extensions.length === 0 && preferredPBX !== "yeastar") {
+      // 2. Fetch Asterisk extensions only if Asterisk is the active/preferred PBX
+      if (preferredPBX === "asterisk") {
         try {
           const astData = await apiRequest<any>("/asterisk/extensions/db", {
             method: "GET",

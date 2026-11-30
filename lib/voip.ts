@@ -10,15 +10,18 @@ let cachedProvider: { value: VoipProvider | null; expiresAt: number } = {
 function isServiceConfiguredAndEnabled(statusPayload: any): boolean {
   const data = statusPayload?.data || statusPayload
   if (!data || typeof data !== "object") return false
-  if (data.isEnabled === false || data.enabled === false) return false
+  if (data.isActive === false || data.isEnabled === false || data.enabled === false) return false
   if (data.configured === false) return false
+  const st = String(data.status || "").toLowerCase()
   return Boolean(
     data.connected === true ||
+      data.amiConnected === true ||
       data.configured === true ||
-      data.status === "connected" ||
-      data.status === "online" ||
-      data.status === "active" ||
-      statusPayload?.success === true
+      data.isActive === true ||
+      data.enabled === true ||
+      st === "connected" ||
+      st === "online" ||
+      st === "active"
   )
 }
 

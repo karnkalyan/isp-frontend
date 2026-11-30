@@ -33,7 +33,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [inquiryDialogOpen, setInquiryDialogOpen] = useState(false);
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
-  const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk">("yeastar");
+  const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk" | null>(null);
   const { user } = useAuth();
   const { on } = useWebSocket();
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
@@ -70,30 +70,10 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       return;
     }
     let alive = true;
-    const checkVoipStatus = async (): Promise<{ configured: boolean; provider: "yeastar" | "asterisk" }> => {
+    const checkVoipStatus = async (): Promise<{ configured: boolean; provider: "yeastar" | "asterisk" | null }> => {
       try {
-        const preferred = await getDefaultVoipProvider().catch(() => null);
-        const [yeastarRes, asteriskRes] = await Promise.allSettled([
-          apiRequest<any>("/yeaster/status", { method: "GET", suppressToast: true }),
-          apiRequest<any>("/asterisk/status", { method: "GET", suppressToast: true }),
-        ]);
-        const yeastarOk =
-          yeastarRes.status === "fulfilled" &&
-          Boolean(yeastarRes.value?.configured || yeastarRes.value?.isActive || yeastarRes.value?.enabled);
-        const asteriskOk =
-          asteriskRes.status === "fulfilled" &&
-          Boolean(
-            asteriskRes.value?.configured ||
-            asteriskRes.value?.isActive ||
-            asteriskRes.value?.enabled ||
-            asteriskRes.value?.connected ||
-            asteriskRes.value?.amiConnected
-          );
-
-        const configured = yeastarOk || asteriskOk || Boolean(assignedExtension);
-        let provider: "yeastar" | "asterisk" = preferred || "yeastar";
-        if (provider === "yeastar" && !yeastarOk && asteriskOk) provider = "asterisk";
-        if (provider === "asterisk" && !asteriskOk && yeastarOk) provider = "yeastar";
+        const provider = await getDefaultVoipProvider().catch(() => null);
+        const configured = Boolean(provider);
 
         if (alive) {
           setVoipConfigured(configured);
@@ -101,14 +81,16 @@ export function Navbar({ onMenuClick }: NavbarProps) {
         }
         return { configured, provider };
       } catch {
-        const fallbackConfigured = Boolean(assignedExtension);
-        if (alive) setVoipConfigured(fallbackConfigured);
-        return { configured: fallbackConfigured, provider: voipProvider };
+        if (alive) {
+          setVoipConfigured(false);
+          setVoipProvider(null);
+        }
+        return { configured: false, provider: null };
       }
     };
 
     const checkActiveCalls = async (configured = voipConfigured, provider = voipProvider) => {
-      if (!configured || !assignedExtension) {
+      if (!configured || !provider || !assignedExtension) {
         setActiveCallsCount(0);
         return;
       }
