@@ -104,6 +104,8 @@ export function DisconnectSessionManagement() {
   
   const [selectedRecipients, setSelectedRecipients] = useState<any[]>([])
   const [targetingScope, setTargetingScope] = useState<"all" | "select">("all")
+  const [includeAllUsers, setIncludeAllUsers] = useState(false)
+  const [directUsernameInput, setDirectUsernameInput] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
   const [searchResults, setSearchResults] = useState<any[]>([])
   const [searching, setSearching] = useState(false)
@@ -757,9 +759,9 @@ export function DisconnectSessionManagement() {
     }
   }, [filters.status, filters.oltId, filters.oltPort, filters.splitterId, selectedPackages, selectedPools, getSelectedBranchScope, debouncedFullAddressKeywords])
 
-  // Debounced trigger for reloading recipient list ONLY when a filter is active
+  // Debounced trigger for reloading recipient list ONLY when a filter or Load All Users is active
   useEffect(() => {
-    if (!hasAnyTargetingFilter) {
+    if (!hasAnyTargetingFilter && !includeAllUsers) {
       setRawRecipients([])
       setActiveSessionByUsername({})
       setSelectedRecipients([])
@@ -769,56 +771,76 @@ export function DisconnectSessionManagement() {
     }
     const handler = setTimeout(() => {
       fetchRecipients()
-    }, 500)
+    }, 300)
     return () => clearTimeout(handler)
-  }, [hasAnyTargetingFilter, fetchRecipients])
+  }, [hasAnyTargetingFilter, includeAllUsers, fetchRecipients])
 
-  // Debounced search for connection users manually
+  // Debounced search for connection users manually (queries backend directly so it works even with no filters)
   useEffect(() => {
     if (!searchQuery.trim() || targetingScope !== "select") {
       setSearchResults([])
       return
     }
 
-    const delayDebounceFn = setTimeout(() => {
+    let cancelled = false
+    const delayDebounceFn = setTimeout(async () => {
       setSearching(true)
       try {
         const query = searchQuery.toLowerCase().trim()
         const allConnUsers: any[] = []
-        rawRecipients.forEach(customer => {
+        const seenUsernames = new Set<string>()
+
+        const pushCustomerConnUsers = (customer: any) => {
           const connUsers = customer.connectionUsers || []
+          const fullName = customer.name || [customer.firstName, customer.lastName].filter(Boolean).join(" ").trim() || customer.customerUniqueId || "Customer"
+          const pkgName = customer.packageName || customer.subscribedPkg?.packageName || customer.customerSubscriptions?.[0]?.packagePrice?.packageName || ""
           connUsers.forEach((cu: any) => {
+            const uname = String(cu.username || "").trim()
+            if (!uname || seenUsernames.has(uname.toLowerCase())) return
+            seenUsernames.add(uname.toLowerCase())
             allConnUsers.push({
               id: cu.id,
-              username: cu.username,
-              customerId: customer.recipientId,
+              username: uname,
+              customerId: customer.recipientId || customer.id,
               customerUniqueId: customer.customerUniqueId,
-              customerName: customer.name,
-              phone: customer.phone,
-              packageName: customer.packageName,
-              session: activeSessionByUsername[String(cu.username || "").toLowerCase()],
+              customerName: fullName,
+              phone: customer.phone || customer.phoneNumber || "",
+              packageName: pkgName,
+              session: activeSessionByUsername[uname.toLowerCase()],
               status: customer.status
             })
           })
-        })
+        }
 
-        const matched = allConnUsers.filter(item => {
-          return (
-            item.username.toLowerCase().includes(query) ||
-            item.customerName.toLowerCase().includes(query) ||
-            (item.customerUniqueId && item.customerUniqueId.toLowerCase().includes(query))
-          )
-        })
+        rawRecipients.forEach(pushCustomerConnUsers)
 
-        setSearchResults(matched.slice(0, 20))
+        // Query backend /customer?search=... so Specific Select works even when no filters are selected
+        const res = await apiRequest<any>(
+          `/customer?search=${encodeURIComponent(searchQuery.trim())}&limit=25&skipSessions=true&light=true`
+        ).catch(() => null)
+        const apiRows = Array.isArray(res) ? res : (res?.data || [])
+        apiRows.forEach(pushCustomerConnUsers)
+
+        if (cancelled) return
+        const matched = allConnUsers.filter(item => (
+          item.username.toLowerCase().includes(query) ||
+          item.customerName.toLowerCase().includes(query) ||
+          (item.customerUniqueId && item.customerUniqueId.toLowerCase().includes(query)) ||
+          (item.phone && String(item.phone).includes(query))
+        ))
+
+        setSearchResults(matched.slice(0, 25))
       } catch (err) {
         console.error("Failed to search connection users", err)
       } finally {
-        setSearching(false)
+        if (!cancelled) setSearching(false)
       }
-    }, 400)
+    }, 350)
 
-    return () => clearTimeout(delayDebounceFn)
+    return () => {
+      cancelled = true
+      clearTimeout(delayDebounceFn)
+    }
   }, [searchQuery, targetingScope, rawRecipients, activeSessionByUsername])
 
   const updateFilter = (key: string, value: string) => {
@@ -1392,17 +1414,18 @@ export function DisconnectSessionManagement() {
             </div>
 
             {/* Targeting Scope */}
-            <div className="space-y-1.5 pt-2 border-t border-border/50">
+            <div className="space-y-2 pt-2 border-t border-border/50">
               <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
                 Targeting Scope
               </Label>
               <div className="grid grid-cols-2 gap-2">
                 <Button
                   type="button"
-                  variant={targetingScope === "all" ? "default" : "outline"}
+                  variant={targetingScope === "all" && !includeAllUsers && filters.status !== "active" ? "default" : "outline"}
                   className="text-xs h-8 px-3"
                   onClick={() => {
                     setTargetingScope("all")
+                    setIncludeAllUsers(false)
                     setSelectedRecipients([])
                   }}
                 >
@@ -1414,11 +1437,38 @@ export function DisconnectSessionManagement() {
                   className="text-xs h-8 px-3"
                   onClick={() => {
                     setTargetingScope("select")
+                    setIncludeAllUsers(false)
                     setSearchQuery("")
                     setSearchResults([])
                   }}
                 >
                   Specific Select
+                </Button>
+                <Button
+                  type="button"
+                  variant={targetingScope === "all" && includeAllUsers && filters.status === "all" ? "default" : "outline"}
+                  className="text-xs h-8 px-3"
+                  onClick={() => {
+                    setTargetingScope("all")
+                    setIncludeAllUsers(true)
+                    updateFilter("status", "all")
+                    setSelectedRecipients([])
+                  }}
+                >
+                  All Users
+                </Button>
+                <Button
+                  type="button"
+                  variant={targetingScope === "all" && filters.status === "active" ? "default" : "outline"}
+                  className="text-xs h-8 px-3"
+                  onClick={() => {
+                    setTargetingScope("all")
+                    setIncludeAllUsers(false)
+                    updateFilter("status", "active")
+                    setSelectedRecipients([])
+                  }}
+                >
+                  All Active Users
                 </Button>
               </div>
             </div>
@@ -1473,6 +1523,56 @@ export function DisconnectSessionManagement() {
                     {searching && (
                       <Loader2 className="absolute right-2.5 top-2.5 h-3.5 w-3.5 animate-spin text-muted-foreground" />
                     )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-semibold text-foreground/70 uppercase tracking-wider">
+                    Or Add Direct RADIUS Username(s)
+                  </Label>
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="e.g. sumanw or user1, user2"
+                      className="h-8 text-xs bg-background border-input"
+                      value={directUsernameInput}
+                      onChange={(e) => setDirectUsernameInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          const names = directUsernameInput.split(",").map(s => s.trim()).filter(Boolean)
+                          if (names.length === 0) return
+                          setSelectedRecipients(prev => {
+                            const existing = new Set(prev.map(r => r.username.toLowerCase()))
+                            const additions = names
+                              .filter(n => !existing.has(n.toLowerCase()))
+                              .map(n => ({ id: n, username: n, customerName: "Direct Username", packageName: "Manual" }))
+                            return [...prev, ...additions]
+                          })
+                          setDirectUsernameInput("")
+                        }
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-3 text-xs shrink-0"
+                      onClick={() => {
+                        const names = directUsernameInput.split(",").map(s => s.trim()).filter(Boolean)
+                        if (names.length === 0) return
+                        setSelectedRecipients(prev => {
+                          const existing = new Set(prev.map(r => r.username.toLowerCase()))
+                          const additions = names
+                            .filter(n => !existing.has(n.toLowerCase()))
+                            .map(n => ({ id: n, username: n, customerName: "Direct Username", packageName: "Manual" }))
+                          return [...prev, ...additions]
+                        })
+                        setDirectUsernameInput("")
+                      }}
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      Add
+                    </Button>
                   </div>
                 </div>
 
