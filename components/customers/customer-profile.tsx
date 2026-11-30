@@ -2785,7 +2785,10 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   }
 
   useEffect(() => {
-    if (activeTab === "radius" && customerId) {
+    if (!customerId) return
+    if (activeTab === "overview") {
+      fetchActiveSessions()
+    } else if (activeTab === "radius") {
       fetchRadiusAuthLogs()
       fetchActiveSessions()
     }
@@ -4309,8 +4312,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                   <Badge className={String(customer.ontRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
                     ACS {String(customer.ontRealtimeStatus || 'offline').toUpperCase()}
                   </Badge>
-                  <Badge className={String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
-                    RADIUS {String(customer.radiusRealtimeStatus || 'offline').toUpperCase()}
+                  <Badge className={(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
+                    RADIUS {(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'ONLINE' : String(customer.radiusRealtimeStatus || 'offline').toUpperCase()}
                   </Badge>
                 </div>
               </div>
@@ -4657,8 +4660,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                   </div>
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                     <span className="text-muted-foreground">Radius Link:</span>
-                    <Badge className={String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
-                      {String(customer.radiusRealtimeStatus || 'N/A').toUpperCase()}
+                    <Badge className={(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
+                      {(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'ONLINE' : String(customer.radiusRealtimeStatus || 'N/A').toUpperCase()}
                     </Badge>
                   </div>
                 </div>
@@ -4751,21 +4754,29 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </div>
             </CardContainer>
 
-            {customer.radiusAccounting && (
+            {(customer.radiusAccounting || activeSessions.length > 0) && (() => {
+              const liveSess = activeSessions[0]
+              const isOnline = String(customer.radiusAccounting?.status || '').toLowerCase() === 'online' || Boolean(liveSess)
+              const uploadBytes = Number(customer.radiusAccounting?.sessionUpload || 0) || (Number(liveSess?.acctinputoctets || liveSess?.inputOctets || 0) + Number(liveSess?.acctinputoctets64 || 0))
+              const downloadBytes = Number(customer.radiusAccounting?.sessionDownload || 0) || (Number(liveSess?.acctoutputoctets || liveSess?.outputOctets || 0) + Number(liveSess?.acctoutputoctets64 || 0))
+              const nasIp = (customer.radiusAccounting?.nasIp && customer.radiusAccounting.nasIp !== 'N/A') ? customer.radiusAccounting.nasIp : (liveSess?.nasipaddress || liveSess?.nasIpAddress || 'N/A')
+              const framedIp = (customer.radiusAccounting?.framedIp && customer.radiusAccounting.framedIp !== 'N/A') ? customer.radiusAccounting.framedIp : (liveSess?.framedipaddress || liveSess?.framedIpAddress || 'N/A')
+              const duration = Number(customer.radiusAccounting?.onlineDuration || 0) || Number(liveSess?.acctsessiontime || liveSess?.sessionTime || 0)
+              return (
               <CardContainer title="Radius Session Info" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-2">
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">Session Status:</span>
-                      <Badge className={String(customer.radiusAccounting.status || '').toLowerCase() === 'online' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
-                        {String(customer.radiusAccounting.status).toUpperCase()}
+                      <Badge className={isOnline ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
+                        {isOnline ? 'ONLINE' : String(customer.radiusAccounting?.status || 'OFFLINE').toUpperCase()}
                       </Badge>
                     </div>
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">Upload Traffic:</span>
                       <span className="font-medium">
                         {(() => {
-                          const bytes = customer.radiusAccounting.sessionUpload;
+                          const bytes = uploadBytes;
                           if (!bytes || bytes <= 0) return "0 B";
                           const sizes = ["B", "KB", "MB", "GB", "TB"];
                           const i = Math.floor(Math.log(bytes) / Math.log(1024));
@@ -4777,7 +4788,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       <span className="text-muted-foreground">Download Traffic:</span>
                       <span className="font-medium">
                         {(() => {
-                          const bytes = customer.radiusAccounting.sessionDownload;
+                          const bytes = downloadBytes;
                           if (!bytes || bytes <= 0) return "0 B";
                           const sizes = ["B", "KB", "MB", "GB", "TB"];
                           const i = Math.floor(Math.log(bytes) / Math.log(1024));
@@ -4787,20 +4798,21 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     </div>
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">NAS IP:</span>
-                      <span className="font-medium font-mono">{customer.radiusAccounting.nasIp}</span>
+                      <span className="font-medium font-mono">{nasIp}</span>
                     </div>
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">Framed IP:</span>
-                      <span className="font-medium font-mono">{customer.radiusAccounting.framedIp}</span>
+                      <span className="font-medium font-mono">{framedIp}</span>
                     </div>
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">Online Duration:</span>
-                      <span className="font-medium">{formatDuration(customer.radiusAccounting.onlineDuration)}</span>
+                      <span className="font-medium">{formatDuration(duration)}</span>
                     </div>
                   </div>
                 </div>
               </CardContainer>
-            )}
+              )
+            })()}
           </div>
 
           {/* Network Infrastructure Card */}
