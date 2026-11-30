@@ -236,10 +236,11 @@ const modulePermissionMap: Record<string, ModuleConfig> = {
   "Communication Center": {
     permissions: [],
     subModules: {
-      "Messaging": ["lead_read", "customer_read", "services_manage"],
-      "Notifications": ["lead_read", "customer_read", "services_manage"],
-      "SMS Campaigns": ["lead_read", "customer_read", "services_manage"],
-      "Notices": ["lead_read", "customer_read", "services_manage"]
+      "Messaging": ["communication_messaging"],
+      "Notifications": ["communication_notifications"],
+      "SMS Campaigns": ["communication_sms_campaigns"],
+      "Notices": ["communication_notices"],
+      "Webmail": ["communication_webmail"]
     }
   },
   "Membership Management": {

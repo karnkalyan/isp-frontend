@@ -30,17 +30,48 @@ export async function getDefaultVoipProvider(force = false): Promise<VoipProvide
     return cachedProvider.value
   }
 
-  const [yeastarRes, asteriskRes] = await Promise.all([
-    apiRequest<any>("/yeaster/status", { method: "GET", suppressToast: true }).catch(() => null),
-    apiRequest<any>("/asterisk/status", { method: "GET", suppressToast: true }).catch(() => null),
-  ])
-
   let provider: VoipProvider | null = null
-  if (isServiceConfiguredAndEnabled(yeastarRes)) {
-    provider = "yeastar"
-  } else if (isServiceConfiguredAndEnabled(asteriskRes)) {
-    provider = "asterisk"
-  }
+
+  // Check enabled ISP services first so we never call /yeaster/status or /asterisk/status when that service is disabled
+  try {
+    const servicesRes = await apiRequest<any>("/services/isp", { method: "GET", suppressToast: true }).catch(() => null)
+    const rawList = Array.isArray(servicesRes)
+      ? servicesRes
+      : Array.isArray(servicesRes?.data)
+        ? servicesRes.data
+        : null
+
+    if (rawList) {
+      const enabledCodes = new Set<string>()
+      for (const item of rawList) {
+        const isActive = item?.isActive !== false && item?.isDeleted !== true
+        const code = String(item?.service?.code || item?.code || "").toUpperCase()
+        if (isActive && code) enabledCodes.add(code)
+      }
+
+      const hasYeastar = enabledCodes.has("YEASTAR")
+      const hasAsterisk = enabledCodes.has("ASTERISK")
+
+      if (hasAsterisk && !hasYeastar) {
+        provider = "asterisk"
+      } else if (hasYeastar && !hasAsterisk) {
+        provider = "yeastar"
+      } else if (hasYeastar && hasAsterisk) {
+        const [yeastarRes, asteriskRes] = await Promise.all([
+          apiRequest<any>("/yeaster/status", { method: "GET", suppressToast: true }).catch(() => null),
+          apiRequest<any>("/asterisk/status", { method: "GET", suppressToast: true }).catch(() => null),
+        ])
+        if (isServiceConfiguredAndEnabled(asteriskRes)) provider = "asterisk"
+        else if (isServiceConfiguredAndEnabled(yeastarRes)) provider = "yeastar"
+      }
+
+      cachedProvider = {
+        value: provider,
+        expiresAt: Date.now() + 30_000,
+      }
+      return provider
+    }
+  } catch {}
 
   cachedProvider = {
     value: provider,
