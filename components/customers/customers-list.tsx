@@ -206,7 +206,16 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
   })
   const router = useRouter()
   const [connectionStatuses, setConnectionStatuses] = useState<Record<string, { radius: string; acs: string; loading: boolean }>>({})
-  const [summary, setSummary] = useState<{ total: number; active: number; inactive: number; suspended: number; online: number } | null>(null)
+  const [summary, setSummary] = useState<{
+    total: number
+    active: number
+    inactive: number
+    suspended: number
+    online: number
+    activeConnections?: number
+    matchedCustomerOnline?: number
+    isBranchScoped?: boolean
+  } | null>(null)
   const [smsProviders, setSmsProviders] = useState<any[]>([])
   const [selectedSmsProvider, setSelectedSmsProvider] = useState("")
   const [smsCustomer, setSmsCustomer] = useState<Customer | null>(null)
@@ -699,7 +708,23 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
           <span className="opacity-60">|</span>
           <span>Suspended: <strong className="font-bold">{summary.suspended.toLocaleString()}</strong></span>
           <span className="opacity-60">|</span>
-          <span>Online (RADIUS): <strong className="font-bold">{summary.online.toLocaleString()}</strong></span>
+          <span>
+            Online (Active CMS Customers):{" "}
+            <strong className="font-bold">
+              {Number(summary.matchedCustomerOnline ?? summary.online ?? 0).toLocaleString()}
+            </strong>
+          </span>
+          {!summary.isBranchScoped && summary.activeConnections !== undefined && (
+            <>
+              <span className="opacity-60">|</span>
+              <span>
+                Online (RADIUS Sessions):{" "}
+                <strong className="font-bold">
+                  {Number(summary.activeConnections).toLocaleString()}
+                </strong>
+              </span>
+            </>
+          )}
         </div>
       )}
       <div className="rounded-md border">

@@ -19,7 +19,9 @@ export default function CustomerDashboardPage() {
     setLoading(true)
     try {
       const res = await apiRequest<any>("/dashboard/customers")
-      setData(res?.data || null)
+      if (res?.data) {
+        setData(res.data)
+      }
     } catch (err) {
       console.error("Failed to load customer dashboard:", err)
     } finally {
@@ -49,13 +51,14 @@ export default function CustomerDashboardPage() {
           </Button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          <Card className="bg-blue-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{kpis.total ?? 0}</div><div className="text-xs opacity-90">Total Customers</div></CardContent></Card>
-          <Card className="bg-emerald-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{kpis.active ?? 0}</div><div className="text-xs opacity-90">Active</div></CardContent></Card>
-          <Card className="bg-sky-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{kpis.trial ?? 0}</div><div className="text-xs opacity-90">Trial</div></CardContent></Card>
-          <Card className="bg-rose-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{kpis.expired ?? 0}</div><div className="text-xs opacity-90">Expired</div></CardContent></Card>
-          <Card className="bg-teal-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{kpis.online ?? 0}</div><div className="text-xs opacity-90">Online</div></CardContent></Card>
-          <Card className="bg-slate-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{kpis.offline ?? 0}</div><div className="text-xs opacity-90">Offline</div></CardContent></Card>
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
+          <Card className="bg-blue-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.total ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Total Customers</div></CardContent></Card>
+          <Card className="bg-emerald-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.active ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Active</div></CardContent></Card>
+          <Card className="bg-sky-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.trial ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Trial</div></CardContent></Card>
+          <Card className="bg-rose-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.expired ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Expired</div></CardContent></Card>
+          <Card className="bg-teal-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.matchedCustomerOnline ?? kpis.online ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Online (Active CMS Customers)</div></CardContent></Card>
+          <Card className="bg-cyan-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.activeConnections ?? kpis.onlineSessions ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Online (RADIUS Sessions)</div></CardContent></Card>
+          <Card className="bg-slate-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.offline ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Offline</div></CardContent></Card>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

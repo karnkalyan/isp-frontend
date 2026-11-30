@@ -221,10 +221,12 @@ export function RadiusDashboard() {
     try {
       const [userList, statsRes] = await Promise.all([
         fetchAllUsers(),
-        ServicesAPI.getRadiusStats().catch(() => ({ data: null })),
+        ServicesAPI.getRadiusStats().catch(() => null),
       ])
       setUsers(userList)
-      setStats(statsRes.data)
+      if (statsRes?.data) {
+        setStats(statsRes.data)
+      }
     } catch (error: any) {
       toast.error(error.message || "Failed to load Radius service data")
     } finally {
@@ -325,8 +327,17 @@ export function RadiusDashboard() {
         </CardContainer>
         <CardContainer title="Active Sessions" gradientColor="#22c55e">
           <div className="flex items-center gap-3 py-2">
-            <Activity className="h-8 w-8 text-green-500" />
-            <div className="text-3xl font-bold">{stats?.summary?.activeConnections ?? stats?.counts?.activeSessions ?? 0}</div>
+            <Activity className="h-8 w-8 shrink-0 text-green-500" />
+            <div>
+              <div className="text-3xl font-bold">
+                {Number(stats?.counts?.activeSessions ?? stats?.summary?.activeConnections ?? 0).toLocaleString()}
+              </div>
+              {stats?.summary?.matchedCustomerOnline !== undefined && (
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  Matched CMS Customers: <strong className="text-foreground">{Number(stats.summary.matchedCustomerOnline).toLocaleString()}</strong>
+                </div>
+              )}
+            </div>
           </div>
         </CardContainer>
         <CardContainer title="Auth Entries" gradientColor="#0ea5e9">

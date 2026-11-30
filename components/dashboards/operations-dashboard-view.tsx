@@ -38,7 +38,9 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
     setLoading(true)
     try {
       const res = await apiRequest<any>(`/dashboard/operations?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)
-      setData(res?.data || null)
+      if (res?.data) {
+        setData(res.data)
+      }
     } catch (err) {
       console.error("Failed to load operations dashboard:", err)
     } finally {
@@ -122,8 +124,13 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
         </Card>
         <Card className="bg-emerald-600 text-white border-0">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.onlineCustomers ?? 0} / {kpis.offlineCustomers ?? 0}</div>
-            <div className="text-xs opacity-90 mt-1">Online / Offline Customers</div>
+            <div className="text-2xl font-bold">
+              {Number(kpis.matchedCustomerOnline ?? kpis.onlineCustomers ?? 0).toLocaleString()} / {Number(kpis.offlineCustomers ?? 0).toLocaleString()}
+            </div>
+            <div className="text-xs opacity-90 mt-1">Online (Active CMS Customers) / Offline</div>
+            <div className="text-[11px] opacity-90 mt-1.5 border-t border-white/20 pt-1">
+              Online (RADIUS Sessions): <strong className="font-semibold">{Number(kpis.activeConnections ?? kpis.onlineSessions ?? 0).toLocaleString()}</strong>
+            </div>
           </CardContent>
         </Card>
         <Card className="bg-amber-500 text-white border-0">
