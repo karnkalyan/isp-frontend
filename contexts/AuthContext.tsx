@@ -81,6 +81,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const data = await apiRequest<{ user: AuthUser; impersonating?: boolean }>("/auth/me");
       if (data?.user) {
+        if (typeof window !== "undefined") {
+          const storedBranch = localStorage.getItem("selected-branch-id");
+          const roleLower = String(typeof data.user.role === "string" ? data.user.role : data.user.role?.name || "").toLowerCase();
+          const isGlobal = roleLower === "administrator" || roleLower === "admin" || roleLower === "isp_admin" || roleLower === "global manager" || roleLower.startsWith("global ");
+          if (!isGlobal && storedBranch && storedBranch !== "all") {
+            const allowedIds = new Set<string>();
+            if (data.user.branchId) allowedIds.add(String(data.user.branchId));
+            if (Array.isArray((data.user as any).userBranches)) {
+              (data.user as any).userBranches.forEach((ub: any) => {
+                if (ub?.branchId) allowedIds.add(String(ub.branchId));
+              });
+            }
+            if (!allowedIds.has(storedBranch)) {
+              if (data.user.branchId) {
+                localStorage.setItem("selected-branch-id", String(data.user.branchId));
+              } else {
+                localStorage.removeItem("selected-branch-id");
+              }
+            }
+          }
+        }
         setUser(data.user);
         setImpersonating(Boolean(data.impersonating));
       }
