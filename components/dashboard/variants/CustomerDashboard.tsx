@@ -263,6 +263,8 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
   const [radiusUsageLoading, setRadiusUsageLoading] = useState(false)
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null)
   const [esewaProcessing, setEsewaProcessing] = useState(false)
+  const [khaltiProcessing, setKhaltiProcessing] = useState(false)
+  const [selectedRenewalPackageId, setSelectedRenewalPackageId] = useState<string>("")
 
   const handleReboot = async () => {
     if (!serial) return
@@ -432,6 +434,27 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
     const params = new URLSearchParams(window.location.search)
     const status = params.get("esewa") || (params.get("data") ? "success" : null)
     const data = params.get("data")
+    const khaltiPidx = params.get("pidx")
+    const khaltiPkgId = params.get("packageId")
+
+    if (khaltiPidx) {
+      setKhaltiProcessing(true)
+      apiRequest<{ success: boolean; transactionId?: string }>("/khalti/epay/complete", {
+        method: "POST",
+        body: JSON.stringify({
+          pidx: khaltiPidx,
+          ...(khaltiPkgId ? { packageId: Number(khaltiPkgId) } : {}),
+        }),
+      }).then((result) => {
+        toast.success(`Khalti renewal successful${result.transactionId ? ` (${result.transactionId})` : ""}`)
+        window.history.replaceState({}, "", window.location.pathname)
+        return loadProfile()
+      }).catch((error: any) => {
+        toast.error(error.message || "Unable to verify Khalti payment")
+      }).finally(() => setKhaltiProcessing(false))
+      return
+    }
+
     if (status === "failure") {
       toast.error("eSewa payment was cancelled or failed")
       window.history.replaceState({}, "", window.location.pathname)
@@ -457,7 +480,10 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
     try {
       const response = await apiRequest<{ formUrl: string; fields: Record<string, string> }>("/esewa/epay/initiate", {
         method: "POST",
-        body: JSON.stringify({ returnUrl: `${window.location.origin}${window.location.pathname}` }),
+        body: JSON.stringify({
+          returnUrl: `${window.location.origin}${window.location.pathname}`,
+          ...(selectedRenewalPackageId ? { packageId: Number(selectedRenewalPackageId) } : {}),
+        }),
       })
       const form = document.createElement("form")
       form.method = "POST"
@@ -474,6 +500,31 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
     } catch (error: any) {
       setEsewaProcessing(false)
       toast.error(error.message || "Unable to start eSewa payment")
+    }
+  }
+
+  const renewWithKhalti = async () => {
+    setKhaltiProcessing(true)
+    try {
+      const returnUrl = selectedRenewalPackageId
+        ? `${window.location.origin}${window.location.pathname}?packageId=${encodeURIComponent(selectedRenewalPackageId)}`
+        : `${window.location.origin}${window.location.pathname}`
+      const response = await apiRequest<{ payment_url?: string }>("/khalti/epay/initiate", {
+        method: "POST",
+        body: JSON.stringify({
+          returnUrl,
+          websiteUrl: window.location.origin,
+          ...(selectedRenewalPackageId ? { packageId: Number(selectedRenewalPackageId) } : {}),
+        }),
+      })
+      if (response?.payment_url) {
+        window.location.href = response.payment_url
+      } else {
+        throw new Error("Khalti payment URL was not returned")
+      }
+    } catch (error: any) {
+      setKhaltiProcessing(false)
+      toast.error(error.message || "Unable to start Khalti payment")
     }
   }
 
@@ -650,17 +701,46 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
         <div className="space-y-2">
           <div className="text-2xl font-bold">{money(profile.billingSummary?.outstandingAmount)}</div>
           <p className="text-xs text-muted-foreground">{profile.billingSummary?.unpaidCount || 0} unpaid invoice/order</p>
-          <div className="border-t pt-3">
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Renewal amount</span>
-              <span className="font-semibold">{money(plan?.renewAmountWithTax ?? plan?.price)}</span>
-            </div>
-            {!subscriptionExpiry.expired && <Badge className="mb-2 bg-blue-600 text-white">PAY IN ADVANCE · {subscriptionExpiry.daysRemaining} days remaining · starts after current expiry</Badge>}
-            <Button type="button" onClick={renewWithEsewa} disabled={esewaProcessing || !plan} className="h-12 w-full gap-3 bg-[#60bb46] text-white hover:bg-[#4da638]">
+          <div className="border-t pt-3 space-y-2">
+            {Array.isArray((profile as any).availablePackages) && (profile as any).availablePackages.length > 0 && (
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-muted-foreground">Choose Package Duration</label>
+                <select
+                  value={selectedRenewalPackageId || String(plan?.id || (profile as any).availablePackages[0]?.id || "")}
+                  onChange={(e) => setSelectedRenewalPackageId(e.target.value)}
+                  className="w-full h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
+                >
+                  {(profile as any).availablePackages.map((pkgOpt: any) => (
+                    <option key={pkgOpt.id} value={String(pkgOpt.id)}>
+                      {pkgOpt.packageName} ({pkgOpt.packageDuration}) — {money(pkgOpt.renewalAmount ?? pkgOpt.amount)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {(() => {
+              const pkgs = Array.isArray((profile as any).availablePackages) ? (profile as any).availablePackages : []
+              const chosenPkg = pkgs.find((p: any) => String(p.id) === (selectedRenewalPackageId || String(plan?.id || "")))
+              const displayAmt = chosenPkg ? (chosenPkg.renewalAmount ?? chosenPkg.amount) : (plan?.renewAmountWithTax ?? plan?.price)
+              return (
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Renewal amount</span>
+                  <span className="font-semibold">{money(displayAmt)}</span>
+                </div>
+              )
+            })()}
+            {!subscriptionExpiry.expired && <Badge className="mb-1 bg-blue-600 text-white">PAY IN ADVANCE · {subscriptionExpiry.daysRemaining} days remaining · starts after current expiry</Badge>}
+            <Button type="button" onClick={renewWithEsewa} disabled={esewaProcessing || khaltiProcessing || !plan} className="h-11 w-full gap-3 bg-[#60bb46] text-white hover:bg-[#4da638]">
               {esewaProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
-              <img src="https://developer.esewa.com.np/assets/img/esewa_logo.png" alt="eSewa" className="h-8 w-auto rounded bg-white px-2 py-1" />
+              <img src="https://developer.esewa.com.np/assets/img/esewa_logo.png" alt="eSewa" className="h-7 w-auto rounded bg-white px-2 py-0.5" />
               Renew with eSewa
             </Button>
+            {(profile as any).paymentGateways?.khalti && (
+              <Button type="button" onClick={renewWithKhalti} disabled={khaltiProcessing || esewaProcessing || !plan} className="h-11 w-full gap-2 bg-[#5C2D91] text-white hover:bg-[#4a2277]">
+                {khaltiProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                Renew with Khalti
+              </Button>
+            )}
           </div>
         </div>
       </CardContainer>
