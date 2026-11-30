@@ -1734,16 +1734,59 @@ export function AddCustomerForm() {
   const [nettvDeviceOrderOpen, setNettvDeviceOrderOpen] = useState(false)
   const [nettvProvisionUsername, setNettvProvisionUsername] = useState("")
   const [nettvData, setNettvData] = useState<any>(null)
+  const [enabledIspServices, setEnabledIspServices] = useState<Set<string>>(new Set(["RADIUS"]))
+  const [allowedProvisionServices, setAllowedProvisionServices] = useState<Set<string>>(new Set(["RADIUS", "NETTV", "ACCOUNTING"]))
 
   useEffect(() => {
-    apiRequest<any[]>("/nas")
-      .then((list) => {
+    Promise.allSettled([
+      apiRequest<any[]>("/nas"),
+      apiRequest<any>("/services/isp"),
+      apiRequest<Record<string, string>>("/settings"),
+    ]).then(([nasRes, svcRes, settingsRes]) => {
+      if (nasRes.status === "fulfilled") {
+        const list = nasRes.value
         const active = (Array.isArray(list) ? list : []).filter(nas => nas.isActive && !nas.isDeleted)
         setNasOptions(active)
         const preferred = active.find(nas => nas.isDefault) || (active.length === 1 ? active[0] : null)
         setSelectedNasId(preferred ? String(preferred.id) : "")
-      })
-      .catch(() => setNasOptions([]))
+      } else {
+        setNasOptions([])
+      }
+
+      const activeSvcCodes = new Set<string>()
+      if (svcRes.status === "fulfilled") {
+        const rawList = Array.isArray(svcRes.value)
+          ? svcRes.value
+          : Array.isArray((svcRes.value as any)?.data)
+            ? (svcRes.value as any).data
+            : []
+        for (const item of rawList) {
+          const isActive = item?.isActive !== false && item?.isDeleted !== true
+          const code = String(item?.service?.code || item?.code || "").toUpperCase()
+          if (isActive && code) activeSvcCodes.add(code)
+        }
+      }
+      if (activeSvcCodes.size > 0) setEnabledIspServices(activeSvcCodes)
+
+      if (settingsRes.status === "fulfilled" && settingsRes.value?.defaultProvisionServices) {
+        try {
+          const parsed = JSON.parse(settingsRes.value.defaultProvisionServices)
+          const allowed = new Set<string>(Array.isArray(parsed?.allowedServices) ? parsed.allowedServices.map((s: string) => s.toUpperCase()) : [])
+          const defaults = new Set<string>(Array.isArray(parsed?.defaultSelectedServices) ? parsed.defaultSelectedServices.map((s: string) => s.toUpperCase()) : [])
+          if (allowed.size > 0) setAllowedProvisionServices(allowed)
+          const initialSelected = new Set<string>()
+          for (const d of defaults) {
+            if (d === "RADIUS" && activeSvcCodes.has("RADIUS") && allowed.has("RADIUS")) initialSelected.add("RADIUS")
+            if (d === "NETTV" && activeSvcCodes.has("NETTV") && allowed.has("NETTV")) initialSelected.add("NETTV")
+            if (d === "ACCOUNTING" && allowed.has("ACCOUNTING")) {
+              if (activeSvcCodes.has("TSHUL")) initialSelected.add("TSHUL")
+              else if (activeSvcCodes.has("KHATA")) initialSelected.add("KHATA")
+            }
+          }
+          if (initialSelected.size > 0) setSelectedAddonServices(initialSelected)
+        } catch {}
+      }
+    })
   }, [])
 
   // Track service provision results for retry
@@ -2647,7 +2690,7 @@ export function AddCustomerForm() {
   // Helper to get Radius group by package ID. Radius groups are keyed by plan code.
   const getRadiusGroupByPackageId = useCallback((pkgId: string): string => {
     const pkg = packages.find(p => p.id.toString() === pkgId)
-    return pkg ? (pkg.packagePlanDetails?.planCode || pkg.packageName) : `pkg_${pkgId}`
+    return pkg ? (pkg.packagePlanDetails?.planCode || pkg.packagePlanDetails?.planName || pkg.packageName) : `pkg_${pkgId}`
   }, [packages])
 
   const addAccountBillingService = useCallback(() => {
@@ -3315,8 +3358,8 @@ export function AddCustomerForm() {
         </DialogContent>
       </Dialog>
 
-      {/* NETTV Dialog (only shown after customer creation) */}
-      {showProvisionSection && createdCustomer && (
+      {/* NETTV Dialog (only shown after customer creation when NETTV service is enabled & allowed) */}
+      {showProvisionSection && createdCustomer && enabledIspServices.has("NETTV") && allowedProvisionServices.has("NETTV") && (
         <NetTVDialog
           open={nettvDialogOpen}
           onOpenChange={setNettvDialogOpen}
@@ -3464,64 +3507,70 @@ export function AddCustomerForm() {
               </div>
             </div>
 
-            {/* Add‑on services checkboxes */}
+            {/* Add‑on services checkboxes (gated by enabled ISP services & Default Provision Settings) */}
             <div className="space-y-2">
               <Label className="text-base">Add‑on Services (optional)</Label>
               <div className="flex flex-col gap-2">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="tshul"
-                    checked={selectedAddonServices.has(accountingService.code)}
-                    onCheckedChange={(checked) => {
-                      if (checked && !formValues.idNumber.trim()) {
-                        setAccountBillingDialogOpen(true)
-                        toast.error("ID number is required for account billing.")
-                        return
-                      }
-                      if (checked && accountingService.requiresPan && (!formValues.panNumber || !/^\d{9}$/.test(formValues.panNumber))) {
-                        setAccountBillingDialogOpen(true)
-                        toast.error("A valid 9-digit PAN number is required for account billing.")
-                        return
-                      }
-                      const newSet = new Set(selectedAddonServices)
-                      if (checked) newSet.add(accountingService.code)
-                      else newSet.delete(accountingService.code)
-                      setSelectedAddonServices(newSet)
-                    }}
-                  />
-                  <Label htmlFor="tshul" className="cursor-pointer">{accountingService.name} Billing{accountingService.requiresPan ? " (PAN required)" : ""}</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="radius"
-                    checked={selectedAddonServices.has("RADIUS")}
-                    onCheckedChange={(checked) => {
-                      const newSet = new Set(selectedAddonServices)
-                      if (checked) newSet.add("RADIUS")
-                      else newSet.delete("RADIUS")
-                      setSelectedAddonServices(newSet)
-                    }}
-                  />
-                  <Label htmlFor="radius" className="cursor-pointer">RADIUS Authentication</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="nettv"
-                    checked={selectedAddonServices.has("NETTV")}
-                    onCheckedChange={(checked) => {
-                      const newSet = new Set(selectedAddonServices)
-                      if (checked) {
-                        setNettvDialogOpen(true)
-                        newSet.add("NETTV")
-                      } else {
-                        newSet.delete("NETTV")
-                        setNettvData(null)
-                      }
-                      setSelectedAddonServices(newSet)
-                    }}
-                  />
-                  <Label htmlFor="nettv" className="cursor-pointer">NETTV IPTV</Label>
-                </div>
+                {allowedProvisionServices.has("ACCOUNTING") && (enabledIspServices.has(accountingService.code) || enabledIspServices.has("TSHUL") || enabledIspServices.has("KHATA")) && (
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="tshul"
+                      checked={selectedAddonServices.has(accountingService.code)}
+                      onCheckedChange={(checked) => {
+                        if (checked && !formValues.idNumber.trim()) {
+                          setAccountBillingDialogOpen(true)
+                          toast.error("ID number is required for account billing.")
+                          return
+                        }
+                        if (checked && accountingService.requiresPan && (!formValues.panNumber || !/^\d{9}$/.test(formValues.panNumber))) {
+                          setAccountBillingDialogOpen(true)
+                          toast.error("A valid 9-digit PAN number is required for account billing.")
+                          return
+                        }
+                        const newSet = new Set(selectedAddonServices)
+                        if (checked) newSet.add(accountingService.code)
+                        else newSet.delete(accountingService.code)
+                        setSelectedAddonServices(newSet)
+                      }}
+                    />
+                    <Label htmlFor="tshul" className="cursor-pointer">{accountingService.name} Billing{accountingService.requiresPan ? " (PAN required)" : ""}</Label>
+                  </div>
+                )}
+                {allowedProvisionServices.has("RADIUS") && enabledIspServices.has("RADIUS") && (
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="radius"
+                      checked={selectedAddonServices.has("RADIUS")}
+                      onCheckedChange={(checked) => {
+                        const newSet = new Set(selectedAddonServices)
+                        if (checked) newSet.add("RADIUS")
+                        else newSet.delete("RADIUS")
+                        setSelectedAddonServices(newSet)
+                      }}
+                    />
+                    <Label htmlFor="radius" className="cursor-pointer">RADIUS Authentication</Label>
+                  </div>
+                )}
+                {allowedProvisionServices.has("NETTV") && enabledIspServices.has("NETTV") && (
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="nettv"
+                      checked={selectedAddonServices.has("NETTV")}
+                      onCheckedChange={(checked) => {
+                        const newSet = new Set(selectedAddonServices)
+                        if (checked) {
+                          setNettvDialogOpen(true)
+                          newSet.add("NETTV")
+                        } else {
+                          newSet.delete("NETTV")
+                          setNettvData(null)
+                        }
+                        setSelectedAddonServices(newSet)
+                      }}
+                    />
+                    <Label htmlFor="nettv" className="cursor-pointer">NETTV IPTV</Label>
+                  </div>
+                )}
               </div>
             </div>
 

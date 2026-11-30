@@ -14,6 +14,7 @@ import { BillingConfigurationSettings } from "@/components/settings/billing-conf
 import { TicketSettings } from "@/components/settings/ticket-settings"
 import { RadiusPoolsSettings } from "@/components/settings/radius-pools-settings"
 import { ServicesSyncSettings } from "@/components/settings/services-sync-settings"
+import { DefaultProvisionServicesSettings } from "@/components/settings/default-provision-services-settings"
 import { PaymentGatewaySettings } from "./payment-gateway-settings"
 
 export function MasterSettingsTabs() {
@@ -84,6 +85,7 @@ export function MasterSettingsTabs() {
           <TabsTrigger value="payment-gateway">Payment Gateway</TabsTrigger>
           <TabsTrigger value="radius-pools">RADIUS Pools</TabsTrigger>
           <TabsTrigger value="services-sync">Services Sync</TabsTrigger>
+          <TabsTrigger value="default-provision">Default Provision</TabsTrigger>
           {showLicense && <TabsTrigger value="license">License</TabsTrigger>}
         </TabsList>
         <TabsContent value="system">
@@ -135,6 +137,9 @@ export function MasterSettingsTabs() {
           <CardContainer title="Services Sync Manager" description="Sync packages, plans, devices, and VoIP log integrations across services" gradientColor="#f59e0b">
             <ServicesSyncSettings />
           </CardContainer>
+        </TabsContent>
+        <TabsContent value="default-provision">
+          <DefaultProvisionServicesSettings />
         </TabsContent>
         {showLicense && (
           <TabsContent value="license">
