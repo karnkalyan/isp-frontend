@@ -37,7 +37,67 @@ const modulePermissionMap: Record<string, ModuleConfig> = {
     subModules: {
       "Overview": ["dashboard_overview"],
       "Real-Time Monitoring": ["dashboard_realtime"],
+      "Main Dashboard": ["dashboard_main"],
+      "Today's Dashboard": ["dashboard_today"],
+      "Customer Dashboard": ["dashboard_customer"],
+      "Finance Dashboard": ["dashboard_finance"],
+      "NAS Dashboard": ["dashboard_nas"],
+      "System Information": ["dashboard_system_info"],
       "Settings": ["dashboard_settings"]
+    }
+  },
+  "Special Permissions - Finance": {
+    permissions: [],
+    subModules: {
+      "Change Credit To Paid": ["finance_change_credit_to_paid"],
+      "Change Paid to Credit": ["finance_change_paid_to_credit"],
+      "Enable Discount In Invoice": ["finance_enable_discount_in_invoice"],
+      "* Disable Remove Invoice Detail Rows": ["finance_disable_remove_invoice_rows"],
+      "Adjust Amount": ["finance_adjust_amount"],
+      "Approve Unpaid Invoice for Payment Gateway": ["finance_approve_for_gateway"],
+      "Add Payouts": ["finance_add_payouts"],
+      "Approve Payouts": ["finance_approve_payouts"],
+      "Delete Payouts": ["finance_delete_payouts"],
+      "Show Balance In Header": ["finance_show_balance_header"],
+      "Request Approvals": ["finance_request_approvals"]
+    }
+  },
+  "Special Permissions - Customer & Subscription": {
+    permissions: [],
+    subModules: {
+      "* Customer Detail Page Limited Permission": ["customer_detail_limited"],
+      "Display Activity Logs in Customer": ["customer_display_activity_logs"],
+      "* Hide Customer List By Default": ["customer_hide_list_by_default"],
+      "View Online Customer Count": ["customer_view_online_count"],
+      "* Disable Add Customer": ["customer_disable_add"],
+      "Change Customer Username": ["customer_change_username"],
+      "Change Customer Mobile": ["customer_change_mobile"],
+      "Customer Document View": ["customer_document_view"],
+      "Customer Document Add/Update": ["customer_document_manage"],
+      "Renew / Quick Renew Subscription": ["sub_renew"],
+      "Normal Grace Period": ["sub_normal_grace"],
+      "Grace Top Up": ["sub_grace_topup"],
+      "Revert Subscription / Cancel Invoice": ["sub_revert_cancel_invoice"],
+      "Quick Package Change": ["sub_quick_package_change"],
+      "Add Bonus Days": ["sub_add_bonus_days"],
+      "Hold / Resume Subscription": ["sub_hold_resume"],
+      "Normal Trial Period": ["sub_trial_period"],
+      "* Subscription / Invoice Read Only": ["sub_readonly"]
+    }
+  },
+  "Customer Detail Tabs": {
+    permissions: [],
+    subModules: {
+      "Overview": ["tab_customer_overview"],
+      "Billing / Invoice": ["tab_customer_billing"],
+      "Devices / Router Info": ["tab_customer_devices"],
+      "Usage": ["tab_customer_usage"],
+      "Live Graph": ["tab_customer_realtime"],
+      "Documents": ["tab_customer_documents"],
+      "Radius Login Details": ["tab_customer_radius"],
+      "Net TV": ["tab_customer_nettv"],
+      "Tickets / Support": ["tab_customer_support"],
+      "Activity Logs": ["tab_customer_audit"]
     }
   },
   "Customer Management": {

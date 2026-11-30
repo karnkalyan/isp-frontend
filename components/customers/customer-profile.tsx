@@ -1006,7 +1006,14 @@ function normalizeIdentifier(value?: string | null): string {
 }
 
 function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps) {
-  const { user } = useAuth()
+  const { user, hasPermission } = useAuth()
+  const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
+  const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const canEnableDiscount = isAdminUser || hasPermission("finance_enable_discount_in_invoice") || hasPermission("billing_update")
+  const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
+  const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
+  const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
+  const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const [formData, setFormData] = useState<CustomerDevice & { ponSerial?: string }>({
     deviceType: "ONT",
     brand: "",
@@ -1386,7 +1393,14 @@ interface CustomerProfileProps {
 }
 
 export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileProps = {}) {
-  const { user } = useAuth()
+  const { user, hasPermission } = useAuth()
+  const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
+  const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const canEnableDiscount = isAdminUser || hasPermission("finance_enable_discount_in_invoice") || hasPermission("billing_update")
+  const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
+  const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
+  const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
+  const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const roleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isFieldStaff = roleName.includes("field staff") || roleName.includes("field_staff")
   const [activeTab, setActiveTab] = useState("overview")
@@ -4176,6 +4190,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             {isDiscount ? `- NPR ${Math.abs(Number(item.itemPrice)).toLocaleString()}` : `NPR ${Number(item.itemPrice).toLocaleString()}`}
                           </div>
                         </div>
+                        {canRemoveInvoiceRows && (
                         <Button
                           type="button"
                           variant="ghost"
@@ -4202,6 +4217,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                         >
                           Remove
                         </Button>
+                        )}
                       </div>
                     )
                   })}
@@ -4272,6 +4288,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </Button>
             </div>
 
+            {canEnableDiscount && (
             <div className="border-t pt-3 space-y-3">
               <h4 className="text-sm font-semibold">Apply Discount</h4>
               <div className="grid grid-cols-3 gap-2">
@@ -4354,6 +4371,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 {adjustSubmitting ? "Applying..." : "Apply Discount"}
               </Button>
             </div>
+            )}
 
             <div className="border-t pt-3 flex justify-between items-center text-sm font-semibold">
               <span>Updated Total:</span>
@@ -5452,6 +5470,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               </Badge>
                               {!order.isPaid && (
                                 <>
+                                  {canPayInvoice && (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -5475,6 +5494,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   >
                                     Pay Invoice
                                   </Button>
+                                  )}
+                                  {canAdjustInvoice && (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -5484,6 +5505,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   >
                                     Adjust / Discount
                                   </Button>
+                                  )}
+                                  {canApproveGateway && (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -5509,6 +5532,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   >
                                     {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
                                   </Button>
+                                  )}
                                 </>
                               )}
                               <Badge variant="outline" className={order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500"}>

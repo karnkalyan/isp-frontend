@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { LogOut, Users, RotateCcw, Search, X } from "lucide-react"
+import { LogOut, Users, RotateCcw, Search, X, User as UserIcon } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { toast } from "react-hot-toast"
@@ -118,6 +118,10 @@ export function UserNav() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => router.push("/profile")} className="cursor-pointer">
+          <UserIcon className="mr-2 h-4 w-4" aria-hidden="true" />
+          <span>My Profile</span>
+        </DropdownMenuItem>
         {impersonating && (
           <DropdownMenuItem
             onClick={() => revertToAdmin().catch((e: any) => toast.error(e?.message || "Failed to switch back"))}
