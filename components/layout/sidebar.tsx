@@ -93,16 +93,16 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Dashboards",
         icon: Activity,
-        permission: "dashboard_view",
+        permission: ["dashboard_view", "dashboard_overview", "dashboard_realtime", "dashboard_main", "dashboard_today", "dashboard_customer", "dashboard_finance", "dashboard_nas", "dashboard_system_info"],
         submenu: [
           { title: "Overview", href: "/dashboard/overview", permission: "dashboard_overview" },
           { title: "Real-Time Monitoring", href: "/dashboard/real-time", permission: "dashboard_realtime" },
-          { title: "Main Dashboard", href: "/dashboards/main", permission: "dashboard_view" },
-          { title: "Today's Dashboard", href: "/dashboards/today", permission: "dashboard_view" },
-          { title: "Customer Dashboard", href: "/dashboards/customer", permission: "dashboard_view" },
-          { title: "Finance Dashboard", href: "/dashboards/finance", permission: "dashboard_view" },
-          { title: "NAS Dashboard", href: "/dashboards/nas", permission: "dashboard_view" },
-          { title: "System Information", href: "/dashboards/system-information", permission: "dashboard_view" },
+          { title: "Main Dashboard", href: "/dashboards/main", permission: "dashboard_main" },
+          { title: "Today's Dashboard", href: "/dashboards/today", permission: "dashboard_today" },
+          { title: "Customer Dashboard", href: "/dashboards/customer", permission: "dashboard_customer" },
+          { title: "Finance Dashboard", href: "/dashboards/finance", permission: "dashboard_finance" },
+          { title: "NAS Dashboard", href: "/dashboards/nas", permission: "dashboard_nas" },
+          { title: "System Information", href: "/dashboards/system-information", permission: "dashboard_system_info" },
         ],
       },
     ],
@@ -460,6 +460,7 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
   const { user, hasPermission } = useAuth()
 
   const filteredMenuCategories = useMemo(() => {
+    if (!user) return []
     const canAccess = (permission?: string | string[]) => {
       if (!permission) return true
       return Array.isArray(permission)
