@@ -1431,6 +1431,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [renewInvoiceType, setRenewInvoiceType] = useState<"cash" | "credit">("cash")
   const [renewPaymentMethodId, setRenewPaymentMethodId] = useState("")
   const [payOrderTarget, setPayOrderTarget] = useState<any | null>(null)
+  const [adjustOrderTarget, setAdjustOrderTarget] = useState<any | null>(null)
+  const [adjustItemName, setAdjustItemName] = useState("")
+  const [adjustItemPrice, setAdjustItemPrice] = useState("")
+  const [adjustSubmitting, setAdjustSubmitting] = useState(false)
+  const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
   const [payOrderReceipt, setPayOrderReceipt] = useState("")
   const [payOrderLoading, setPayOrderLoading] = useState(false)
@@ -4131,6 +4136,147 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         </DialogContent>
       </Dialog>
 
+      {/* Adjust Invoice Items & Discount Modal */}
+      <Dialog
+        open={Boolean(adjustOrderTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAdjustOrderTarget(null)
+            setAdjustItemName("")
+            setAdjustItemPrice("")
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              Adjust / Discount Invoice #{adjustOrderTarget?.invoiceId || adjustOrderTarget?.id}
+            </DialogTitle>
+            <DialogDescription>
+              Add charges, apply discounts (use a negative amount like -500), or remove items from this unpaid invoice.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <h4 className="text-sm font-semibold mb-2">Current Items & Adjustments</h4>
+              {adjustOrderTarget?.items && adjustOrderTarget.items.length > 0 ? (
+                <div className="border rounded-lg divide-y max-h-56 overflow-y-auto">
+                  {adjustOrderTarget.items.map((item: any) => {
+                    const isDiscount = Number(item.itemPrice) < 0
+                    return (
+                      <div key={item.id} className="flex justify-between items-center p-2.5 text-sm">
+                        <div className="min-w-0 pr-3">
+                          <div className="font-medium truncate">{item.itemName}</div>
+                          <div className={`text-xs ${isDiscount ? "text-amber-600 font-semibold" : "text-muted-foreground"}`}>
+                            {isDiscount ? `- NPR ${Math.abs(Number(item.itemPrice)).toLocaleString()}` : `NPR ${Number(item.itemPrice).toLocaleString()}`}
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={adjustSubmitting}
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                          onClick={async () => {
+                            try {
+                              setAdjustSubmitting(true)
+                              const res = await apiRequest<any>("/billing/adjustments/remove", {
+                                method: "POST",
+                                body: JSON.stringify({ detailId: item.id }),
+                              })
+                              toast.success("Item removed")
+                              setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                              const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                              if (updatedCustomer) setCustomer(updatedCustomer)
+                            } catch (err: any) {
+                              toast.error(err?.message || "Failed to remove item")
+                            } finally {
+                              setAdjustSubmitting(false)
+                            }
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground italic p-3 border rounded-lg text-center">No OrderDetail items on this invoice yet.</p>
+              )}
+            </div>
+
+            <div className="border-t pt-3 space-y-3">
+              <h4 className="text-sm font-semibold">Add Custom Item or Discount</h4>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-xs">Item / Discount Name</Label>
+                  <Input
+                    placeholder="e.g. Router Charge or Discount"
+                    value={adjustItemName}
+                    onChange={(e) => setAdjustItemName(e.target.value)}
+                    disabled={adjustSubmitting}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Amount (NPR, negative for discount)</Label>
+                  <Input
+                    type="number"
+                    placeholder="e.g. 500 or -200"
+                    value={adjustItemPrice}
+                    onChange={(e) => setAdjustItemPrice(e.target.value)}
+                    disabled={adjustSubmitting}
+                  />
+                </div>
+              </div>
+              <Button
+                type="button"
+                className="w-full"
+                disabled={adjustSubmitting || !adjustItemName.trim() || !adjustItemPrice.trim()}
+                onClick={async () => {
+                  const priceNum = parseFloat(adjustItemPrice)
+                  if (isNaN(priceNum)) {
+                    toast.error("Amount must be a number")
+                    return
+                  }
+                  try {
+                    setAdjustSubmitting(true)
+                    const res = await apiRequest<any>("/billing/adjustments/add", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        orderId: adjustOrderTarget.id,
+                        itemName: adjustItemName.trim(),
+                        itemPrice: priceNum,
+                      }),
+                    })
+                    toast.success("Adjustment saved")
+                    setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                    setAdjustItemName("")
+                    setAdjustItemPrice("")
+                    const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                    if (updatedCustomer) setCustomer(updatedCustomer)
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to add adjustment")
+                  } finally {
+                    setAdjustSubmitting(false)
+                  }
+                }}
+              >
+                {adjustSubmitting ? "Saving..." : "Add Item / Discount"}
+              </Button>
+            </div>
+
+            <div className="border-t pt-3 flex justify-between items-center text-sm font-semibold">
+              <span>Updated Total:</span>
+              <span className="text-primary font-bold">NPR {Number(adjustOrderTarget?.totalAmount || 0).toLocaleString()}</span>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAdjustOrderTarget(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <CreateCustomInvoiceModal
         open={createInvoiceOpen}
         onOpenChange={setCreateInvoiceOpen}
@@ -5216,29 +5362,65 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                 {order.isPaid ? "Paid" : "Credit / Unpaid"}
                               </Badge>
                               {!order.isPaid && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 px-2 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
-                                  onClick={async () => {
-                                    setPayOrderTarget(order)
-                                    setPayOrderReceipt("")
-                                    try {
-                                      const [years, methods] = await Promise.all([
-                                        apiRequest<any[]>("/billing/fiscal-years"),
-                                        apiRequest<any[]>("/billing/payment-methods?enabled=true")
-                                      ])
-                                      setRenewFiscalYearId(String((years || []).find(y => y.isActive)?.id || ""))
-                                      setRenewPaymentMethods(methods || [])
-                                      setPayOrderMethodId(String((methods || []).find(m => m.isDefault)?.id || methods?.[0]?.id || ""))
-                                    } catch {
-                                      toast.error("Failed to load payment methods")
-                                    }
-                                  }}
-                                >
-                                  Pay Invoice
-                                </Button>
+                                <>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                                    onClick={async () => {
+                                      setPayOrderTarget(order)
+                                      setPayOrderReceipt("")
+                                      try {
+                                        const [years, methods] = await Promise.all([
+                                          apiRequest<any[]>("/billing/fiscal-years"),
+                                          apiRequest<any[]>("/billing/payment-methods?enabled=true")
+                                        ])
+                                        setRenewFiscalYearId(String((years || []).find(y => y.isActive)?.id || ""))
+                                        setRenewPaymentMethods(methods || [])
+                                        setPayOrderMethodId(String((methods || []).find(m => m.isDefault)?.id || methods?.[0]?.id || ""))
+                                      } catch {
+                                        toast.error("Failed to load payment methods")
+                                      }
+                                    }}
+                                  >
+                                    Pay Invoice
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-xs border-blue-600 text-blue-700 hover:bg-blue-50"
+                                    onClick={() => setAdjustOrderTarget(order)}
+                                  >
+                                    Adjust / Discount
+                                  </Button>
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={order.approvedForOnlinePayment ? "default" : "outline"}
+                                    disabled={approvingOrderId === order.id}
+                                    className={`h-6 px-2 text-xs ${order.approvedForOnlinePayment ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border-indigo-500 text-indigo-700 hover:bg-indigo-50"}`}
+                                    onClick={async () => {
+                                      try {
+                                        setApprovingOrderId(order.id)
+                                        await apiRequest(`/billing/orders/${order.id}/approve-payment`, {
+                                          method: "POST",
+                                          body: JSON.stringify({ approved: !order.approvedForOnlinePayment }),
+                                        })
+                                        toast.success(!order.approvedForOnlinePayment ? "Approved for online payment gateway" : "Removed from online payment gateway")
+                                        const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                        if (updatedCustomer) setCustomer(updatedCustomer)
+                                      } catch (err: any) {
+                                        toast.error(err?.message || "Failed to update gateway approval")
+                                      } finally {
+                                        setApprovingOrderId(null)
+                                      }
+                                    }}
+                                  >
+                                    {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
+                                  </Button>
+                                </>
                               )}
                               <Badge variant="outline" className={order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500"}>
                                 {order.isActive ? "Active" : "Inactive"}
