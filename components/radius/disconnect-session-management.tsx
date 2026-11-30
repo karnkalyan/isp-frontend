@@ -894,29 +894,33 @@ export function DisconnectSessionManagement() {
         })
       })
 
-      // Parse disconnection logs
+      // Parse disconnection logs (always record every succeeded and failed outcome with exact server response)
       const logs: any[] = []
-      if (response?.disconnected) {
-        response.disconnected.forEach((item: any) => {
+      const nowTs = Date.now()
+      if (Array.isArray(response?.disconnected)) {
+        response.disconnected.forEach((item: any, idx: number) => {
           const matchingUser = listToDisconnect.find(u => u.username === item.username)
           logs.push({
-            id: `${item.username}-${Date.now()}`,
+            id: `${item.username}-ok-${nowTs}-${idx}`,
             username: item.username,
             customerName: matchingUser?.customerName || "Unknown Customer",
             status: "success",
-            message: "RADIUS session disconnect command sent successfully."
+            message:
+              item.message ||
+              item.result?.message ||
+              (item.result?.code ? `RADIUS ${item.result.code}` : "RADIUS session disconnect command sent successfully.")
           })
         })
       }
-      if (response?.failed) {
-        response.failed.forEach((item: any) => {
+      if (Array.isArray(response?.failed)) {
+        response.failed.forEach((item: any, idx: number) => {
           const matchingUser = listToDisconnect.find(u => u.username === item.username)
           logs.push({
-            id: `${item.username}-${Date.now()}`,
+            id: `${item.username}-fail-${nowTs}-${idx}`,
             username: item.username,
             customerName: matchingUser?.customerName || "Unknown Customer",
             status: "failed",
-            message: item.error || "Disconnect command failed."
+            message: item.error || item.message || item.result?.error || "Disconnect command failed."
           })
         })
       }
@@ -926,10 +930,12 @@ export function DisconnectSessionManagement() {
       const successCount = response?.disconnected?.length || 0
       const failCount = response?.failed?.length || 0
       
-      if (failCount > 0) {
-        toast.error(`Disconnected ${successCount} sessions. ${failCount} failed. Check details in logs.`)
+      if (failCount > 0 && successCount > 0) {
+        toast.error(`Disconnected ${successCount} sessions. ${failCount} failed. Check details in logs below.`)
+      } else if (failCount > 0) {
+        toast.error(`All ${failCount} disconnect attempts failed. Check failure reasons in logs below.`)
       } else {
-        toast.success(`Successfully sent disconnect commands to all ${successCount} users.`)
+        toast.success(`Successfully disconnected all ${successCount} users.`)
       }
       
       if (targetingScope === "select") {
@@ -937,6 +943,14 @@ export function DisconnectSessionManagement() {
       }
     } catch (error: any) {
       console.error(error)
+      const fallbackLogs = listToDisconnect.map((u, idx) => ({
+        id: `${u.username}-err-${Date.now()}-${idx}`,
+        username: u.username,
+        customerName: u.customerName || "Unknown Customer",
+        status: "failed",
+        message: error?.message || "Disconnect request failed."
+      }))
+      setDisconnectLogs(fallbackLogs)
       toast.error(error.message || "Failed to disconnect sessions.")
     } finally {
       setDisconnecting(false)
