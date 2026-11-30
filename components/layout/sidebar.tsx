@@ -93,7 +93,7 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Dashboards",
         icon: Activity,
-        permission: ["dashboard_view", "dashboard_overview", "dashboard_realtime", "dashboard_main", "dashboard_today", "dashboard_customer", "dashboard_finance", "dashboard_nas", "dashboard_system_info"],
+        permission: ["dashboard_overview", "dashboard_realtime", "dashboard_main", "dashboard_today", "dashboard_customer", "dashboard_finance", "dashboard_nas", "dashboard_system_info"],
         submenu: [
           { title: "Overview", href: "/dashboard/overview", permission: "dashboard_overview" },
           { title: "Real-Time Monitoring", href: "/dashboard/real-time", permission: "dashboard_realtime" },
@@ -113,46 +113,46 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Administrative Management",
         icon: Shield,
-        permission: "users_read",
+        permission: ["nav_admin_users", "nav_admin_roles", "nav_admin_audit_logs"],
         submenu: [
-          { title: "Users", href: "/admin/users", permission: "users_read" },
-          { title: "Roles", href: "/admin/roles", permission: "roles_read" },
-          { title: "Audit Logs", href: "/admin/audit-log", permission: "audit_log_read" },
+          { title: "Users", href: "/admin/users", permission: "nav_admin_users" },
+          { title: "Roles", href: "/admin/roles", permission: "nav_admin_roles" },
+          { title: "Audit Logs", href: "/admin/audit-log", permission: "nav_admin_audit_logs" },
         ],
       },
       {
         title: "Customer Management",
         icon: Users,
-        permission: "customer_read",
+        permission: ["customers_list", "customers_create", "nav_customers_import"],
         submenu: [
           { title: "All Customers", href: "/customers/all", permission: "customers_list" },
           { title: "Add New Customer", href: "/customers/new", permission: "customers_create" },
-          { title: "Import Customers", href: "/import?type=customers", permission: "customers_create" },
+          { title: "Import Customers", href: "/import?type=customers", permission: "nav_customers_import" },
         ],
       },
       {
         title: "Branch Management",
         icon: Building,
-        permission: "branches_read",
+        permission: ["nav_branches_list", "nav_branches_import"],
         submenu: [
-          { title: "Branches", href: "/branch", permission: "branches_read" },
-          { title: "Import Branches", href: "/import?type=branches", permission: "branches_create" },
+          { title: "Branches", href: "/branch", permission: "nav_branches_list" },
+          { title: "Import Branches", href: "/import?type=branches", permission: "nav_branches_import" },
         ],
       },
       {
         title: "Department Management",
         icon: Building,
-        permission: "departments_read",
+        permission: "nav_departments_list",
         submenu: [
-          { title: "Departments", href: "/department", permission: "departments_read" },
+          { title: "Departments", href: "/department", permission: "nav_departments_list" },
         ],
       },
       {
         title: "Membership Management",
         icon: Crown,
-        permission: "membership_read",
+        permission: "nav_membership_list",
         submenu: [
-          { title: "Membership", href: "/membership", permission: "membership_read" },
+          { title: "Membership", href: "/membership", permission: "nav_membership_list" },
         ],
       },
     ],
@@ -210,30 +210,30 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Lead Management (CRM)",
         icon: UserPlus,
-        permission: "lead_read",
+        permission: ["nav_leads_create", "leads_manage", "nav_leads_qualified", "nav_leads_unqualified", "nav_leads_converted", "nav_leads_followups", "nav_leads_import", "nav_leads_reports"],
         submenu: [
-          { title: "Create Lead", href: "/leads/create", permission: "lead_create" },
+          { title: "Create Lead", href: "/leads/create", permission: "nav_leads_create" },
           { title: "Lead Management", href: "/leads", permission: "leads_manage" },
-          { title: "Qualified", href: "/leads/qualified", permission: "lead_read" },
-          { title: "Unqualified", href: "/leads/unqualified", permission: "lead_read" },
-          { title: "Converted", href: "/leads/converted", permission: "lead_read" },
-          { title: "Follow-up Tracking", href: "/leads/follow-ups", permission: "lead_read" },
-          { title: "Import Leads", href: "/import?type=leads", permission: "lead_create" },
-          { title: "Lead Reports", href: "/leads/reports", permission: "reports_read" },
+          { title: "Qualified", href: "/leads/qualified", permission: "nav_leads_qualified" },
+          { title: "Unqualified", href: "/leads/unqualified", permission: "nav_leads_unqualified" },
+          { title: "Converted", href: "/leads/converted", permission: "nav_leads_converted" },
+          { title: "Follow-up Tracking", href: "/leads/follow-ups", permission: "nav_leads_followups" },
+          { title: "Import Leads", href: "/import?type=leads", permission: "nav_leads_import" },
+          { title: "Lead Reports", href: "/leads/reports", permission: "nav_leads_reports" },
         ],
       },
       {
         title: "Existing ISP Migration",
         icon: RefreshCw,
-        permission: "existingisp_read",
+        permission: "nav_existing_isp",
         submenu: [
-          { title: "Existing ISP Data", href: "/existing-isp", permission: "existingisp_read" },
+          { title: "Existing ISP Data", href: "/existing-isp", permission: "nav_existing_isp" },
         ],
       },
       {
         title: "SMS Campaign",
         icon: MessageSquare,
-        permission: "services_manage",
+        permission: "communication_sms_campaigns",
         href: "/sms-campaign",
       },
     ],
@@ -244,18 +244,18 @@ const menuCategories: MenuCategory[] = [
       {
         title: "TR-069 ACS",
         icon: Cpu,
-        permission: "olt_read",
+        permission: "nav_tr069",
         submenu: [
-          { title: "TR-069 Management", href: "/tr069", permission: "olt_read" },
+          { title: "TR-069 Management", href: "/tr069", permission: "nav_tr069" },
         ],
       },
       {
         title: "NAS Management",
         icon: Server,
-        permission: "nas_read",
+        permission: ["nav_nas_list", "nav_nas_create"],
         submenu: [
-          { title: "NAS Servers", href: "/nas", permission: "nas_read" },
-          { title: "Add NAS", href: "/nas/new", permission: "nas_create" },
+          { title: "NAS Servers", href: "/nas", permission: "nav_nas_list" },
+          { title: "Add NAS", href: "/nas/new", permission: "nav_nas_create" },
         ],
       },
       {
@@ -272,35 +272,35 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Fiber Management",
         icon: Cable,
-        permission: "olt_read",
+        permission: ["nav_fiber_networks", "nav_fiber_map", "nav_fiber_service", "nav_fiber_olt", "nav_fiber_splitters"],
         submenu: [
-          { title: "Fiber Networks", href: "/fiber/networks", permission: "olt_read" },
-          { title: "Fiber Map", href: "/fiber/map", permission: "olt_read" },
-          { title: "Fiber Service", href: "/fiber/service", permission: "olt_read" },
-          { title: "OLT Management", href: "/fiber/olt", permission: "olt_read" },
-          { title: "Get Splitters", href: "/fiber/splitters/nearby", permission: "tasks_read_self" },
+          { title: "Fiber Networks", href: "/fiber/networks", permission: "nav_fiber_networks" },
+          { title: "Fiber Map", href: "/fiber/map", permission: "nav_fiber_map" },
+          { title: "Fiber Service", href: "/fiber/service", permission: "nav_fiber_service" },
+          { title: "OLT Management", href: "/fiber/olt", permission: "nav_fiber_olt" },
+          { title: "Get Splitters", href: "/fiber/splitters/nearby", permission: "nav_fiber_splitters" },
         ],
       },
       {
         title: "Inventory Management",
         icon: Package,
-        permission: "inventory_read",
+        permission: ["nav_inventory_assign", "nav_inventory_add", "nav_inventory_bulk", "nav_inventory_import", "nav_inventory_lifecycle", "nav_inventory_vendors", "inventory_assigned"],
         submenu: [
-          { title: "Assign Inventory", href: "/inventory", permission: "inventory_manage" },
-          { title: "Add Inventory", href: "/inventory/add", permission: "inventory_manage" },
-          { title: "Bulk Inventory", href: "/inventory/bulk", permission: "bulk_inventory_read" },
-          { title: "Import Inventory", href: "/inventory/import", permission: "inventory_manage" },
-          { title: "Device Lifecycle", href: "/inventory/lifecycle", permission: "inventory_read" },
-          { title: "Vendor", href: "/vendors", permission: "settings_read" },
+          { title: "Assign Inventory", href: "/inventory", permission: "nav_inventory_assign" },
+          { title: "Add Inventory", href: "/inventory/add", permission: "nav_inventory_add" },
+          { title: "Bulk Inventory", href: "/inventory/bulk", permission: "nav_inventory_bulk" },
+          { title: "Import Inventory", href: "/inventory/import", permission: "nav_inventory_import" },
+          { title: "Device Lifecycle", href: "/inventory/lifecycle", permission: "nav_inventory_lifecycle" },
+          { title: "Vendor", href: "/vendors", permission: "nav_inventory_vendors" },
         ],
       },
       {
         title: "Drum Management",
         icon: Cable,
-        permission: "drums_read",
+        permission: ["nav_drums_list", "nav_drums_assignments"],
         submenu: [
-          { title: "Drums", href: "/drums", permission: "drums_read" },
-          { title: "Drum Assignments", href: "/drums/assignments", permission: "drums_read" },
+          { title: "Drums", href: "/drums", permission: "nav_drums_list" },
+          { title: "Drum Assignments", href: "/drums/assignments", permission: "nav_drums_assignments" },
         ],
       },
     ],
@@ -311,26 +311,38 @@ const menuCategories: MenuCategory[] = [
       {
         title: "3rd Party Services",
         icon: ListChecks,
-        permission: "services_read",
+        permission: [
+          "nav_services_catalog",
+          "nav_services_settings",
+          "nav_services_add",
+          "nav_services_nettv",
+          "nav_services_tshul",
+          "nav_services_nepurix",
+          "nav_services_radius",
+          "nav_services_esewa",
+          "nav_services_aakashsms",
+          "nav_yeastar",
+          "nav_asterisk",
+        ],
         submenu: [
-          { title: "Service Catalog", href: "/services", permission: "services_read" },
-          { title: "Service Settings", href: "/services/settings", permission: "services_manage" },
-          { title: "Add Service", href: "/services/add", permission: "services_manage" },
-          { title: "NetTV Service", href: "/nettv", permission: "services_read" },
-          { title: "Tshul Accounting", href: "/tshul", permission: "services_read" },
-          { title: "Nepurix Accounting", href: "/nepurix", permission: "services_read" },
-          { title: "Radius Service", href: "/radius", permission: "services_read" },
-          { title: "eSewa Transactions", href: "/services/esewa", permission: "services_read" },
-          { title: "Aakash SMS Setup", href: "/services/aakashsms", permission: "services_read" },
+          { title: "Service Catalog", href: "/services", permission: "nav_services_catalog" },
+          { title: "Service Settings", href: "/services/settings", permission: "nav_services_settings" },
+          { title: "Add Service", href: "/services/add", permission: "nav_services_add" },
+          { title: "NetTV Service", href: "/nettv", permission: "nav_services_nettv" },
+          { title: "Tshul Accounting", href: "/tshul", permission: "nav_services_tshul" },
+          { title: "Nepurix Accounting", href: "/nepurix", permission: "nav_services_nepurix" },
+          { title: "Radius Service", href: "/radius", permission: "nav_services_radius" },
+          { title: "eSewa Transactions", href: "/services/esewa", permission: "nav_services_esewa" },
+          { title: "Aakash SMS Setup", href: "/services/aakashsms", permission: "nav_services_aakashsms" },
           { title: "Yeastar PBX", href: "/yeaster", permission: "nav_yeastar" },
-          { title: "Asterisk PBX", href: "/asterisk", permission: "asterisk_read" },
+          { title: "Asterisk PBX", href: "/asterisk", permission: "nav_asterisk" },
         ],
       },
       {
         title: "External Payment API Requests",
         icon: Globe,
         href: "/externalpayment",
-        permission: "services_read",
+        permission: "nav_external_payment",
       },
     ],
   },
@@ -340,13 +352,13 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Billing",
         icon: Receipt,
-        permission: "billing_read",
+        permission: ["nav_finance_invoices", "nav_finance_invoice_ranges", "nav_finance_recharge", "nav_finance_renewal", "nav_finance_requests"],
         submenu: [
-          { title: "Invoices", href: "/finance/invoices", permission: "billing_read" },
-          { title: "Invoice Ranges", href: "/finance/invoice-ranges", permission: "billing_update" },
-          { title: "Recharge", href: "/finance/recharge", permission: "billing_read_self" },
-          { title: "Renewal", href: "/finance/renew", permission: "billing_read_self" },
-          { title: "Branch Requests", href: "/finance/requests", permission: "billing_read" },
+          { title: "Invoices", href: "/finance/invoices", permission: "nav_finance_invoices" },
+          { title: "Invoice Ranges", href: "/finance/invoice-ranges", permission: "nav_finance_invoice_ranges" },
+          { title: "Recharge", href: "/finance/recharge", permission: "nav_finance_recharge" },
+          { title: "Renewal", href: "/finance/renew", permission: "nav_finance_renewal" },
+          { title: "Branch Requests", href: "/finance/requests", permission: "nav_finance_requests" },
         ],
       },
     ],
@@ -370,10 +382,10 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Support Tickets",
         icon: HelpCircle,
-        permission: "tickets_manage",
+        permission: ["tickets_manage", "nav_tickets_create"],
         submenu: [
           { title: "Support Tickets", href: "/tickets", permission: "tickets_manage" },
-          { title: "Create Ticket", href: "/tickets/create", permission: "tickets_create" },
+          { title: "Create Ticket", href: "/tickets/create", permission: "nav_tickets_create" },
         ],
       },
     ],
@@ -384,38 +396,38 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Settings",
         icon: Settings,
-        permission: "settings_read",
+        permission: ["nav_settings_system", "nav_settings_package", "nav_settings_import"],
         submenu: [
-          { title: "System Settings", href: "/master-settings", permission: "settings_read" },
-          { title: "Package Settings", href: "/dashboard/settings", permission: "settings_read" },
-          { title: "Data Import Hub", href: "/import", permission: "settings_read" },
+          { title: "System Settings", href: "/master-settings", permission: "nav_settings_system" },
+          { title: "Package Settings", href: "/dashboard/settings", permission: "nav_settings_package" },
+          { title: "Data Import Hub", href: "/import", permission: "nav_settings_import" },
         ],
       },
       {
         title: "Reports",
         icon: FileText,
-        permission: "reports_read",
+        permission: "nav_reports",
         submenu: [
-          { title: "Reports", href: "/reports", permission: "reports_read" },
+          { title: "Reports", href: "/reports", permission: "nav_reports" },
         ],
       },
       {
         title: "Audit Logs",
         icon: Shield,
-        permission: "audit_log_read",
+        permission: "nav_system_audit_logs",
         href: "/admin/audit-log",
       },
       {
         title: "Communications",
         icon: MessageSquare,
-        permission: ["communication_messaging", "communication_webmail", "communication_notifications", "communication_notices", "communication_sms_campaigns"],
+        permission: ["communication_messaging", "communication_webmail", "nav_comm_templates", "communication_notifications", "communication_notices", "nav_comm_push"],
         submenu: [
           { title: "Messaging", href: "/messages", permission: "communication_messaging" },
           { title: "Webmail", href: "/mail", permission: "communication_webmail" },
-          { title: "Mail & SMS Templates", href: "/mail/templates", permission: "settings_read" },
+          { title: "Mail & SMS Templates", href: "/mail/templates", permission: "nav_comm_templates" },
           { title: "Notifications", href: "/notifications", permission: "communication_notifications" },
           { title: "Notices", href: "/notices", permission: "communication_notices" },
-          { title: "Push Notifications", href: "/notifications/push", permission: "communication_notifications" },
+          { title: "Push Notifications", href: "/notifications/push", permission: "nav_comm_push" },
         ],
       },
     ],
@@ -470,48 +482,32 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
 
     const roleName = typeof user?.role === 'string' ? user.role : (user?.role?.name || '');
     const roleClean = roleName.toLowerCase();
-    const isGlobal = roleClean === 'administrator' ||
-      roleClean === 'admin' ||
-      roleClean === 'isp_admin' ||
-      roleClean === 'isp admin' ||
-      roleClean === 'super admin' ||
-      roleClean.startsWith('global');
-
     const isCustomer = roleClean === 'customer';
     const isFieldStaff = roleClean.includes('field staff');
 
-    const canSeeInventory = isGlobal ||
-      roleClean.includes('branch admin') ||
-      roleClean.includes('tech') ||
-      roleClean.includes('support') ||
-      roleClean.includes('field');
-
-    // Role permissions remain authoritative. Field staff additionally receive
-    // a safe, user-scoped inventory link even without global inventory access.
+    // Role permissions are authoritative for all sidebar menu/sub-menu visibility.
+    // Field staff additionally receive a safe, user-scoped My Assigned Items link when granted inventory_assigned.
     const roleMenuCategories = isFieldStaff
       ? menuCategories
-          .filter(category => !["Services", "Finance"].includes(category.category))
           .map(category => ({
             ...category,
-            items: category.items
-              .filter(item =>
-                item.title !== "Lead Management (CRM)" &&
-                item.title !== "NAS Management" &&
-                item.title !== "Communications" &&
-                item.title !== "Settings"
-              )
-              .map(item => category.category === "Access Networks" && item.title === "Inventory Management"
-                ? { ...item, permission: "inventory_assigned", submenu: [{ title: "My Assigned Items", href: "/inventory/assigned", permission: "inventory_assigned" }] }
-                : category.category === "Support" && item.title === "Support Tickets"
-                  ? { ...item, permission: ["tickets_manage", "tickets_create"], submenu: [{ title: "Tickets", href: "/tickets", permission: ["tickets_manage", "tickets_create"] }] }
-                : item)
+            items: category.items.map(item =>
+              category.category === "Access Networks" && item.title === "Inventory Management"
+                ? {
+                    ...item,
+                    submenu: [
+                      ...(item.submenu || []),
+                      { title: "My Assigned Items", href: "/inventory/assigned", permission: "inventory_assigned" }
+                    ]
+                  }
+                : item
+            )
           }))
       : menuCategories;
 
     return roleMenuCategories.map(category => ({
       ...category,
       items: (category.category === "Customer Portal" && !isCustomer ? [] : category.items).map(item => {
-        if (item.title === "Inventory Management" && !canSeeInventory) return null
         if (item.submenu) {
           const filteredSubmenu = item.submenu.filter(sub => {
             const isCustomerView = sub.href.startsWith("/customer/")
@@ -519,11 +515,7 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
             if (!isCustomerView && isCustomer) return false;
             return canAccess(sub.permission)
           })
-          const hasParentAccess = canAccess(item.permission)
-          const hasSubmenuAccess = filteredSubmenu.length > 0
-
-          if (!hasParentAccess && !hasSubmenuAccess) return null
-          if (filteredSubmenu.length === 0 && !item.href) return null
+          if (filteredSubmenu.length === 0) return null
 
           return { ...item, submenu: filteredSubmenu }
         }

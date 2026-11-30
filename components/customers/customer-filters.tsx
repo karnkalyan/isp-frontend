@@ -14,6 +14,9 @@ export interface CustomerFilterValues {
   search: string
   status: string
   onlineStatus: string
+  expiryFilter: string
+  from?: string
+  to?: string
   packageId: string
   organizationId: string
   branchId: string
@@ -24,6 +27,9 @@ export const defaultCustomerFilters: CustomerFilterValues = {
   search: "",
   status: "all",
   onlineStatus: "all",
+  expiryFilter: "all",
+  from: "",
+  to: "",
   packageId: "all",
   organizationId: "all",
   branchId: "all",
@@ -173,6 +179,7 @@ export function CustomerFilters({
     Boolean(currentFilters.search) ||
     currentFilters.status !== "all" ||
     currentFilters.onlineStatus !== "all" ||
+    currentFilters.expiryFilter !== "all" ||
     currentFilters.packageId !== "all" ||
     currentFilters.organizationId !== "all" ||
     currentFilters.branchId !== "all" ||
@@ -295,6 +302,27 @@ export function CustomerFilters({
                 <SelectItem value="all">All (Online/Offline)</SelectItem>
                 <SelectItem value="online">Online Only</SelectItem>
                 <SelectItem value="offline">Offline Only</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Expiry / Cohort Filter Dropdown */}
+            <Select
+              value={currentFilters.expiryFilter || "all"}
+              onValueChange={(val) => handleFieldChange("expiryFilter", val)}
+            >
+              <SelectTrigger className="w-[185px] bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white">
+                <SelectValue placeholder="All Expiry" />
+              </SelectTrigger>
+              <SelectContent className="bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white">
+                <SelectItem value="all">All Expiry</SelectItem>
+                <SelectItem value="expiring_today">Expiring Today</SelectItem>
+                <SelectItem value="expiring_tomorrow">Expiring Tomorrow</SelectItem>
+                <SelectItem value="expiring_soon">Expiring Soon (Next 3 Days)</SelectItem>
+                <SelectItem value="expiring_7_days">Expiring in 7 Days</SelectItem>
+                <SelectItem value="expired">Expired</SelectItem>
+                <SelectItem value="free">Free Customers</SelectItem>
+                <SelectItem value="new_range">New Customers</SelectItem>
+                <SelectItem value="renewed_range">Renewed Customers</SelectItem>
               </SelectContent>
             </Select>
 

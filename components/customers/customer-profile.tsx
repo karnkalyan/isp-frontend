@@ -1015,6 +1015,36 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const canReadServices = isAdminUser || hasPermission("services_read")
+
+  // Customer Profile Action Button permissions
+  const canEditProfile = isAdminUser || hasPermission("customer_edit_profile")
+  const canProvisionServices = isAdminUser || hasPermission("customer_provision_services")
+  const canRenewPackage = isAdminUser || (hasPermission("sub_renew") && !hasPermission("sub_disable_renew") && !hasPermission("sub_readonly"))
+  const canCreateInvoice = isAdminUser || (hasPermission("customer_create_invoice") && !hasPermission("sub_readonly"))
+  const canSyncAcs = isAdminUser || hasPermission("customer_sync_acs")
+  const canChangeRadiusUsername = isAdminUser || hasPermission("customer_change_username")
+  const canChangeRadiusPassword = isAdminUser || hasPermission("customer_change_radius_password")
+  const canChangePackage = isAdminUser || hasPermission("sub_quick_package_change")
+  const canMacReset = isAdminUser || hasPermission("customer_mac_reset")
+  const canReprovisionRadius = isAdminUser || hasPermission("customer_reprovision_radius")
+  const canReprovisionNettv = isAdminUser || hasPermission("customer_reprovision_nettv")
+  const canOpenNettv = isAdminUser || hasPermission("customer_open_nettv")
+  const canReprovisionAccount = isAdminUser || hasPermission("customer_reprovision_account")
+  const canDisconnectSession = isAdminUser || hasPermission("radius_disconnect")
+  const canDeleteCustomer = isAdminUser || hasPermission("customer_delete")
+  const canEditLead = isAdminUser || hasPermission("customer_edit_lead")
+
+  // Customer Profile Tab permissions
+  const canSeeTabOverview = isAdminUser || hasPermission("tab_customer_overview")
+  const canSeeTabBilling = isAdminUser || hasPermission("tab_customer_billing")
+  const canSeeTabDevices = isAdminUser || hasPermission("tab_customer_devices")
+  const canSeeTabUsage = isAdminUser || hasPermission("tab_customer_usage")
+  const canSeeTabRealtime = isAdminUser || hasPermission("tab_customer_realtime")
+  const canSeeTabDocuments = isAdminUser || hasPermission("tab_customer_documents")
+  const canSeeTabRadius = isAdminUser || hasPermission("tab_customer_radius")
+  const canSeeTabNettv = isAdminUser || hasPermission("tab_customer_nettv")
+  const canSeeTabSupport = isAdminUser || hasPermission("tab_customer_support")
+  const canSeeTabAudit = isAdminUser || hasPermission("tab_customer_audit")
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
 
   useEffect(() => {
@@ -1424,6 +1454,36 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const canReadServices = isAdminUser || hasPermission("services_read")
+
+  // Customer Profile Action Button permissions
+  const canEditProfile = isAdminUser || hasPermission("customer_edit_profile")
+  const canProvisionServices = isAdminUser || hasPermission("customer_provision_services")
+  const canRenewPackage = isAdminUser || (hasPermission("sub_renew") && !hasPermission("sub_disable_renew") && !hasPermission("sub_readonly"))
+  const canCreateInvoice = isAdminUser || (hasPermission("customer_create_invoice") && !hasPermission("sub_readonly"))
+  const canSyncAcs = isAdminUser || hasPermission("customer_sync_acs")
+  const canChangeRadiusUsername = isAdminUser || hasPermission("customer_change_username")
+  const canChangeRadiusPassword = isAdminUser || hasPermission("customer_change_radius_password")
+  const canChangePackage = isAdminUser || hasPermission("sub_quick_package_change")
+  const canMacReset = isAdminUser || hasPermission("customer_mac_reset")
+  const canReprovisionRadius = isAdminUser || hasPermission("customer_reprovision_radius")
+  const canReprovisionNettv = isAdminUser || hasPermission("customer_reprovision_nettv")
+  const canOpenNettv = isAdminUser || hasPermission("customer_open_nettv")
+  const canReprovisionAccount = isAdminUser || hasPermission("customer_reprovision_account")
+  const canDisconnectSession = isAdminUser || hasPermission("radius_disconnect")
+  const canDeleteCustomer = isAdminUser || hasPermission("customer_delete")
+  const canEditLead = isAdminUser || hasPermission("customer_edit_lead")
+
+  // Customer Profile Tab permissions
+  const canSeeTabOverview = isAdminUser || hasPermission("tab_customer_overview")
+  const canSeeTabBilling = isAdminUser || hasPermission("tab_customer_billing")
+  const canSeeTabDevices = isAdminUser || hasPermission("tab_customer_devices")
+  const canSeeTabUsage = isAdminUser || hasPermission("tab_customer_usage")
+  const canSeeTabRealtime = isAdminUser || hasPermission("tab_customer_realtime")
+  const canSeeTabDocuments = isAdminUser || hasPermission("tab_customer_documents")
+  const canSeeTabRadius = isAdminUser || hasPermission("tab_customer_radius")
+  const canSeeTabNettv = isAdminUser || hasPermission("tab_customer_nettv")
+  const canSeeTabSupport = isAdminUser || hasPermission("tab_customer_support")
+  const canSeeTabAudit = isAdminUser || hasPermission("tab_customer_audit")
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
 
   useEffect(() => {
@@ -4646,76 +4706,104 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </CardContainer>
 
       <div className="flex flex-wrap gap-2 p-2 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-lg shadow-sm">
-        <Button size="sm" className="h-9 bg-gradient-to-r from-violet-600 to-purple-600 text-white border-0 shadow-sm" onClick={() => setProvisionServicesOpen(true)}>
-          <Zap className="mr-2 h-4 w-4" /> Activate / Provision Services
-        </Button>
-        {(customer.serviceDetails?.some(service => service.status !== "active") || customer.devices?.some(device => device.deviceType === "ONT" && device.provisioningStatus !== "active")) && (
+        {canProvisionServices && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-violet-600 to-purple-600 text-white border-0 shadow-sm" onClick={() => setProvisionServicesOpen(true)}>
+            <Zap className="mr-2 h-4 w-4" /> Activate / Provision Services
+          </Button>
+        )}
+        {canProvisionServices && (customer.serviceDetails?.some(service => service.status !== "active") || customer.devices?.some(device => device.deviceType === "ONT" && device.provisioningStatus !== "active")) && (
           <Button size="sm" variant="outline" className="h-9 border-emerald-600 text-emerald-700" onClick={markProvisioningComplete} disabled={provisioningStatusSaving}>
             {provisioningStatusSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />} Mark Provisioning Complete
           </Button>
         )}
-        <Button size="sm" className="h-9 bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setRenewPackageOpen(true)}>
-          <RefreshCw className="mr-2 h-4 w-4" /> Renew Package
-        </Button>
-        <Button size="sm" variant="outline" className="h-9" onClick={() => setCreateInvoiceOpen(true)}>
-          <FileText className="mr-2 h-4 w-4" /> Create Invoice
-        </Button>
-        <Button size="sm" variant="outline" className="h-9" onClick={syncAcsDevice} disabled={acsSyncing}>
-          {acsSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />} Sync ACS
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangeUsernameOpen(true)}>
-          <User className="mr-2 h-4 w-4" /> Change Radius Username
-        </Button>
-        <Button
-          size="sm"
-          className="h-9 bg-gradient-to-r from-sky-500 to-cyan-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
-          onClick={() => {
-            const selected = customer.connectionUsers.find((item) => String(item.id) === selectedConnectionUser) || customer.connectionUsers[0]
-            if (selected) openRadiusPasswordDialog(selected)
-            else toast.error("No connection user is available")
-          }}
-        >
-          <Key className="mr-2 h-4 w-4" /> Change Radius Password
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-amber-500 to-orange-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangePackageOpen(true)}>
-          <Package className="mr-2 h-4 w-4" /> Change Packages
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setResetMacOpen(true)}>
-          <RefreshCw className="mr-2 h-4 w-4" /> MAC RESET
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={openReprovisionRadiusDialog} disabled={serviceActionLoading === "radius"}>
-          {serviceActionLoading === "radius" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
-          Reprovision Radius
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-pink-500 to-purple-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setNettvProvisionOpen(true)} disabled={serviceActionLoading === "nettv"}>
-          {serviceActionLoading === "nettv" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Tv className="mr-2 h-4 w-4" />}
-          Reprovision NetTV
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-9"
-          onClick={() => {
-            const username = getLinkedNettvUsername(customer)
-            if (username) router.push(`/nettv?subscriber=${encodeURIComponent(username)}`)
-          }}
-          disabled={!getLinkedNettvUsername(customer) || !isNettvProvisioned}
-        >
-          <ExternalLink className="mr-2 h-4 w-4" /> Open NetTV Details
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleReprovisionAccount} disabled={serviceActionLoading === "account"}>
-          {serviceActionLoading === "account" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
-          Reprovision Account
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-yellow-500 to-amber-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDisconnectSession} disabled={serviceActionLoading === "disconnect"}>
-          {serviceActionLoading === "disconnect" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WifiOff className="mr-2 h-4 w-4" />}
-          Disconnect Session
-        </Button>
-        <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDeleteCustomer} disabled={actionLoading}>
-          {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-          Delete Customer
-        </Button>
-        {customer?.leadId && (
+        {canRenewPackage && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setRenewPackageOpen(true)}>
+            <RefreshCw className="mr-2 h-4 w-4" /> Renew Package
+          </Button>
+        )}
+        {canCreateInvoice && (
+          <Button size="sm" variant="outline" className="h-9" onClick={() => setCreateInvoiceOpen(true)}>
+            <FileText className="mr-2 h-4 w-4" /> Create Invoice
+          </Button>
+        )}
+        {canSyncAcs && (
+          <Button size="sm" variant="outline" className="h-9" onClick={syncAcsDevice} disabled={acsSyncing}>
+            {acsSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />} Sync ACS
+          </Button>
+        )}
+        {canChangeRadiusUsername && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangeUsernameOpen(true)}>
+            <User className="mr-2 h-4 w-4" /> Change Radius Username
+          </Button>
+        )}
+        {canChangeRadiusPassword && (
+          <Button
+            size="sm"
+            className="h-9 bg-gradient-to-r from-sky-500 to-cyan-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
+            onClick={() => {
+              const selected = customer.connectionUsers.find((item) => String(item.id) === selectedConnectionUser) || customer.connectionUsers[0]
+              if (selected) openRadiusPasswordDialog(selected)
+              else toast.error("No connection user is available")
+            }}
+          >
+            <Key className="mr-2 h-4 w-4" /> Change Radius Password
+          </Button>
+        )}
+        {canChangePackage && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-amber-500 to-orange-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangePackageOpen(true)}>
+            <Package className="mr-2 h-4 w-4" /> Change Packages
+          </Button>
+        )}
+        {canMacReset && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setResetMacOpen(true)}>
+            <RefreshCw className="mr-2 h-4 w-4" /> MAC RESET
+          </Button>
+        )}
+        {canReprovisionRadius && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={openReprovisionRadiusDialog} disabled={serviceActionLoading === "radius"}>
+            {serviceActionLoading === "radius" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
+            Reprovision Radius
+          </Button>
+        )}
+        {canReprovisionNettv && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-pink-500 to-purple-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setNettvProvisionOpen(true)} disabled={serviceActionLoading === "nettv"}>
+            {serviceActionLoading === "nettv" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Tv className="mr-2 h-4 w-4" />}
+            Reprovision NetTV
+          </Button>
+        )}
+        {canOpenNettv && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9"
+            onClick={() => {
+              const username = getLinkedNettvUsername(customer)
+              if (username) router.push(`/nettv?subscriber=${encodeURIComponent(username)}`)
+            }}
+            disabled={!getLinkedNettvUsername(customer) || !isNettvProvisioned}
+          >
+            <ExternalLink className="mr-2 h-4 w-4" /> Open NetTV Details
+          </Button>
+        )}
+        {canReprovisionAccount && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleReprovisionAccount} disabled={serviceActionLoading === "account"}>
+            {serviceActionLoading === "account" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
+            Reprovision Account
+          </Button>
+        )}
+        {canDisconnectSession && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-yellow-500 to-amber-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDisconnectSession} disabled={serviceActionLoading === "disconnect"}>
+            {serviceActionLoading === "disconnect" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WifiOff className="mr-2 h-4 w-4" />}
+            Disconnect Session
+          </Button>
+        )}
+        {canDeleteCustomer && (
+          <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDeleteCustomer} disabled={actionLoading}>
+            {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+            Delete Customer
+          </Button>
+        )}
+        {canEditLead && customer?.leadId && (
           <Button
             size="sm"
             variant="outline"
@@ -4729,16 +4817,16 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <TabsList className="w-full flex overflow-x-auto justify-start h-auto p-1 rounded-lg bg-gradient-to-r from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 scrollbar-none">
-          <TabsTrigger value="overview" className="flex-1 flex-shrink-0"><User className="mr-2 h-4 w-4" />Overview</TabsTrigger>
-          <TabsTrigger value="billing" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Billing</TabsTrigger>
-          <TabsTrigger value="devices" className="flex-1 flex-shrink-0"><Wifi className="mr-2 h-4 w-4" />Devices</TabsTrigger>
-          <TabsTrigger value="usage" className="flex-1 flex-shrink-0"><BarChart className="mr-2 h-4 w-4" />Usage</TabsTrigger>
-          <TabsTrigger value="realtime" className="flex-1 flex-shrink-0"><Activity className="mr-2 h-4 w-4" />Realtime Usage</TabsTrigger>
-          <TabsTrigger value="documents" className="flex-1 flex-shrink-0"><FileText className="mr-2 h-4 w-4" />Documents</TabsTrigger>
-          <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>
-          <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>
-          <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>
-          <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>
+          {canSeeTabOverview && <TabsTrigger value="overview" className="flex-1 flex-shrink-0"><User className="mr-2 h-4 w-4" />Overview</TabsTrigger>}
+          {canSeeTabBilling && <TabsTrigger value="billing" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Billing</TabsTrigger>}
+          {canSeeTabDevices && <TabsTrigger value="devices" className="flex-1 flex-shrink-0"><Wifi className="mr-2 h-4 w-4" />Devices</TabsTrigger>}
+          {canSeeTabUsage && <TabsTrigger value="usage" className="flex-1 flex-shrink-0"><BarChart className="mr-2 h-4 w-4" />Usage</TabsTrigger>}
+          {canSeeTabRealtime && <TabsTrigger value="realtime" className="flex-1 flex-shrink-0"><Activity className="mr-2 h-4 w-4" />Realtime Usage</TabsTrigger>}
+          {canSeeTabDocuments && <TabsTrigger value="documents" className="flex-1 flex-shrink-0"><FileText className="mr-2 h-4 w-4" />Documents</TabsTrigger>}
+          {canSeeTabRadius && <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>}
+          {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
+          {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
+          {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -4762,9 +4850,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     <span className="text-muted-foreground">PAN Number:</span>
                     <span className="font-medium">{customer.panNo || "N/A"}</span>
                   </div>
-                  <Button type="button" size="sm" variant="outline" className="mt-1 w-full" onClick={openIdentityDialog}>
-                    <Pencil className="mr-2 h-4 w-4" /> Update ID & PAN
-                  </Button>
+                  {canEditProfile && (
+                    <Button type="button" size="sm" variant="outline" className="mt-1 w-full" onClick={openIdentityDialog}>
+                      <Pencil className="mr-2 h-4 w-4" /> Update ID & PAN
+                    </Button>
+                  )}
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                     <span className="text-muted-foreground">Full Name:</span>
                     <span className="font-medium">{getCustomerFullName()}</span>
@@ -6575,7 +6665,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             <td className="py-2 px-3">
                               <div className="flex items-center gap-2 whitespace-nowrap">
                                 <span className="font-mono text-xs">{log.mac || "N/A"}</span>
-                                {log.reply === "Access-Accept" &&
+                                {canMacReset &&
+                                  log.reply === "Access-Accept" &&
                                   (log.boundMac || /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(log.mac || ""))) &&
                                   log.username && (
                                   <Button
@@ -6604,20 +6695,25 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             <td className="py-2 px-3 font-mono text-xs">{log.nasIp || "N/A"}</td>
                             <td className="py-2 px-3 font-mono text-xs">{log.nasPort || "N/A"}</td>
                             <td className="py-2 px-3">
-                              <Badge 
-                                variant={
-                                  log.reply === 'Access-Accept' 
-                                    ? 'default' 
-                                    : log.reply === 'Access-Reject' 
-                                      ? 'destructive' 
-                                      : 'secondary'
-                                } 
-                                className="text-xs"
-                              >
-                                {log.reply || "N/A"}
-                              </Badge>
+                              {(() => {
+                                const replyText = String(log.reply || "N/A").trim();
+                                const replyLower = replyText.toLowerCase();
+                                const badgeClass =
+                                  replyLower === "access-accept"
+                                    ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
+                                    : replyLower === "access-reject" || replyLower === "expired" || replyLower === "disabled"
+                                      ? "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800 hover:bg-red-100"
+                                      : replyLower === "not dialed" || replyLower === "not provisioned"
+                                        ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800 hover:bg-amber-100"
+                                        : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                                return (
+                                  <Badge variant="outline" className={`text-xs whitespace-nowrap font-medium ${badgeClass}`}>
+                                    {replyText}
+                                  </Badge>
+                                );
+                              })()}
                             </td>
-                            <td className="py-2 px-3 text-xs">{log.reason || "N/A"}</td>
+                            <td className="py-2 px-3 text-xs text-foreground">{log.reason || "N/A"}</td>
                           </tr>
                         ))
                       )}

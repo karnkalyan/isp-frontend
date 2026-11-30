@@ -1,14 +1,22 @@
+"use client"
+
+import { useParams } from "next/navigation"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { PageHeader } from "@/components/ui/page-header"
 import { CustomerProfile } from "@/components/customers/customer-profile"
+import { useAuth } from "@/contexts/AuthContext"
 
-export default async function CustomerDetailsPage({
-  params,
-}: {
-  params: { id: string }
-}) {
-  // await params per Next.js requirement
-  const { id } = await params
+export default function CustomerDetailsPage() {
+  const params = useParams()
+  const id = String(params?.id || "")
+  const { hasPermission } = useAuth()
+
+  const actions = [
+    ...(hasPermission("customer_edit_profile")
+      ? [{ label: "Edit Profile", href: `/customers/${id}/edit` }]
+      : []),
+    { label: "Back to Customers", href: "/customers/all" },
+  ]
 
   return (
     <DashboardLayout>
@@ -16,10 +24,7 @@ export default async function CustomerDetailsPage({
         <PageHeader
           title="Customer Profile"
           description="View and manage customer details"
-          actions={[
-            { label: "Edit Profile", href: `/customers/${id}/edit` },
-            { label: "Back to Customers", href: "/customers/all" },
-          ]}
+          actions={actions}
         />
 
         <CustomerProfile customerId={id} />

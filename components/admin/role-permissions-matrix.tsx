@@ -1,18 +1,21 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
+import Link from "next/link"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Search, Save, Loader2, Shield, AlertCircle } from "lucide-react"
+import { Search, Save, Loader2, Shield, AlertCircle, CheckSquare, Square, SlidersHorizontal, LayoutList } from "lucide-react"
 import { motion } from "framer-motion"
 import { apiRequest } from "@/lib/api"
 import { toast } from "react-hot-toast"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Label } from "@/components/ui/label"
+import { useAuth } from "@/contexts/AuthContext"
 
 interface Permission {
   id: number
@@ -26,277 +29,349 @@ interface PermissionCategory {
   permissions: Permission[]
 }
 
-interface ModuleConfig {
-  permissions: string[];
-  subModules?: Record<string, string[]>;
+interface SidebarSectionGroup {
+  category: string
+  modules: {
+    title: string
+    items: { label: string; perms: string[] }[]
+  }[]
 }
 
-const modulePermissionMap: Record<string, ModuleConfig> = {
-  "Dashboard": {
-    permissions: [],
-    subModules: {
-      "Overview": ["dashboard_overview"],
-      "Real-Time Monitoring": ["dashboard_realtime"],
-      "Main Dashboard": ["dashboard_main"],
-      "Today's Dashboard": ["dashboard_today"],
-      "Customer Dashboard": ["dashboard_customer"],
-      "Finance Dashboard": ["dashboard_finance"],
-      "NAS Dashboard": ["dashboard_nas"],
-      "System Information": ["dashboard_system_info"],
-      "Settings": ["dashboard_settings"]
-    }
+// Exact 1-to-1 mirror of sidebar.tsx categories, menus, and sub-menus
+const SIDEBAR_PERMISSION_TREE: SidebarSectionGroup[] = [
+  {
+    category: "Main",
+    modules: [
+      {
+        title: "Dashboards",
+        items: [
+          { label: "Overview", perms: ["dashboard_overview"] },
+          { label: "Real-Time Monitoring", perms: ["dashboard_realtime"] },
+          { label: "Main Dashboard", perms: ["dashboard_main"] },
+          { label: "Today's Dashboard", perms: ["dashboard_today"] },
+          { label: "Customer Dashboard", perms: ["dashboard_customer"] },
+          { label: "Finance Dashboard", perms: ["dashboard_finance"] },
+          { label: "NAS Dashboard", perms: ["dashboard_nas"] },
+          { label: "System Information", perms: ["dashboard_system_info"] },
+        ],
+      },
+    ],
   },
-  "Special Permissions - Finance": {
-    permissions: [],
-    subModules: {
-      "Change Credit To Paid": ["finance_change_credit_to_paid"],
-      "Change Paid to Credit": ["finance_change_paid_to_credit"],
-      "Enable Discount In Invoice": ["finance_enable_discount_in_invoice"],
-      "* Disable Remove Invoice Detail Rows": ["finance_disable_remove_invoice_rows"],
-      "Adjust Amount": ["finance_adjust_amount"],
-      "Approve Unpaid Invoice for Payment Gateway": ["finance_approve_for_gateway"],
-      "Add Payouts": ["finance_add_payouts"],
-      "Approve Payouts": ["finance_approve_payouts"],
-      "Delete Payouts": ["finance_delete_payouts"],
-      "Show Balance In Header": ["finance_show_balance_header"],
-      "Request Approvals": ["finance_request_approvals"]
-    }
+  {
+    category: "Management",
+    modules: [
+      {
+        title: "Administrative Management",
+        items: [
+          { label: "Users", perms: ["nav_admin_users"] },
+          { label: "Roles", perms: ["nav_admin_roles"] },
+          { label: "Audit Logs", perms: ["nav_admin_audit_logs"] },
+        ],
+      },
+      {
+        title: "Customer Management",
+        items: [
+          { label: "All Customers", perms: ["customers_list"] },
+          { label: "Add New Customer", perms: ["customers_create"] },
+          { label: "Import Customers", perms: ["nav_customers_import"] },
+        ],
+      },
+      {
+        title: "Branch Management",
+        items: [
+          { label: "Branches", perms: ["nav_branches_list"] },
+          { label: "Import Branches", perms: ["nav_branches_import"] },
+        ],
+      },
+      {
+        title: "Department Management",
+        items: [
+          { label: "Departments", perms: ["nav_departments_list"] },
+        ],
+      },
+      {
+        title: "Membership Management",
+        items: [
+          { label: "Membership", perms: ["nav_membership_list"] },
+        ],
+      },
+    ],
   },
-  "Special Permissions - Customer & Subscription": {
-    permissions: [],
-    subModules: {
-      "* Customer Detail Page Limited Permission": ["customer_detail_limited"],
-      "Display Activity Logs in Customer": ["customer_display_activity_logs"],
-      "* Hide Customer List By Default": ["customer_hide_list_by_default"],
-      "View Online Customer Count": ["customer_view_online_count"],
-      "* Disable Add Customer": ["customer_disable_add"],
-      "Change Customer Username": ["customer_change_username"],
-      "Change Customer Mobile": ["customer_change_mobile"],
-      "Customer Document View": ["customer_document_view"],
-      "Customer Document Add/Update": ["customer_document_manage"],
-      "Renew / Quick Renew Subscription": ["sub_renew"],
-      "Normal Grace Period": ["sub_normal_grace"],
-      "Grace Top Up": ["sub_grace_topup"],
-      "Revert Subscription / Cancel Invoice": ["sub_revert_cancel_invoice"],
-      "Quick Package Change": ["sub_quick_package_change"],
-      "Add Bonus Days": ["sub_add_bonus_days"],
-      "Hold / Resume Subscription": ["sub_hold_resume"],
-      "Normal Trial Period": ["sub_trial_period"],
-      "* Subscription / Invoice Read Only": ["sub_readonly"]
-    }
+  {
+    category: "Sales & Marketing",
+    modules: [
+      {
+        title: "Lead Management (CRM)",
+        items: [
+          { label: "Create Lead", perms: ["nav_leads_create"] },
+          { label: "Lead Management", perms: ["leads_manage"] },
+          { label: "Qualified", perms: ["nav_leads_qualified"] },
+          { label: "Unqualified", perms: ["nav_leads_unqualified"] },
+          { label: "Converted", perms: ["nav_leads_converted"] },
+          { label: "Follow-up Tracking", perms: ["nav_leads_followups"] },
+          { label: "Import Leads", perms: ["nav_leads_import"] },
+          { label: "Lead Reports", perms: ["nav_leads_reports"] },
+        ],
+      },
+      {
+        title: "Existing ISP Migration",
+        items: [
+          { label: "Existing ISP Data", perms: ["nav_existing_isp"] },
+        ],
+      },
+      {
+        title: "SMS Campaign",
+        items: [
+          { label: "SMS Campaign", perms: ["communication_sms_campaigns"] },
+        ],
+      },
+    ],
   },
-  "Customer Detail Tabs": {
-    permissions: [],
-    subModules: {
-      "Overview": ["tab_customer_overview"],
-      "Billing / Invoice": ["tab_customer_billing"],
-      "Devices / Router Info": ["tab_customer_devices"],
-      "Usage": ["tab_customer_usage"],
-      "Live Graph": ["tab_customer_realtime"],
-      "Documents": ["tab_customer_documents"],
-      "Radius Login Details": ["tab_customer_radius"],
-      "Net TV": ["tab_customer_nettv"],
-      "Tickets / Support": ["tab_customer_support"],
-      "Activity Logs": ["tab_customer_audit"]
-    }
+  {
+    category: "Network Infrastructure",
+    modules: [
+      {
+        title: "TR-069 ACS",
+        items: [
+          { label: "TR-069 Management", perms: ["nav_tr069"] },
+        ],
+      },
+      {
+        title: "NAS Management",
+        items: [
+          { label: "NAS Servers", perms: ["nav_nas_list"] },
+          { label: "Add NAS", perms: ["nav_nas_create"] },
+        ],
+      },
+      {
+        title: "Disconnect Sessions",
+        items: [
+          { label: "Disconnect Sessions", perms: ["radius_disconnect"] },
+        ],
+      },
+    ],
   },
-  "Customer Management": {
-    permissions: [],
-    subModules: {
-      "All Customers": ["customers_list"],
-      "Add New Customer": ["customers_create"],
-      "Customer Portal": ["customer_read"],
-      "Customer Dashboard": ["customer_read"]
-    }
+  {
+    category: "Access Networks",
+    modules: [
+      {
+        title: "Fiber Management",
+        items: [
+          { label: "Fiber Networks", perms: ["nav_fiber_networks"] },
+          { label: "Fiber Map", perms: ["nav_fiber_map"] },
+          { label: "Fiber Service", perms: ["nav_fiber_service"] },
+          { label: "OLT Management", perms: ["nav_fiber_olt"] },
+          { label: "Get Splitters", perms: ["nav_fiber_splitters"] },
+        ],
+      },
+      {
+        title: "Inventory Management",
+        items: [
+          { label: "Assign Inventory", perms: ["nav_inventory_assign"] },
+          { label: "Add Inventory", perms: ["nav_inventory_add"] },
+          { label: "Bulk Inventory", perms: ["nav_inventory_bulk"] },
+          { label: "Import Inventory", perms: ["nav_inventory_import"] },
+          { label: "Device Lifecycle", perms: ["nav_inventory_lifecycle"] },
+          { label: "Vendor", perms: ["nav_inventory_vendors"] },
+          { label: "My Assigned Items (Field Staff)", perms: ["inventory_assigned"] },
+        ],
+      },
+      {
+        title: "Drum Management",
+        items: [
+          { label: "Drums", perms: ["nav_drums_list"] },
+          { label: "Drum Assignments", perms: ["nav_drums_assignments"] },
+        ],
+      },
+    ],
   },
-  "Lead Management (CRM)": {
-    permissions: [],
-    subModules: {
-      "Create Lead": ["lead_create"],
-      "Lead Management": ["leads_manage"],
-      "Assigned Leads": ["lead_read"],
-      "Qualified Leads": ["lead_read"],
-      "Unqualified Leads": ["lead_read"],
-      "Converted Leads": ["lead_read"],
-      "Follow-ups": ["lead_read", "lead_update"],
-      "Import Leads": ["lead_create"],
-      "Lead Reports": ["lead_read"],
-      "Edit Lead": ["lead_update"],
-      "View Lead": ["lead_read"]
-    }
+  {
+    category: "Services",
+    modules: [
+      {
+        title: "3rd Party Services",
+        items: [
+          { label: "Service Catalog", perms: ["nav_services_catalog"] },
+          { label: "Service Settings", perms: ["nav_services_settings"] },
+          { label: "Add Service", perms: ["nav_services_add"] },
+          { label: "NetTV Service", perms: ["nav_services_nettv"] },
+          { label: "Tshul Accounting", perms: ["nav_services_tshul"] },
+          { label: "Nepurix Accounting", perms: ["nav_services_nepurix"] },
+          { label: "Radius Service", perms: ["nav_services_radius"] },
+          { label: "eSewa Transactions", perms: ["nav_services_esewa"] },
+          { label: "Aakash SMS Setup", perms: ["nav_services_aakashsms"] },
+          { label: "Yeastar PBX", perms: ["nav_yeastar"] },
+          { label: "Asterisk PBX", perms: ["nav_asterisk"] },
+        ],
+      },
+      {
+        title: "External Payment API Requests",
+        items: [
+          { label: "External Payment API Requests", perms: ["nav_external_payment"] },
+        ],
+      },
+    ],
   },
-  "Service Management": {
-    permissions: [],
-    subModules: {
-      "Add Service": ["services_manage"],
-      "Service Settings": ["services_manage"],
-      "Service Details": ["services_read"]
-    }
+  {
+    category: "Finance",
+    modules: [
+      {
+        title: "Billing",
+        items: [
+          { label: "Invoices", perms: ["nav_finance_invoices"] },
+          { label: "Invoice Ranges", perms: ["nav_finance_invoice_ranges"] },
+          { label: "Recharge", perms: ["nav_finance_recharge"] },
+          { label: "Renewal", perms: ["nav_finance_renewal"] },
+          { label: "Branch Requests", perms: ["nav_finance_requests"] },
+        ],
+      },
+    ],
   },
-  "Tariff Management": {
-    permissions: [],
-    subModules: {
-      "Tariff Catalog": ["package_plans_read", "package_plans_create", "package_plans_update", "package_plans_delete"]
-    }
+  {
+    category: "Operations",
+    modules: [
+      {
+        title: "Task Management",
+        items: [
+          { label: "Tasks", perms: ["tasks_manage"] },
+        ],
+      },
+    ],
   },
-  "Package Management": {
-    permissions: [],
-    subModules: {
-      "Package Plans": ["package_plans_read", "package_plans_create", "package_plans_update", "package_plans_delete"],
-      "Package Prices": ["package_price_read", "package_price_create", "package_price_update", "package_price_delete"],
-      "One-Time Charges": ["one_time_charges_read", "one_time_charges_create", "one_time_charges_update", "one_time_charges_delete"]
-    }
+  {
+    category: "Support",
+    modules: [
+      {
+        title: "Support Tickets",
+        items: [
+          { label: "Support Tickets", perms: ["tickets_manage"] },
+          { label: "Create Ticket", perms: ["nav_tickets_create"] },
+        ],
+      },
+    ],
   },
-  "Customer Type Settings": {
-    permissions: [],
-    subModules: {
-      "View Customer Types": ["customer_types_read"],
-      "Create Customer Types": ["customer_types_create"],
-      "Update Customer Types": ["customer_types_update"],
-      "Delete Customer Types": ["customer_types_delete"]
-    }
+  {
+    category: "System",
+    modules: [
+      {
+        title: "Settings",
+        items: [
+          { label: "System Settings", perms: ["nav_settings_system"] },
+          { label: "Package Settings", perms: ["nav_settings_package"] },
+          { label: "Data Import Hub", perms: ["nav_settings_import"] },
+        ],
+      },
+      {
+        title: "Reports",
+        items: [
+          { label: "Reports", perms: ["nav_reports"] },
+        ],
+      },
+      {
+        title: "Audit Logs",
+        items: [
+          { label: "Audit Logs", perms: ["nav_system_audit_logs"] },
+        ],
+      },
+      {
+        title: "Communications",
+        items: [
+          { label: "Messaging", perms: ["communication_messaging"] },
+          { label: "Webmail", perms: ["communication_webmail"] },
+          { label: "Mail & SMS Templates", perms: ["nav_comm_templates"] },
+          { label: "Notifications", perms: ["communication_notifications"] },
+          { label: "Notices", perms: ["communication_notices"] },
+          { label: "Push Notifications", perms: ["nav_comm_push"] },
+        ],
+      },
+    ],
   },
-  "Finance & Billing": {
-    permissions: [],
-    subModules: {
-      "Invoices": ["billing_read", "billing_read_self"],
-      "Invoice Ranges": ["billing_read"],
-      "Payments": ["billing_create", "billing_update"],
-      "Recharge": ["billing_create"],
-      "Renewal": ["billing_create"]
-    }
+]
+
+const SPECIAL_PERMISSION_GROUPS: {
+  title: string
+  items: { label: string; perms: string[]; danger?: boolean }[]
+}[] = [
+  {
+    title: "Customer Profile Action Buttons",
+    items: [
+      { label: "Edit Profile", perms: ["customer_edit_profile"] },
+      { label: "Activate / Provision Services", perms: ["customer_provision_services"] },
+      { label: "Renew Package", perms: ["sub_renew"] },
+      { label: "Create Invoice", perms: ["customer_create_invoice"] },
+      { label: "Sync ACS", perms: ["customer_sync_acs"] },
+      { label: "Change Radius Username", perms: ["customer_change_username"] },
+      { label: "Change Radius Password", perms: ["customer_change_radius_password"] },
+      { label: "Change Packages", perms: ["sub_quick_package_change"] },
+      { label: "MAC RESET / Bind MAC", perms: ["customer_mac_reset"] },
+      { label: "Reprovision Radius", perms: ["customer_reprovision_radius"] },
+      { label: "Reprovision NetTV", perms: ["customer_reprovision_nettv"] },
+      { label: "Open NetTV Details", perms: ["customer_open_nettv"] },
+      { label: "Reprovision Account", perms: ["customer_reprovision_account"] },
+      { label: "Disconnect Session", perms: ["radius_disconnect"] },
+      { label: "Delete Customer", perms: ["customer_delete"], danger: true },
+      { label: "Edit Lead Details", perms: ["customer_edit_lead"] },
+    ],
   },
-  "Network Infrastructure": {
-    permissions: [],
-    subModules: {
-      "Fiber Network": ["olt_read"],
-      "Fiber Map": ["olt_read"],
-      "Fiber Networks": ["olt_read"],
-      "OLT Management": ["olt_read", "olt_create"],
-      "OLT Details": ["olt_read", "olt_update", "olt_delete"],
-      "Splitter Management": ["olt_read", "olt_create"],
-      "Splitter Details": ["splitter_read", "splitter_create", "splitter_update", "splitter_delete"],
-      "Networking": ["olt_read"],
-      "Network Topology": ["olt_read"],
-      "NAS Management": ["nas_read", "nas_create"],
-      "Add NAS": ["nas_create"],
-      "NAS Details": ["nas_read"],
-      "TR-069 Management": ["services_read", "services_manage"],
-      "Device Management": ["services_read", "services_manage"],
-      "Virtual Hosts": ["services_read", "services_manage"]
-    }
+  {
+    title: "Customer Profile Tabs",
+    items: [
+      { label: "Overview", perms: ["tab_customer_overview"] },
+      { label: "Billing", perms: ["tab_customer_billing"] },
+      { label: "Devices", perms: ["tab_customer_devices"] },
+      { label: "Usage", perms: ["tab_customer_usage"] },
+      { label: "Realtime Usage", perms: ["tab_customer_realtime"] },
+      { label: "Documents", perms: ["tab_customer_documents"] },
+      { label: "Radius Login", perms: ["tab_customer_radius"] },
+      { label: "NetTV", perms: ["tab_customer_nettv"] },
+      { label: "Support", perms: ["tab_customer_support"] },
+      { label: "Audit Logs", perms: ["tab_customer_audit"] },
+    ],
   },
-  "Inventory Management": {
-    permissions: [],
-    subModules: {
-      "My Assigned Items": ["inventory_assigned"],
-      "Add Inventory": ["inventory_manage"],
-      "Bulk Inventory": ["bulk_inventory_read", "bulk_inventory_create", "bulk_inventory_update", "bulk_inventory_delete"],
-      "Bulk Assignments": ["inventory_manage"],
-      "Import Inventory": ["inventory_manage"],
-      "Lifecycle Management": ["inventory_read", "inventory_manage"]
-    }
+  {
+    title: "Customer & Subscription Special Permissions",
+    items: [
+      { label: "* Customer Detail Page Limited Permission", perms: ["customer_detail_limited"], danger: true },
+      { label: "Display Activity Logs in Customer", perms: ["customer_display_activity_logs"] },
+      { label: "* Hide Customer List By Default", perms: ["customer_hide_list_by_default"], danger: true },
+      { label: "View Online Customer Count", perms: ["customer_view_online_count"] },
+      { label: "* Disable Add Customer", perms: ["customer_disable_add"], danger: true },
+      { label: "Change Customer Mobile", perms: ["customer_change_mobile"] },
+      { label: "Customer Document View", perms: ["customer_document_view"] },
+      { label: "Customer Document Add/Update", perms: ["customer_document_manage"] },
+      { label: "Normal Grace Period", perms: ["sub_normal_grace"] },
+      { label: "Grace Top Up", perms: ["sub_grace_topup"] },
+      { label: "Revert Subscription / Cancel Invoice", perms: ["sub_revert_cancel_invoice"] },
+      { label: "Add Bonus Days", perms: ["sub_add_bonus_days"] },
+      { label: "Hold / Resume Subscription", perms: ["sub_hold_resume"] },
+      { label: "Normal Trial Period", perms: ["sub_trial_period"] },
+      { label: "* Subscription / Invoice Read Only", perms: ["sub_readonly"], danger: true },
+    ],
   },
-  "Drum Management": {
-    permissions: [],
-    subModules: {
-      "Drum Assignments": ["drums_read", "drums_create", "drums_update", "drums_delete"]
-    }
+  {
+    title: "Finance Special Permissions",
+    items: [
+      { label: "Change Credit To Paid", perms: ["finance_change_credit_to_paid"] },
+      { label: "Change Paid to Credit", perms: ["finance_change_paid_to_credit"] },
+      { label: "Enable Discount In Invoice", perms: ["finance_enable_discount_in_invoice"] },
+      { label: "* Disable Remove Invoice Detail Rows", perms: ["finance_disable_remove_invoice_rows"], danger: true },
+      { label: "Adjust Amount", perms: ["finance_adjust_amount"] },
+      { label: "Approve Unpaid Invoice for Payment Gateway", perms: ["finance_approve_for_gateway"] },
+      { label: "Add Payouts", perms: ["finance_add_payouts"] },
+      { label: "Approve Payouts", perms: ["finance_approve_payouts"] },
+      { label: "Delete Payouts", perms: ["finance_delete_payouts"] },
+      { label: "Show Balance In Header", perms: ["finance_show_balance_header"] },
+      { label: "Request Approvals", perms: ["finance_request_approvals"] },
+    ],
   },
-  "Branch Management": {
-    permissions: [],
-    subModules: {
-      "Branch Details": ["branches_read"],
-      "Branch Settings": ["branches_read", "branches_create", "branches_update", "branches_delete"]
-    }
-  },
-  "Administrative Management": {
-    permissions: [],
-    subModules: {
-      "User Administration": ["users_read", "users_create", "users_update", "users_delete"],
-      "Users": ["users_read", "users_create", "users_update", "users_delete"],
-      "Roles": ["roles_read", "roles_create", "roles_update", "roles_delete"],
-      "Audit Logs": ["audit_log_read"],
-      "Department Management": ["departments_read", "departments_create", "departments_update", "departments_delete"]
-    }
-  },
-  "Ticketing & Support": {
-    permissions: [],
-    subModules: {
-      "Support Tickets": ["tickets_manage"],
-      "Create Ticket": ["tickets_create"]
-    }
-  },
-  "Task Management": {
-    permissions: [],
-    subModules: {
-      "Tasks": ["tasks_manage"]
-    }
-  },
-  "Communication Center": {
-    permissions: [],
-    subModules: {
-      "Messaging": ["communication_messaging"],
-      "Notifications": ["communication_notifications"],
-      "SMS Campaigns": ["communication_sms_campaigns"],
-      "Notices": ["communication_notices"],
-      "Webmail": ["communication_webmail"]
-    }
-  },
-  "Membership Management": {
-    permissions: [],
-    subModules: {
-      "Membership": ["membership_read", "membership_create"]
-    }
-  },
-  "Reports & Analytics": {
-    permissions: [],
-    subModules: {
-      "Reports": ["reports_read", "reports_generate"]
-    }
-  },
-  "Master Configuration": {
-    permissions: [],
-    subModules: {
-      "Master Settings": ["settings_read", "settings_update"],
-      "Settings Option (Sidebar)": ["settings_read"]
-    }
-  },
-  "Existing ISP Migration": {
-    permissions: [],
-    subModules: {
-      "Existing ISP Data": ["existingisp_read", "existingisp_create", "existingisp_update"]
-    }
-  },
-  "ISP Registration & Onboarding": {
-    permissions: [],
-    subModules: {
-      "Register ISP": ["isp_create"],
-      "ISP Details": ["isp_read", "isp_update", "isp_delete"]
-    }
-  },
-  "VoIP Integration": {
-    permissions: [],
-    subModules: {
-      "Show Yeastar in Sidebar": ["nav_yeastar"],
-      "Yeastar PBX": ["yeaster_read", "yeaster_manage"],
-      "Asterisk PBX": ["asterisk_read", "asterisk_manage"]
-    }
-  },
-  "Authentication": {
-    permissions: [],
-    subModules: {
-      "Login": ["dashboard_view"],
-      "Forgot Password": ["dashboard_view"]
-    }
-  }
-};
+]
 
 interface RolePermissionsMatrixProps {
   selectedRoleId: number | null
 }
 
 export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixProps) {
+  const { defaultReadPermissions, refreshUser } = useAuth()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedTab, setSelectedTab] = useState("all")
   const [isDarkMode, setIsDarkMode] = useState(true)
@@ -307,6 +382,37 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
   const [roleName, setRoleName] = useState<string>("")
   const [hasChanges, setHasChanges] = useState(false)
   const [originalPermissions, setOriginalPermissions] = useState<number[]>([])
+
+  const allFlatPermissions = useMemo(
+    () => permissions.flatMap(cat => cat.permissions),
+    [permissions]
+  )
+
+  const permissionIdByName = useMemo(() => {
+    const map = new Map<string, number>()
+    allFlatPermissions.forEach(p => map.set(p.name, p.id))
+    return map
+  }, [allFlatPermissions])
+
+  const getIdsForPermNames = (permNames: string[]) =>
+    permNames.map(name => permissionIdByName.get(name)).filter((id): id is number => typeof id === "number")
+
+  const arePermsEnabled = (permNames: string[]) => {
+    const ids = getIdsForPermNames(permNames)
+    return ids.length > 0 && ids.every(id => rolePermissions.includes(id))
+  }
+
+  const togglePermNames = (permNames: string[]) => {
+    const ids = getIdsForPermNames(permNames)
+    if (ids.length === 0) return
+    const allSelected = ids.every(id => rolePermissions.includes(id))
+    setRolePermissions(prev =>
+      allSelected
+        ? prev.filter(id => !ids.includes(id))
+        : [...new Set([...prev, ...ids])]
+    )
+    setHasChanges(true)
+  }
 
   // Fetch all permissions
   const fetchPermissions = async () => {
@@ -437,16 +543,18 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
 
     try {
       setSaving(true)
-      await apiRequest(`/roles/${selectedRoleId}/permissions`, {
+      const res = await apiRequest(`/roles/${selectedRoleId}/permissions`, {
         method: 'POST',
         body: JSON.stringify({
           permissionIds: rolePermissions
         }),
       })
-      
-      toast.success("Permissions updated successfully")
-      setOriginalPermissions(rolePermissions)
+      const updatedIds = res?.data?.permissionIds || rolePermissions
+      setRolePermissions(updatedIds)
+      setOriginalPermissions(updatedIds)
       setHasChanges(false)
+      toast.success("Permissions updated successfully")
+      await refreshUser()
     } catch (err: any) {
       console.error("Failed to save permissions:", err)
       toast.error(err.message || "Failed to save permissions")
@@ -455,80 +563,10 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
     }
   }
 
-  const handleModuleToggle = (moduleName: string) => {
-    const config = modulePermissionMap[moduleName];
-    if (!config) return;
-    const allFlat = permissions.flatMap(cat => cat.permissions);
-    
-    let requiredPermNames: string[] = [];
-    if (config.subModules) {
-      requiredPermNames = Object.values(config.subModules).flat();
-    } else {
-      requiredPermNames = config.permissions;
-    }
-    
-    const requiredPermIds = allFlat
-      .filter(p => requiredPermNames.includes(p.name))
-      .map(p => p.id);
-
-    if (requiredPermIds.length === 0) return;
-
-    const isCurrentlyEnabled = requiredPermIds.every(id => rolePermissions.includes(id));
-
-    setRolePermissions(prev => {
-      if (isCurrentlyEnabled) {
-        return prev.filter(id => !requiredPermIds.includes(id));
-      } else {
-        return [...new Set([...prev, ...requiredPermIds])];
-      }
-    });
-    setHasChanges(true);
-  };
-
-  const handleSubModuleToggle = (moduleName: string, subName: string) => {
-    const config = modulePermissionMap[moduleName];
-    if (!config || !config.subModules || !config.subModules[subName]) return;
-    
-    const requiredPermNames = config.subModules[subName];
-    const allFlat = permissions.flatMap(cat => cat.permissions);
-    
-    const requiredPermIds = allFlat
-      .filter(p => requiredPermNames.includes(p.name))
-      .map(p => p.id);
-
-    if (requiredPermIds.length === 0) return;
-
-    const isCurrentlyEnabled = requiredPermIds.every(id => rolePermissions.includes(id));
-
-    setRolePermissions(prev => {
-      if (isCurrentlyEnabled) {
-        return prev.filter(id => !requiredPermIds.includes(id));
-      } else {
-        return [...new Set([...prev, ...requiredPermIds])];
-      }
-    });
-    setHasChanges(true);
-  };
-
-  const isModuleEnabled = (moduleName: string) => {
-    const config = modulePermissionMap[moduleName];
-    if (!config) return false;
-    
-    const allFlat = permissions.flatMap(cat => cat.permissions);
-    let requiredPermNames: string[] = [];
-    if (config.subModules) {
-      requiredPermNames = Object.values(config.subModules).flat();
-    } else {
-      requiredPermNames = config.permissions;
-    }
-    
-    const requiredPermIds = allFlat
-      .filter(p => requiredPermNames.includes(p.name))
-      .map(p => p.id);
-
-    if (requiredPermIds.length === 0) return false;
-    return requiredPermIds.every(id => rolePermissions.includes(id));
-  };
+  const allSidebarPermNames = useMemo(
+    () => SIDEBAR_PERMISSION_TREE.flatMap(sec => sec.modules.flatMap(m => m.items.flatMap(i => i.perms))),
+    []
+  )
 
   const filteredCategories = permissions.filter(
     (category) => selectedTab === "all" || category.category.toLowerCase() === selectedTab.toLowerCase(),
@@ -639,82 +677,215 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
               <TabsContent value={selectedTab} className="mt-0">
                 <ScrollArea className="h-[800px] pr-4">
                   {selectedTab === "all" && !searchQuery && (
-                    <div className={`mb-6 p-4 rounded-xl border ${isDarkMode ? "bg-slate-900/50 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
-                      <h3 className={`text-sm font-semibold mb-3 flex items-center gap-2 ${isDarkMode ? "text-white" : "text-gray-900"}`}>
-                        <Shield className="h-4 w-4 text-primary" />
-                        Sidebar Modules & Access Control
-                      </h3>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {Object.keys(modulePermissionMap).map((moduleName) => {
-                          const config = modulePermissionMap[moduleName];
-                          const hasSubModules = !!config.subModules;
-                          const enabled = isModuleEnabled(moduleName);
-                          const allFlat = permissions.flatMap(cat => cat.permissions);
-                          const getIdsForPerms = (perms: string[]) => allFlat.filter(p => perms.includes(p.name)).map(p => p.id);
-                          
-                          return (
-                            <div
-                              key={moduleName}
-                              className={`p-3.5 rounded-xl border transition-all ${
-                                enabled
-                                  ? isDarkMode
-                                    ? "bg-slate-900/80 border-primary/30"
-                                    : "bg-slate-50 border-primary/20"
-                                  : isDarkMode
-                                  ? "bg-slate-900/40 border-slate-800"
-                                  : "bg-white border-gray-100"
-                              }`}
-                            >
-                              <div className="flex items-center gap-3">
-                                <Checkbox
-                                  id={`module-${moduleName}`}
-                                  checked={enabled}
-                                  onCheckedChange={() => handleModuleToggle(moduleName)}
-                                />
-                                <Label
-                                  htmlFor={`module-${moduleName}`}
-                                  className="text-sm font-semibold cursor-pointer select-none"
-                                >
-                                  {moduleName}
-                                </Label>
-                              </div>
-                              
-                              {hasSubModules && config.subModules && (
-                                <div className="mt-3 pl-4 border-l border-slate-700/60 space-y-2.5 ml-2.5">
-                                  {Object.keys(config.subModules).map((subName) => {
-                                    const subPerms = config.subModules![subName];
-                                    const subIds = getIdsForPerms(subPerms);
-                                    const isSubEnabled = subIds.length > 0 && subIds.every(id => rolePermissions.includes(id));
-                                    
+                    <div className="space-y-6 mb-6">
+                      {/* Default Read Permissions Info Banner */}
+                      <div className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
+                        defaultReadPermissions
+                          ? "bg-emerald-50/70 border-emerald-200 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-800/60 dark:text-emerald-200"
+                          : "bg-slate-50 border-slate-200 text-slate-700 dark:bg-slate-900/50 dark:border-slate-800 dark:text-slate-300"
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          <Badge variant={defaultReadPermissions ? "default" : "secondary"} className="text-[11px]">
+                            Default Read Permissions: {defaultReadPermissions ? "ON" : "OFF"}
+                          </Badge>
+                          <span>
+                            {defaultReadPermissions
+                              ? "Read-only API permissions are allowed automatically for all non-customer roles. Only check the sidebar menus and action buttons you want visible."
+                              : "Explicit read permissions are required per role. Toggle in System Settings to enable default read access."}
+                          </span>
+                        </div>
+                        <Link href="/master-settings" className="font-medium underline underline-offset-2 whitespace-nowrap">
+                          System Settings
+                        </Link>
+                      </div>
+
+                      {/* Exact Sidebar Menu & Sub-Menu Visibility Tree */}
+                      <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900/50 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                          <h3 className={`text-sm font-semibold flex items-center gap-2 ${isDarkMode ? "text-white" : "text-gray-900"}`}>
+                            <LayoutList className="h-4 w-4 text-primary" />
+                            Sidebar Menu &amp; Sub-Menu Visibility
+                          </h3>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-xs gap-1.5"
+                            onClick={() => togglePermNames(allSidebarPermNames)}
+                          >
+                            {arePermsEnabled(allSidebarPermNames) ? (
+                              <><Square className="h-3.5 w-3.5" /> Uncheck All Menus</>
+                            ) : (
+                              <><CheckSquare className="h-3.5 w-3.5" /> Select All Menus</>
+                            )}
+                          </Button>
+                        </div>
+
+                        <div className="space-y-5">
+                          {SIDEBAR_PERMISSION_TREE.map((section) => {
+                            const sectionPerms = section.modules.flatMap(m => m.items.flatMap(i => i.perms))
+                            const sectionEnabled = arePermsEnabled(sectionPerms)
+                            return (
+                              <div key={section.category} className="space-y-2.5">
+                                <div className="flex items-center justify-between border-b border-border/60 pb-1.5">
+                                  <div className="flex items-center gap-2">
+                                    <Checkbox
+                                      id={`sec-${section.category}`}
+                                      checked={sectionEnabled}
+                                      onCheckedChange={() => togglePermNames(sectionPerms)}
+                                    />
+                                    <Label
+                                      htmlFor={`sec-${section.category}`}
+                                      className="text-xs font-bold uppercase tracking-wider text-muted-foreground cursor-pointer select-none"
+                                    >
+                                      {section.category}
+                                    </Label>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                  {section.modules.map((mod) => {
+                                    const modPerms = mod.items.flatMap(i => i.perms)
+                                    const modEnabled = arePermsEnabled(modPerms)
+                                    const modPartial = !modEnabled && modPerms.some(p => arePermsEnabled([p]))
+
                                     return (
                                       <div
-                                        key={subName}
-                                        onClick={() => handleSubModuleToggle(moduleName, subName)}
-                                        className={`flex items-center gap-3 p-2 rounded-lg border cursor-pointer transition-all hover:scale-[1.01] ${
-                                          isSubEnabled
+                                        key={`${section.category}-${mod.title}`}
+                                        className={`p-3 rounded-xl border transition-all ${
+                                          modEnabled || modPartial
                                             ? isDarkMode
-                                              ? "bg-primary/10 border-primary/40 text-white"
-                                              : "bg-primary/5 border-primary/30 text-primary-dark"
+                                              ? "bg-slate-900/80 border-primary/40"
+                                              : "bg-white border-primary/30 shadow-sm"
                                             : isDarkMode
-                                            ? "bg-slate-800/40 border-slate-700/60 text-slate-300 hover:bg-slate-800"
-                                            : "bg-white border-gray-200 text-gray-700 hover:bg-gray-50"
+                                              ? "bg-slate-900/40 border-slate-800"
+                                              : "bg-white border-gray-200/80"
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <div className="flex items-center gap-2.5">
+                                            <Checkbox
+                                              id={`mod-${section.category}-${mod.title}`}
+                                              checked={modEnabled}
+                                              onCheckedChange={() => togglePermNames(modPerms)}
+                                            />
+                                            <Label
+                                              htmlFor={`mod-${section.category}-${mod.title}`}
+                                              className="text-sm font-semibold cursor-pointer select-none"
+                                            >
+                                              {mod.title}
+                                            </Label>
+                                          </div>
+                                          <span className="text-[11px] text-muted-foreground">
+                                            {mod.items.filter(i => arePermsEnabled(i.perms)).length}/{mod.items.length}
+                                          </span>
+                                        </div>
+
+                                        <div className="mt-2.5 pl-3 border-l border-border/60 ml-2 flex flex-wrap gap-1.5">
+                                          {mod.items.map((item) => {
+                                            const itemEnabled = arePermsEnabled(item.perms)
+                                            return (
+                                              <button
+                                                key={`${mod.title}-${item.label}`}
+                                                type="button"
+                                                onClick={() => togglePermNames(item.perms)}
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium transition-all ${
+                                                  itemEnabled
+                                                    ? isDarkMode
+                                                      ? "bg-primary/20 border-primary/50 text-white"
+                                                      : "bg-primary/10 border-primary/40 text-primary"
+                                                    : isDarkMode
+                                                      ? "bg-slate-800/50 border-slate-700/60 text-slate-300 hover:bg-slate-800"
+                                                      : "bg-slate-50 border-gray-200 text-gray-700 hover:bg-gray-100"
+                                                }`}
+                                              >
+                                                <Checkbox
+                                                  checked={itemEnabled}
+                                                  onCheckedChange={() => {}}
+                                                  className="h-3.5 w-3.5 pointer-events-none"
+                                                />
+                                                <span>{item.label}</span>
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </div>
+                                    )
+                                  })}
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Special Permissions: Customer Profile Action Buttons, Tabs, Subscription & Finance */}
+                      <div className={`p-4 rounded-xl border ${isDarkMode ? "bg-slate-900/50 border-slate-800" : "bg-slate-50 border-slate-200"}`}>
+                        <h3 className={`text-sm font-semibold mb-4 flex items-center gap-2 ${isDarkMode ? "text-white" : "text-gray-900"}`}>
+                          <SlidersHorizontal className="h-4 w-4 text-primary" />
+                          Special Permissions &amp; Action Buttons
+                        </h3>
+                        <div className="space-y-4">
+                          {SPECIAL_PERMISSION_GROUPS.map((group) => {
+                            const groupPerms = group.items.flatMap(i => i.perms)
+                            const groupEnabled = arePermsEnabled(groupPerms)
+                            return (
+                              <div
+                                key={group.title}
+                                className={`p-3 rounded-xl border ${isDarkMode ? "bg-slate-900/60 border-slate-800" : "bg-white border-gray-200"}`}
+                              >
+                                <div className="flex items-center justify-between gap-2 mb-2.5">
+                                  <div className="flex items-center gap-2.5">
+                                    <Checkbox
+                                      id={`special-${group.title}`}
+                                      checked={groupEnabled}
+                                      onCheckedChange={() => togglePermNames(groupPerms)}
+                                    />
+                                    <Label
+                                      htmlFor={`special-${group.title}`}
+                                      className="text-sm font-semibold cursor-pointer select-none"
+                                    >
+                                      {group.title}
+                                    </Label>
+                                  </div>
+                                  <span className="text-[11px] text-muted-foreground">
+                                    {group.items.filter(i => arePermsEnabled(i.perms)).length}/{group.items.length}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5 pl-1">
+                                  {group.items.map((item) => {
+                                    const enabled = arePermsEnabled(item.perms)
+                                    return (
+                                      <button
+                                        key={`${group.title}-${item.label}`}
+                                        type="button"
+                                        onClick={() => togglePermNames(item.perms)}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium transition-all ${
+                                          enabled
+                                            ? item.danger
+                                              ? "bg-red-500/15 border-red-500/50 text-red-600 dark:text-red-300"
+                                              : isDarkMode
+                                                ? "bg-primary/20 border-primary/50 text-white"
+                                                : "bg-primary/10 border-primary/40 text-primary"
+                                            : isDarkMode
+                                              ? "bg-slate-800/50 border-slate-700/60 text-slate-300 hover:bg-slate-800"
+                                              : "bg-slate-50 border-gray-200 text-gray-700 hover:bg-gray-100"
                                         }`}
                                       >
                                         <Checkbox
-                                          id={`sub-${moduleName}-${subName}`}
-                                          checked={isSubEnabled}
+                                          checked={enabled}
                                           onCheckedChange={() => {}}
-                                          className="pointer-events-none"
+                                          className="h-3.5 w-3.5 pointer-events-none"
                                         />
-                                        <span className="text-xs font-medium cursor-pointer select-none">{subName}</span>
-                                      </div>
-                                    );
+                                        <span className={item.danger && !enabled ? "text-red-500 dark:text-red-400" : ""}>{item.label}</span>
+                                      </button>
+                                    )
                                   })}
                                 </div>
-                              )}
-                            </div>
-                          );
-                        })}
+                              </div>
+                            )
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}

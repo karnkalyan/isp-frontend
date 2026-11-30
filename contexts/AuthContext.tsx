@@ -43,6 +43,8 @@ interface AuthContextType {
   user: AuthUser | null;
   loading: boolean;
   impersonating: boolean;
+  defaultReadPermissions: boolean;
+  isSystemAdmin: boolean;
   setUser: (user: AuthUser | null) => void;
   refreshUser: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUserState] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [impersonating, setImpersonating] = useState(false);
+  const [defaultReadPermissions, setDefaultReadPermissions] = useState(true);
 
   const setUser = useCallback((u: AuthUser | null) => {
     setUserState(u);
@@ -79,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const data = await apiRequest<{ user: AuthUser; impersonating?: boolean }>("/auth/me");
+      const data = await apiRequest<{ user: AuthUser; impersonating?: boolean; defaultReadPermissions?: boolean }>("/auth/me");
       if (data?.user) {
         if (typeof window !== "undefined") {
           const storedBranch = localStorage.getItem("selected-branch-id");
@@ -104,6 +107,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setUser(data.user);
         setImpersonating(Boolean(data.impersonating));
+        if (data.defaultReadPermissions !== undefined) {
+          setDefaultReadPermissions(Boolean(data.defaultReadPermissions));
+        }
       }
     } catch (err) {
       // If /me fails (401), user is not authenticated
@@ -114,13 +120,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setUser]);
 
+  const roleNameLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase();
+  const isSystemAdmin =
+    roleNameLower === "administrator" ||
+    roleNameLower === "admin" ||
+    roleNameLower === "super admin" ||
+    roleNameLower === "superadmin" ||
+    roleNameLower === "isp_admin" ||
+    roleNameLower === "isp admin";
+
   const hasPermission = useCallback(
     (permission: string) => {
       if (!permission) return true;
+      if (isSystemAdmin) return true;
       if (!user?.role?.permissions) return false;
       return user.role.permissions.some((p) => p.name === permission);
     },
-    [user]
+    [user, isSystemAdmin]
   );
 
   const logout = useCallback(async () => {
@@ -199,7 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, impersonating, setUser, refreshUser, hasPermission, logout, switchUser, revertToAdmin }}
+      value={{ user, loading, impersonating, defaultReadPermissions, isSystemAdmin, setUser, refreshUser, hasPermission, logout, switchUser, revertToAdmin }}
     >
       {children}
     </AuthContext.Provider>

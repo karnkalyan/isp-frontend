@@ -278,6 +278,15 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       if (f?.onlineStatus && f.onlineStatus !== "all") {
         params.set("onlineStatus", f.onlineStatus)
       }
+      if (f?.expiryFilter && f.expiryFilter !== "all") {
+        params.set("expiryFilter", f.expiryFilter)
+      }
+      if (f?.from) {
+        params.set("from", f.from)
+      }
+      if (f?.to) {
+        params.set("to", f.to)
+      }
       if (f?.packageId && f.packageId !== "all") {
         params.set("packageId", f.packageId)
       }

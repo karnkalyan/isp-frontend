@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
+import Link from "next/link"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { apiRequest } from "@/lib/api"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -52,13 +53,13 @@ export default function CustomerDashboardPage() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
-          <Card className="bg-blue-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.total ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Total Customers</div></CardContent></Card>
-          <Card className="bg-emerald-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.active ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Active</div></CardContent></Card>
-          <Card className="bg-sky-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.trial ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Trial</div></CardContent></Card>
-          <Card className="bg-rose-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.expired ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Expired</div></CardContent></Card>
-          <Card className="bg-teal-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.matchedCustomerOnline ?? kpis.online ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Online (Active CMS Customers)</div></CardContent></Card>
+          <Link href="/customers/all" className="block"><Card className="bg-blue-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.total ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Total Customers</div></CardContent></Card></Link>
+          <Link href="/customers/all?status=active" className="block"><Card className="bg-emerald-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.active ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Active</div></CardContent></Card></Link>
+          <Link href="/customers/all?status=trial" className="block"><Card className="bg-sky-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.trial ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Trial</div></CardContent></Card></Link>
+          <Link href="/customers/all?expiryFilter=expired" className="block"><Card className="bg-rose-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.expired ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Expired</div></CardContent></Card></Link>
+          <Link href="/customers/all?onlineStatus=online" className="block"><Card className="bg-teal-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.matchedCustomerOnline ?? kpis.online ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Online (Active CMS Customers)</div></CardContent></Card></Link>
           <Card className="bg-cyan-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.activeConnections ?? kpis.onlineSessions ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Online (RADIUS Sessions)</div></CardContent></Card>
-          <Card className="bg-slate-600 text-white border-0"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.offline ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Offline</div></CardContent></Card>
+          <Link href="/customers/all?onlineStatus=offline" className="block"><Card className="bg-slate-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer"><CardContent className="p-4"><div className="text-2xl font-bold">{Number(kpis.offline ?? 0).toLocaleString()}</div><div className="text-xs opacity-90">Offline</div></CardContent></Card></Link>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -141,6 +141,7 @@ export function SystemSettings() {
     autoGenerateCustomerLogin: "false",
     radiusNasMode: "decentralized",
     auto_update_radius_password: false,
+    defaultReadPermissions: true,
     // NEW: global discount settings for members
     newMemberDiscount: {
       enabled: true,
@@ -355,6 +356,7 @@ export function SystemSettings() {
             autoGenerateCustomerLogin: data.autoGenerateCustomerLogin || prev.autoGenerateCustomerLogin,
             radiusNasMode: data.radiusNasMode || prev.radiusNasMode,
             auto_update_radius_password: data.auto_update_radius_password === 'true' || data.auto_update_radius_password === 'Enable' || data.autoUpdateRadiusPassword === 'true',
+            defaultReadPermissions: data.defaultReadPermissions !== 'false',
             newMemberDiscount: data.newMemberDiscount ? JSON.parse(data.newMemberDiscount) : prev.newMemberDiscount,
             renewalDiscount: data.renewalDiscount ? JSON.parse(data.renewalDiscount) : prev.renewalDiscount,
           }))
@@ -642,6 +644,27 @@ export function SystemSettings() {
                 {brandingSaving ? "Uploading..." : "Upload Sidebar Logos"}
               </Button>
             </div>
+          </div>
+        </CardContainer>
+
+        <CardContainer
+          title="Role & Access Control Settings"
+          description="Control default read permissions applied automatically across non-customer roles"
+        >
+          <div className="flex items-center justify-between gap-4 rounded-lg border bg-background/60 p-4">
+            <div className="space-y-1">
+              <Label htmlFor="defaultReadPermissions" className="text-sm font-semibold">
+                Default Read Permissions for All Roles
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                When enabled, all non-customer roles automatically have read-only API access (viewing plans, branches, departments, customers, devices, services, and lookup data) without needing to manually select every read permission. Sidebar menu visibility and write/action buttons remain strictly controlled by each role&apos;s assigned permissions.
+              </p>
+            </div>
+            <Switch
+              id="defaultReadPermissions"
+              checked={Boolean(settings.defaultReadPermissions)}
+              onCheckedChange={(checked) => updateSetting("defaultReadPermissions", checked)}
+            />
           </div>
         </CardContainer>
 

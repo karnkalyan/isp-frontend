@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useEffect, useState, useCallback } from "react"
+import Link from "next/link"
 import { apiRequest } from "@/lib/api"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -114,18 +115,32 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
         </div>
       </div>
 
-      {/* KPI Tiles */}
+      {/* KPI Tiles (clickable drill-down into filtered customer list) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="bg-blue-600 text-white border-0">
+        <Card className="bg-blue-600 text-white border-0 hover:brightness-105 transition">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.activeCustomers ?? 0} / {kpis.totalCustomers ?? 0}</div>
+            <div className="text-2xl font-bold flex items-center gap-1.5 flex-wrap">
+              <Link href="/customers/all?status=active" className="hover:underline" title="View Active Customers">
+                {Number(kpis.activeCustomers ?? 0).toLocaleString()}
+              </Link>
+              <span className="opacity-70">/</span>
+              <Link href="/customers/all" className="hover:underline" title="View All Customers">
+                {Number(kpis.totalCustomers ?? 0).toLocaleString()}
+              </Link>
+            </div>
             <div className="text-xs opacity-90 mt-1">Active / Total Customers</div>
           </CardContent>
         </Card>
-        <Card className="bg-emerald-600 text-white border-0">
+        <Card className="bg-emerald-600 text-white border-0 hover:brightness-105 transition">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold">
-              {Number(kpis.matchedCustomerOnline ?? kpis.onlineCustomers ?? 0).toLocaleString()} / {Number(kpis.offlineCustomers ?? 0).toLocaleString()}
+            <div className="text-2xl font-bold flex items-center gap-1.5 flex-wrap">
+              <Link href="/customers/all?onlineStatus=online" className="hover:underline" title="View Online Customers">
+                {Number(kpis.matchedCustomerOnline ?? kpis.onlineCustomers ?? 0).toLocaleString()}
+              </Link>
+              <span className="opacity-70">/</span>
+              <Link href="/customers/all?onlineStatus=offline" className="hover:underline" title="View Offline Customers">
+                {Number(kpis.offlineCustomers ?? 0).toLocaleString()}
+              </Link>
             </div>
             <div className="text-xs opacity-90 mt-1">Online (Active CMS Customers) / Offline</div>
             <div className="text-[11px] opacity-90 mt-1.5 border-t border-white/20 pt-1">
@@ -133,33 +148,64 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
             </div>
           </CardContent>
         </Card>
-        <Card className="bg-amber-500 text-white border-0">
+        <Card className="bg-amber-500 text-white border-0 hover:brightness-105 transition">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.expiringToday ?? 0} / {kpis.expiringSoon ?? 0}</div>
-            <div className="text-xs opacity-90 mt-1">Expiring Today / Next 3 Days</div>
+            <div className="text-2xl font-bold flex items-center gap-1.5 flex-wrap">
+              <Link href="/customers/all?expiryFilter=expiring_today" className="hover:underline" title="View Customers Expiring Today">
+                {Number(kpis.expiringToday ?? 0).toLocaleString()}
+              </Link>
+              <span className="opacity-70">/</span>
+              <Link href="/customers/all?expiryFilter=expiring_tomorrow" className="hover:underline" title="View Customers Expiring Tomorrow">
+                {Number(kpis.expiringTomorrow ?? 0).toLocaleString()}
+              </Link>
+              <span className="opacity-70">/</span>
+              <Link href="/customers/all?expiryFilter=expiring_soon" className="hover:underline" title="View Customers Expiring in Next 3 Days">
+                {Number(kpis.expiringSoon ?? 0).toLocaleString()}
+              </Link>
+            </div>
+            <div className="text-xs opacity-90 mt-1">Expiring Today / Tomorrow / Next 3 Days</div>
+            <div className="flex flex-wrap gap-1.5 mt-1.5 text-[10px]">
+              <Link href="/customers/all?expiryFilter=expiring_today" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Today</Link>
+              <Link href="/customers/all?expiryFilter=expiring_tomorrow" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Tomorrow</Link>
+              <Link href="/customers/all?expiryFilter=expiring_soon" className="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30">Next 3 Days</Link>
+            </div>
           </CardContent>
         </Card>
-        <Card className="bg-rose-600 text-white border-0">
+        <Link href="/customers/all?expiryFilter=expired" className="block">
+          <Card className="bg-rose-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer">
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold">{Number(kpis.expiredCustomers ?? 0).toLocaleString()}</div>
+              <div className="text-xs opacity-90 mt-1">Expired Customers</div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href={`/customers/all?expiryFilter=new_range&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`} className="block">
+          <Card className="bg-indigo-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer">
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold">{Number(kpis.newCustomersInRange ?? 0).toLocaleString()}</div>
+              <div className="text-xs opacity-90 mt-1">New Customers (Selected Range)</div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href={`/customers/all?expiryFilter=renewed_range&from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`} className="block">
+          <Card className="bg-teal-600 text-white border-0 h-full hover:brightness-105 transition cursor-pointer">
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold">{Number(kpis.renewedInRange ?? 0).toLocaleString()}</div>
+              <div className="text-xs opacity-90 mt-1">Renewed Customers (Selected Range)</div>
+            </CardContent>
+          </Card>
+        </Link>
+        <Card className="bg-sky-600 text-white border-0 hover:brightness-105 transition">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.expiredCustomers ?? 0}</div>
-            <div className="text-xs opacity-90 mt-1">Expired Customers</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-indigo-600 text-white border-0">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.newCustomersInRange ?? 0}</div>
-            <div className="text-xs opacity-90 mt-1">New Customers (Selected Range)</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-teal-600 text-white border-0">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.renewedInRange ?? 0}</div>
-            <div className="text-xs opacity-90 mt-1">Renewed Customers (Selected Range)</div>
-          </CardContent>
-        </Card>
-        <Card className="bg-sky-600 text-white border-0">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold">{kpis.trialCustomers ?? 0} / {kpis.freeCustomers ?? 0}</div>
+            <div className="text-2xl font-bold flex items-center gap-1.5 flex-wrap">
+              <Link href="/customers/all?status=trial" className="hover:underline" title="View Trial Customers">
+                {Number(kpis.trialCustomers ?? 0).toLocaleString()}
+              </Link>
+              <span className="opacity-70">/</span>
+              <Link href="/customers/all?expiryFilter=free" className="hover:underline" title="View Free Customers">
+                {Number(kpis.freeCustomers ?? 0).toLocaleString()}
+              </Link>
+            </div>
             <div className="text-xs opacity-90 mt-1">Trial / Free Customers</div>
           </CardContent>
         </Card>
