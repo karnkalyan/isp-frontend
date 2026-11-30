@@ -1434,6 +1434,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [adjustOrderTarget, setAdjustOrderTarget] = useState<any | null>(null)
   const [adjustItemName, setAdjustItemName] = useState("")
   const [adjustItemPrice, setAdjustItemPrice] = useState("")
+  const [adjustDiscountType, setAdjustDiscountType] = useState<"flat" | "percent">("flat")
+  const [adjustDiscountValue, setAdjustDiscountValue] = useState("")
+  const [adjustDiscountLabel, setAdjustDiscountLabel] = useState("")
   const [adjustSubmitting, setAdjustSubmitting] = useState(false)
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
@@ -4144,16 +4147,18 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             setAdjustOrderTarget(null)
             setAdjustItemName("")
             setAdjustItemPrice("")
+            setAdjustDiscountValue("")
+            setAdjustDiscountLabel("")
           }
         }}
       >
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               Adjust / Discount Invoice #{adjustOrderTarget?.invoiceId || adjustOrderTarget?.id}
             </DialogTitle>
             <DialogDescription>
-              Add charges, apply discounts (use a negative amount like -500), or remove items from this unpaid invoice.
+              Add custom charges, apply a flat or percentage discount, or remove items from this unpaid invoice.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -4207,22 +4212,23 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             </div>
 
             <div className="border-t pt-3 space-y-3">
-              <h4 className="text-sm font-semibold">Add Custom Item or Discount</h4>
+              <h4 className="text-sm font-semibold">Add Custom Item / Charge</h4>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label className="text-xs">Item / Discount Name</Label>
+                  <Label className="text-xs">Item Name</Label>
                   <Input
-                    placeholder="e.g. Router Charge or Discount"
+                    placeholder="e.g. Router Charge, Drop Wire"
                     value={adjustItemName}
                     onChange={(e) => setAdjustItemName(e.target.value)}
                     disabled={adjustSubmitting}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Amount (NPR, negative for discount)</Label>
+                  <Label className="text-xs">Amount (NPR)</Label>
                   <Input
                     type="number"
-                    placeholder="e.g. 500 or -200"
+                    min="0"
+                    placeholder="e.g. 500"
                     value={adjustItemPrice}
                     onChange={(e) => setAdjustItemPrice(e.target.value)}
                     disabled={adjustSubmitting}
@@ -4234,9 +4240,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 className="w-full"
                 disabled={adjustSubmitting || !adjustItemName.trim() || !adjustItemPrice.trim()}
                 onClick={async () => {
-                  const priceNum = parseFloat(adjustItemPrice)
-                  if (isNaN(priceNum)) {
-                    toast.error("Amount must be a number")
+                  const priceNum = Math.abs(parseFloat(adjustItemPrice))
+                  if (isNaN(priceNum) || priceNum <= 0) {
+                    toast.error("Please enter a valid positive charge amount")
                     return
                   }
                   try {
@@ -4249,20 +4255,103 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                         itemPrice: priceNum,
                       }),
                     })
-                    toast.success("Adjustment saved")
+                    toast.success("Item added")
                     setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
                     setAdjustItemName("")
                     setAdjustItemPrice("")
                     const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
                     if (updatedCustomer) setCustomer(updatedCustomer)
                   } catch (err: any) {
-                    toast.error(err?.message || "Failed to add adjustment")
+                    toast.error(err?.message || "Failed to add item")
                   } finally {
                     setAdjustSubmitting(false)
                   }
                 }}
               >
-                {adjustSubmitting ? "Saving..." : "Add Item / Discount"}
+                {adjustSubmitting ? "Saving..." : "Add Item"}
+              </Button>
+            </div>
+
+            <div className="border-t pt-3 space-y-3">
+              <h4 className="text-sm font-semibold">Apply Discount</h4>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Discount Type</Label>
+                  <Select value={adjustDiscountType} onValueChange={(v: "flat" | "percent") => setAdjustDiscountType(v)}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="flat">Flat (NPR)</SelectItem>
+                      <SelectItem value="percent">Percentage (%)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">{adjustDiscountType === "percent" ? "Percent (%)" : "Amount (NPR)"}</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder={adjustDiscountType === "percent" ? "e.g. 10" : "e.g. 500"}
+                    value={adjustDiscountValue}
+                    onChange={(e) => setAdjustDiscountValue(e.target.value)}
+                    disabled={adjustSubmitting}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Reason (Optional)</Label>
+                  <Input
+                    placeholder="e.g. Promo Discount"
+                    value={adjustDiscountLabel}
+                    onChange={(e) => setAdjustDiscountLabel(e.target.value)}
+                    disabled={adjustSubmitting}
+                  />
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={adjustSubmitting || !adjustDiscountValue.trim()}
+                onClick={async () => {
+                  const val = parseFloat(adjustDiscountValue)
+                  if (isNaN(val) || val <= 0) {
+                    toast.error("Please enter a positive discount value")
+                    return
+                  }
+                  const currentTotal = Number(adjustOrderTarget?.totalAmount || 0)
+                  const discountAmount = adjustDiscountType === "percent"
+                    ? Math.round(((currentTotal * Math.min(val, 100)) / 100) * 100) / 100
+                    : val
+                  if (discountAmount <= 0) {
+                    toast.error("Discount amount must be greater than 0")
+                    return
+                  }
+                  const label = adjustDiscountLabel.trim() || (adjustDiscountType === "percent" ? `Discount (${val}%)` : "Discount")
+                  try {
+                    setAdjustSubmitting(true)
+                    const res = await apiRequest<any>("/billing/adjustments/add", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        orderId: adjustOrderTarget.id,
+                        itemName: label,
+                        itemPrice: -Math.abs(discountAmount),
+                      }),
+                    })
+                    toast.success("Discount applied")
+                    setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                    setAdjustDiscountValue("")
+                    setAdjustDiscountLabel("")
+                    const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                    if (updatedCustomer) setCustomer(updatedCustomer)
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to apply discount")
+                  } finally {
+                    setAdjustSubmitting(false)
+                  }
+                }}
+              >
+                {adjustSubmitting ? "Applying..." : "Apply Discount"}
               </Button>
             </div>
 
