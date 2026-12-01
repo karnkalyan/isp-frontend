@@ -290,6 +290,12 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       if (f?.packageId && f.packageId !== "all") {
         params.set("packageId", f.packageId)
       }
+      if (f?.planId && f.planId !== "all") {
+        params.set("planId", f.planId)
+      }
+      if (f?.duration && f.duration !== "all") {
+        params.set("duration", f.duration)
+      }
       if (f?.organizationId && f.organizationId !== "all") {
         params.set("organizationId", f.organizationId)
       }
@@ -400,6 +406,8 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     filters?.status,
     filters?.onlineStatus,
     filters?.packageId,
+    filters?.planId,
+    filters?.duration,
     filters?.organizationId,
     filters?.branchId,
     filters?.connectionType,

@@ -4035,7 +4035,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               <Select value={selectedPackage} onValueChange={setSelectedPackage} disabled={!selectedPlanName}>
                 <SelectTrigger><SelectValue placeholder="Select duration" /></SelectTrigger>
                 <SelectContent>
-                  {packages.filter(pkg => pkg.packagePlanDetails?.planName === selectedPlanName).map(pkg => <SelectItem key={pkg.id} value={String(pkg.id)}>{pkg.packageDuration} · {formatPrice(pkg.price)}</SelectItem>)}
+                  {packages.filter(pkg => pkg.packagePlanDetails?.planName === selectedPlanName).map(pkg => <SelectItem key={pkg.id} value={String(pkg.id)}>{pkg.packageDuration}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -6084,11 +6084,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             isTscApplicable: false,
                           }
                         ];
-                    const itemsSubtotal = resolvedItems.reduce((sum, item) => sum + Number(item.total || 0), 0)
-                    const itemsTsc = resolvedItems.reduce((sum, item) => sum + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
-                    const taxableAmount = resolvedItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0) : sum, 0)
-                    const vatAmount = Math.max(0, taxableAmount) * 0.13
-                    const computedTotalAmount = Math.max(0, Math.round((itemsSubtotal + itemsTsc + vatAmount) * 100) / 100)
+                    const rawItemsSubtotal = resolvedItems.reduce((sum, item) => sum + Number(item.total || 0), 0)
+                    const grossPositiveSubtotal = resolvedItems.reduce((sum, item) => sum + Math.max(0, Number(item.total || 0)), 0)
+                    const itemsSubtotal = Math.max(0, Math.round(rawItemsSubtotal * 100) / 100)
+                    const rawTsc = resolvedItems.reduce((sum, item) => sum + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
+                    const itemsTsc = itemsSubtotal <= 0
+                      ? 0
+                      : (grossPositiveSubtotal > 0 && itemsSubtotal < grossPositiveSubtotal
+                          ? Math.round(rawTsc * (itemsSubtotal / grossPositiveSubtotal) * 100) / 100
+                          : rawTsc)
+                    const rawTaxableAmount = resolvedItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0) : sum, 0)
+                    const taxableAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, rawTaxableAmount)
+                    const vatAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, taxableAmount) * 0.13
+                    const computedTotalAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, Math.round((itemsSubtotal + itemsTsc + vatAmount) * 100) / 100)
                     const isCancelledOrder = Boolean(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED")
                     const hasTotalMismatch = !isCancelledOrder && !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
                     const needsDropWireSync = !isCancelledOrder && !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))

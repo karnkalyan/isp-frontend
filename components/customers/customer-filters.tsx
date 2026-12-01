@@ -18,6 +18,8 @@ export interface CustomerFilterValues {
   from?: string
   to?: string
   packageId: string
+  planId: string
+  duration: string
   organizationId: string
   branchId: string
   connectionType: string
@@ -31,6 +33,8 @@ export const defaultCustomerFilters: CustomerFilterValues = {
   from: "",
   to: "",
   packageId: "all",
+  planId: "all",
+  duration: "all",
   organizationId: "all",
   branchId: "all",
   connectionType: "all",
@@ -38,8 +42,11 @@ export const defaultCustomerFilters: CustomerFilterValues = {
 
 interface PackageOption {
   id: number
+  planId?: number
+  packageDuration?: string
   packageName?: string
   packagePlanDetails?: {
+    id?: number
     planName?: string
   }
 }
@@ -181,6 +188,8 @@ export function CustomerFilters({
     currentFilters.onlineStatus !== "all" ||
     currentFilters.expiryFilter !== "all" ||
     currentFilters.packageId !== "all" ||
+    (currentFilters.planId || "all") !== "all" ||
+    (currentFilters.duration || "all") !== "all" ||
     currentFilters.organizationId !== "all" ||
     currentFilters.branchId !== "all" ||
     currentFilters.connectionType !== "all"
@@ -236,14 +245,36 @@ export function CustomerFilters({
     ...toDisambiguatedOptions(filteredBranchList),
   ]
 
-  const packageOptions = [
+  const uniquePlanMap = new Map<string, { value: string; label: string }>()
+  for (const pkg of packages) {
+    const pId = pkg.planId || pkg.packagePlanDetails?.id
+    if (!pId) continue
+    const key = String(pId)
+    if (!uniquePlanMap.has(key)) {
+      const rawName = pkg.packagePlanDetails?.planName || pkg.packageName || `Plan #${key}`
+      const cleanName = String(rawName).replace(/\s+-\s+(1|3|6|12)\s+Months?$/i, "")
+      uniquePlanMap.set(key, { value: key, label: cleanName })
+    }
+  }
+  const uniquePlanOptions = [
     { value: "all", label: "All Plans" },
-    ...packages
-      .map((pkg) => ({
-        value: String(pkg.id),
-        label: pkg.packageName || pkg.packagePlanDetails?.planName || `Plan #${pkg.id}`,
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label)),
+    ...Array.from(uniquePlanMap.values()).sort((a, b) => a.label.localeCompare(b.label)),
+  ]
+
+  const durationSource = (currentFilters.planId && currentFilters.planId !== "all")
+    ? packages.filter((pkg) => String(pkg.planId || pkg.packagePlanDetails?.id || "") === currentFilters.planId)
+    : packages
+  const uniqueDurationSet = new Set<string>()
+  for (const pkg of durationSource) {
+    if (pkg.packageDuration && String(pkg.packageDuration).trim()) {
+      uniqueDurationSet.add(String(pkg.packageDuration).trim())
+    }
+  }
+  const durationOptions = [
+    { value: "all", label: "All Durations" },
+    ...Array.from(uniqueDurationSet)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .map((dur) => ({ value: dur, label: dur })),
   ]
 
   return (
@@ -326,15 +357,40 @@ export function CustomerFilters({
               </SelectContent>
             </Select>
 
-            {/* Plan Searchable Dropdown */}
-            <div className="w-[190px]">
+            {/* Unique Plan Searchable Dropdown */}
+            <div className="w-[180px]">
               <SearchableSelect
-                options={packageOptions}
-                value={currentFilters.packageId}
-                onValueChange={(val) => handleFieldChange("packageId", String(val || "all"))}
+                options={uniquePlanOptions}
+                value={currentFilters.planId || "all"}
+                onValueChange={(val) => {
+                  const nextPlanId = String(val || "all")
+                  notifyChange({
+                    ...currentFilters,
+                    planId: nextPlanId,
+                    packageId: "all",
+                    duration: "all",
+                  })
+                }}
                 placeholder="All Plans"
               />
             </div>
+
+            {/* Available Package Duration Dropdown */}
+            <Select
+              value={currentFilters.duration || "all"}
+              onValueChange={(val) => handleFieldChange("duration", val)}
+            >
+              <SelectTrigger className="w-[155px] bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white">
+                <SelectValue placeholder="All Durations" />
+              </SelectTrigger>
+              <SelectContent className="bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white">
+                {durationOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
             {/* Advanced Filters Toggle */}
             <Button

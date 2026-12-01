@@ -65,6 +65,8 @@ type Branch = {
     infraShareDeviceRequired: boolean
     receiptRequired: boolean
     invoiceNumberRequired?: boolean
+    allowCredit?: boolean
+    deductBalanceOnCredit?: boolean
     smsEnabled: boolean
     smsUseParentProvider: boolean
     smsProviderCode?: string | null
@@ -154,6 +156,8 @@ export default function BranchForm() {
         infraShareDeviceRequired: false,
         receiptRequired: false,
         invoiceNumberRequired: true,
+        allowCredit: true,
+        deductBalanceOnCredit: true,
         smsEnabled: true,
         smsUseParentProvider: true,
         smsProviderCode: "",
@@ -271,6 +275,8 @@ export default function BranchForm() {
             infraShareDeviceRequired: formData.infraShareDeviceRequired,
             receiptRequired: formData.receiptRequired,
             invoiceNumberRequired: formData.invoiceNumberRequired,
+            allowCredit: formData.allowCredit,
+            deductBalanceOnCredit: formData.deductBalanceOnCredit,
             smsEnabled: formData.smsEnabled,
             smsUseParentProvider: formData.smsUseParentProvider,
             smsProviderCode: formData.smsProviderCode || null,
@@ -321,6 +327,8 @@ export default function BranchForm() {
             infraShareDeviceRequired: branch.infraShareDeviceRequired === true,
             receiptRequired: branch.receiptRequired === true,
             invoiceNumberRequired: branch.invoiceNumberRequired !== false,
+            allowCredit: branch.allowCredit !== false,
+            deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
             smsEnabled: branch.smsEnabled !== false,
             smsUseParentProvider: branch.smsUseParentProvider !== false,
             smsProviderCode: branch.smsProviderCode || ""
@@ -412,6 +420,8 @@ export default function BranchForm() {
             infraShareDeviceRequired: false,
             receiptRequired: false,
             invoiceNumberRequired: true,
+            allowCredit: true,
+            deductBalanceOnCredit: true,
             smsEnabled: true,
             smsUseParentProvider: true,
             smsProviderCode: "",
@@ -788,6 +798,32 @@ export default function BranchForm() {
                                         checked={formData.invoiceNumberRequired}
                                         onCheckedChange={(checked) => setFormData({ ...formData, invoiceNumberRequired: checked })}
                                         className="data-[state=checked]:bg-blue-600"
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                    <div className="pr-3">
+                                        <h4 className="text-sm font-semibold dark:text-white">Allow Credit Recharge / Invoices</h4>
+                                        <p className="text-xs text-muted-foreground">
+                                            Allow this branch to issue Credit / Unpaid recharges and custom invoices. Disable to require immediate paid payment modes only.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={formData.allowCredit}
+                                        onCheckedChange={(checked) => setFormData({ ...formData, allowCredit: checked })}
+                                        className="data-[state=checked]:bg-amber-600"
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                    <div className="pr-3">
+                                        <h4 className="text-sm font-semibold dark:text-white">Deduct Balance on Credit</h4>
+                                        <p className="text-xs text-muted-foreground">
+                                            When enabled (default), credit recharges &amp; invoices validate and deduct from the branch&apos;s main wallet balance immediately.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={formData.deductBalanceOnCredit}
+                                        onCheckedChange={(checked) => setFormData({ ...formData, deductBalanceOnCredit: checked })}
+                                        className="data-[state=checked]:bg-indigo-600"
                                     />
                                 </div>
                             </div>

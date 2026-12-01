@@ -1724,6 +1724,38 @@ export function AddCustomerForm() {
     username: "",
     password: "",
   })
+  const [portalUsernameStatus, setPortalUsernameStatus] = useState<{ checking: boolean; available?: boolean; message?: string }>({ checking: false })
+  const [radiusUsernameStatuses, setRadiusUsernameStatuses] = useState<Record<number, { checking: boolean; available?: boolean; message?: string }>>({})
+  const usernameCheckTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
+
+  const scheduleUsernameCheck = useCallback((key: string, username: string, type: "radius" | "portal", index?: number) => {
+    if (usernameCheckTimersRef.current[key]) {
+      clearTimeout(usernameCheckTimersRef.current[key])
+    }
+    const trimmed = username.trim()
+    if (!trimmed) {
+      if (type === "portal") setPortalUsernameStatus({ checking: false })
+      else if (index !== undefined) setRadiusUsernameStatuses((prev) => ({ ...prev, [index]: { checking: false } }))
+      return
+    }
+    if (type === "portal") setPortalUsernameStatus({ checking: true })
+    else if (index !== undefined) setRadiusUsernameStatuses((prev) => ({ ...prev, [index]: { checking: true } }))
+
+    usernameCheckTimersRef.current[key] = setTimeout(async () => {
+      try {
+        const res = await apiRequest<{ available: boolean; reason?: string }>(
+          `/customer/check-username?username=${encodeURIComponent(trimmed)}&type=${type}`,
+          { suppressToast: true }
+        )
+        const next = { checking: false, available: res.available, message: res.reason || (res.available ? "Available" : "Already exists") }
+        if (type === "portal") setPortalUsernameStatus(next)
+        else if (index !== undefined) setRadiusUsernameStatuses((prev) => ({ ...prev, [index]: next }))
+      } catch {
+        if (type === "portal") setPortalUsernameStatus({ checking: false })
+        else if (index !== undefined) setRadiusUsernameStatuses((prev) => ({ ...prev, [index]: { checking: false } }))
+      }
+    }, 300)
+  }, [])
 
   // Add‑on services selection (after customer creation)
   const [selectedAddonServices, setSelectedAddonServices] = useState<Set<string>>(new Set()) // "TSHUL", "RADIUS", "NETTV"
@@ -4933,8 +4965,18 @@ export function AddCustomerForm() {
                           id="customerLoginUsername"
                           placeholder="Auto from customer ID"
                           value={customerLogin.username}
-                          onChange={(e) => setCustomerLogin((prev) => ({ ...prev, username: e.target.value }))}
+                          onFocus={(e) => scheduleUsernameCheck("portal", e.target.value, "portal")}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setCustomerLogin((prev) => ({ ...prev, username: val }))
+                            scheduleUsernameCheck("portal", val, "portal")
+                          }}
                         />
+                        {customerLogin.username.trim() && (
+                          <p className={`text-xs ${portalUsernameStatus.checking ? "text-muted-foreground" : portalUsernameStatus.available ? "text-emerald-600" : "text-red-600"}`}>
+                            {portalUsernameStatus.checking ? "Checking availability..." : (portalUsernameStatus.message || "")}
+                          </p>
+                        )}
                       </div>
                       <div className="space-y-1">
                         <Label htmlFor="customerLoginPassword">Password</Label>
@@ -4965,8 +5007,18 @@ export function AddCustomerForm() {
                           <Input
                             placeholder="Username"
                             value={cred.username}
-                            onChange={(e) => updateCredential(index, "username", e.target.value)}
+                            onFocus={(e) => scheduleUsernameCheck(`radius-${index}`, e.target.value, "radius", index)}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              updateCredential(index, "username", val)
+                              scheduleUsernameCheck(`radius-${index}`, val, "radius", index)
+                            }}
                           />
+                          {cred.username.trim() && radiusUsernameStatuses[index] && (
+                            <p className={`text-xs ${radiusUsernameStatuses[index].checking ? "text-muted-foreground" : radiusUsernameStatuses[index].available ? "text-emerald-600" : "text-red-600"}`}>
+                              {radiusUsernameStatuses[index].checking ? "Checking availability..." : (radiusUsernameStatuses[index].message || "")}
+                            </p>
+                          )}
                         </div>
                         <div className="flex-1 space-y-1">
                           <Input
