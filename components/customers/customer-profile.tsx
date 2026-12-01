@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect, useCallback, useRef } from "react"
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CardContainer } from "@/components/ui/card-container"
@@ -1449,6 +1449,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
   const canEnableDiscount = isAdminUser || hasPermission("finance_enable_discount_in_invoice") || hasPermission("billing_update")
+  const maxAllowedDiscountPct = useMemo(() => {
+    if (isAdminUser) return 100
+    if (hasPermission("finance_discount_100_no_invoice")) return 100
+    if (hasPermission("finance_discount_up_to_90")) return 90
+    if (hasPermission("finance_discount_up_to_80")) return 80
+    if (hasPermission("finance_discount_up_to_70")) return 70
+    if (hasPermission("finance_discount_up_to_60")) return 60
+    if (hasPermission("finance_discount_up_to_50")) return 50
+    if (canEnableDiscount) return 49.99
+    return 0
+  }, [isAdminUser, hasPermission, canEnableDiscount])
   const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
@@ -3182,18 +3193,6 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       setActionLoading(false)
     }
   }
-
-  const maxAllowedDiscountPct = useMemo(() => {
-    if (isAdminUser) return 100
-    if (hasPermission("finance_discount_100_no_invoice")) return 100
-    if (hasPermission("finance_discount_up_to_90")) return 90
-    if (hasPermission("finance_discount_up_to_80")) return 80
-    if (hasPermission("finance_discount_up_to_70")) return 70
-    if (hasPermission("finance_discount_up_to_60")) return 60
-    if (hasPermission("finance_discount_up_to_50")) return 50
-    if (canEnableDiscount) return 49.99
-    return 0
-  }, [isAdminUser, hasPermission, canEnableDiscount])
 
   const handleRenewPackage = async () => {
     const pkg = packages.find(item => String(item.id) === renewPackageId && String(item.planId) === renewPlanId)
