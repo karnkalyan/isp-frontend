@@ -148,6 +148,11 @@ function getTxTypeMeta(type: string) {
         label: "Org → Branch",
         className: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30",
       }
+    case "RECHARGE_DEDUCTION":
+      return {
+        label: "Customer Recharge",
+        className: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+      }
     default:
       return {
         label: type,
@@ -1233,6 +1238,7 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
                     <SelectItem value="COMPANY_DEPOSIT">Company Deposit</SelectItem>
                     <SelectItem value="COMPANY_TO_ORG">Company → Organization</SelectItem>
                     <SelectItem value="ORG_TO_BRANCH">Organization → Branch</SelectItem>
+                    <SelectItem value="RECHARGE_DEDUCTION">Customer Recharge</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { CreditCard, Search, User, Zap, Calendar, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react"
+import { CreditCard, Search, User, Zap, Calendar, ArrowRight, CheckCircle2, AlertCircle, Wallet, AlertTriangle } from "lucide-react"
 import { apiRequest } from "@/lib/api"
 import { toast } from "react-hot-toast"
 import { useRouter } from "next/navigation"
@@ -31,6 +31,16 @@ export default function RechargePage() {
   const [paymentMethods, setPaymentMethods] = useState<any[]>([])
   const [paymentMethodId, setPaymentMethodId] = useState("")
   const [processing, setProcessing] = useState(false)
+  const [walletInfo, setWalletInfo] = useState<any>(null)
+
+  const loadWalletInfo = async () => {
+    try {
+      const res = await apiRequest("/wallet/my-balance", { suppressToast: true })
+      if (res?.data) setWalletInfo(res.data)
+    } catch {
+      // non-blocking
+    }
+  }
 
   // Fetch package catalog
   useEffect(() => {
@@ -64,6 +74,7 @@ export default function RechargePage() {
       const preferred = methodList.find((method: any) => method.isDefault) || methodList[0]
       if (preferred) setPaymentMethodId(String(preferred.id))
     }).catch(() => toast.error("Failed to load billing configuration"))
+    loadWalletInfo()
   }, [])
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -128,6 +139,77 @@ export default function RechargePage() {
     return `${planName} - ${getRechargeAmount(pkg)} NPR${duration}`
   }
 
+  const resolveCustomerWallet = (cust: any) => {
+    if (!cust || !walletInfo) return null
+    const subId = cust.subBranchId ? Number(cust.subBranchId) : null
+    const branchId = cust.branchId ? Number(cust.branchId) : null
+    const targetId = subId || branchId
+
+    if (targetId) {
+      const matchedSub = (walletInfo.subBranches || []).find((b: any) => Number(b.id) === targetId)
+      if (matchedSub) {
+        return {
+          entityLabel: "Sub-Branch Wallet",
+          name: matchedSub.name,
+          parentName: matchedSub.parentName || null,
+          balance: Number(matchedSub.walletBalance || 0)
+        }
+      }
+      const matchedOrg = (walletInfo.organizations || []).find((o: any) => Number(o.id) === targetId)
+      if (matchedOrg) {
+        return {
+          entityLabel: "Organization Wallet",
+          name: matchedOrg.name,
+          parentName: null,
+          balance: Number(matchedOrg.walletBalance || 0)
+        }
+      }
+      if (walletInfo.branch && Number(walletInfo.branch.id) === targetId) {
+        return {
+          entityLabel: "Sub-Branch Wallet",
+          name: walletInfo.branch.name,
+          parentName: walletInfo.organization?.name || null,
+          balance: Number(walletInfo.branch.walletBalance || 0)
+        }
+      }
+      if (walletInfo.organization && Number(walletInfo.organization.id) === targetId) {
+        return {
+          entityLabel: "Organization Wallet",
+          name: walletInfo.organization.name,
+          parentName: null,
+          balance: Number(walletInfo.organization.walletBalance || 0)
+        }
+      }
+    }
+
+    if (walletInfo.company) {
+      return {
+        entityLabel: "Company Main Account",
+        name: walletInfo.company.name || "Company Main Account",
+        parentName: null,
+        balance: Number(walletInfo.company.walletBalance || 0)
+      }
+    }
+    return null
+  }
+
+  const targetWallet = resolveCustomerWallet(selectedCustomer)
+  const rechargeAmountNum = selectedPackage ? Number(getRechargeAmount(selectedPackage) || 0) : 0
+  const hasInsufficientWallet =
+    invoiceType === "cash" &&
+    Boolean(selectedCustomer) &&
+    !selectedCustomer?.isFree &&
+    rechargeAmountNum > 0 &&
+    targetWallet !== null &&
+    rechargeAmountNum > targetWallet.balance
+
+  const isInvoiceNumRequired = Boolean(
+    selectedCustomer?.subBranch?.invoiceNumberRequired === true ||
+    selectedCustomer?.subBranch?.receiptRequired === true ||
+    selectedCustomer?.branch?.invoiceNumberRequired === true ||
+    selectedCustomer?.branch?.receiptRequired === true
+  )
+
   const handleRecharge = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!selectedCustomer) {
@@ -138,9 +220,15 @@ export default function RechargePage() {
       toast.error("Please select a package plan")
       return
     }
-    const receiptRequired = invoiceType === "cash" && (selectedCustomer?.subBranch?.receiptRequired === true || selectedCustomer?.branch?.receiptRequired === true)
+    const receiptRequired = invoiceType === "cash" && isInvoiceNumRequired
     if (receiptRequired && !invoiceId.trim()) {
       toast.error("Invoice number is required")
+      return
+    }
+    if (hasInsufficientWallet && targetWallet) {
+      toast.error(
+        `Insufficient balance in ${targetWallet.name}. Available: NPR ${targetWallet.balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}, Required: NPR ${rechargeAmountNum.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`
+      )
       return
     }
     if (!fiscalYearId) return toast.error("No active fiscal year is available")
@@ -163,6 +251,7 @@ export default function RechargePage() {
 
       if (res.success) {
         toast.success("Customer account recharged successfully!")
+        loadWalletInfo()
         router.push("/finance/invoices")
       } else {
         toast.error(res.error || "Recharge failed")
@@ -359,16 +448,16 @@ export default function RechargePage() {
                           </Select>
                         </div>
                         <div className="space-y-2">
-                          <Label htmlFor="invoiceId" className="text-slate-300">Invoice Number {(selectedCustomer?.subBranch?.receiptRequired || selectedCustomer?.branch?.receiptRequired) ? "*" : "(Optional)"}</Label>
+                          <Label htmlFor="invoiceId" className="text-slate-300">Invoice Number {isInvoiceNumRequired ? "*" : "(Optional)"}</Label>
                           <Input
                             id="invoiceId"
                             placeholder="e.g. 1004"
                             value={invoiceId}
                             onChange={(e) => setInvoiceId(e.target.value)}
                             className="bg-slate-900 border-slate-800 text-white"
-                            required={selectedCustomer?.subBranch?.receiptRequired === true || selectedCustomer?.branch?.receiptRequired === true}
+                            required={isInvoiceNumRequired}
                           />
-                          <p className="text-[10px] text-slate-500">Must belong to active allocated range for customer's branch.</p>
+                          <p className="text-[10px] text-slate-500">Must belong to active allocated range for customer&apos;s branch or parent organization.</p>
                         </div>
                       </>
                     )}
@@ -390,8 +479,55 @@ export default function RechargePage() {
                     </div>
                   </div>
 
-                  <Button type="submit" disabled={processing} className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-11 rounded-lg">
-                    {processing ? "Processing Recharge..." : `Confirm & Process Recharge of ${selectedPackage ? getRechargeAmount(selectedPackage) : 0} NPR`}
+                  {targetWallet && invoiceType === "cash" && (
+                    <div
+                      className={`p-3 rounded-lg border text-xs flex items-start justify-between gap-3 ${
+                        hasInsufficientWallet
+                          ? "bg-rose-500/10 border-rose-500/40 text-rose-200"
+                          : "bg-emerald-500/10 border-emerald-500/30 text-emerald-200"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        {hasInsufficientWallet ? (
+                          <AlertTriangle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                        ) : (
+                          <Wallet className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                        )}
+                        <div>
+                          <div className="font-semibold">
+                            {targetWallet.entityLabel}: {targetWallet.name}
+                          </div>
+                          {hasInsufficientWallet ? (
+                            <p className="mt-0.5 text-rose-300">
+                              Insufficient wallet balance for this recharge (Required: NPR{" "}
+                              {rechargeAmountNum.toLocaleString("en-IN", { minimumFractionDigits: 2 })}). Please add/transfer funds first.
+                            </p>
+                          ) : (
+                            <p className="mt-0.5 text-emerald-300/90">
+                              NPR {rechargeAmountNum.toLocaleString("en-IN", { minimumFractionDigits: 2 })} will be deducted from this wallet upon recharge.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-right whitespace-nowrap">
+                        <div className="text-[10px] uppercase opacity-75">Available</div>
+                        <div className="text-sm font-bold">
+                          NPR {targetWallet.balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    disabled={processing || hasInsufficientWallet}
+                    className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold h-11 rounded-lg"
+                  >
+                    {processing
+                      ? "Processing Recharge..."
+                      : hasInsufficientWallet
+                        ? "Insufficient Wallet Balance"
+                        : `Confirm & Process Recharge of ${selectedPackage ? getRechargeAmount(selectedPackage) : 0} NPR`}
                   </Button>
                 </form>
               </CardContainer>

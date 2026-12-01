@@ -270,6 +270,17 @@ export async function apiRequest<T = any>(
     throw new Error(payloadStr);
   }
 
+  // Notify navbar wallet badge immediately whenever a recharge, payment, or wallet transfer succeeds
+  if (
+    isClient() &&
+    method !== "GET" &&
+    (cleanEndpoint.startsWith("/billing/renew") ||
+      cleanEndpoint.startsWith("/billing/pay") ||
+      cleanEndpoint.startsWith("/wallet/"))
+  ) {
+    window.dispatchEvent(new CustomEvent("wallet-balance-updated"));
+  }
+
   // Success parsing
   if (response.status === 204 || response.status === 205)
     return null as unknown as T;
