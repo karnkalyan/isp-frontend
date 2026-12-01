@@ -1575,6 +1575,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [editingAdjustItemPrice, setEditingAdjustItemPrice] = useState("")
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
   const [recalculatingOrderId, setRecalculatingOrderId] = useState<number | null>(null)
+  const [editingDropWire, setEditingDropWire] = useState(false)
+  const [dropWireInput, setDropWireInput] = useState("")
+  const [savingDropWire, setSavingDropWire] = useState(false)
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
   const [payOrderReceipt, setPayOrderReceipt] = useState("")
   const [payOrderLoading, setPayOrderLoading] = useState(false)
@@ -5739,16 +5742,101 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <Cable className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">
-                        Drop Wire Used: {Number(customer.dropWireMeters || 0) > 0 ? `${customer.dropWireMeters} m` : "Not recorded"}
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {Number(customer.dropWireMeters || 0) > 0
-                          ? "Applied to initial installation billing"
-                          : "No drop wire length entered during customer onboarding"}
+                  <div className="flex items-start justify-between gap-2 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <div className="flex items-start flex-1 min-w-0">
+                      <Cable className="mr-2 mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-medium">
+                            Drop Wire Used: {Number(customer.dropWireMeters || 0) > 0 ? `${customer.dropWireMeters} m` : "Not recorded"}
+                          </div>
+                          {!editingDropWire && (canAdjustInvoice || canEditProfile) && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-6 px-2 text-xs"
+                              onClick={() => {
+                                setDropWireInput(Number(customer.dropWireMeters || 0) > 0 ? String(customer.dropWireMeters) : "")
+                                setEditingDropWire(true)
+                              }}
+                            >
+                              <Pencil className="h-3 w-3 mr-1" />
+                              {Number(customer.dropWireMeters || 0) > 0 ? "Edit" : "Add Drop Wire"}
+                            </Button>
+                          )}
+                        </div>
+                        {editingDropWire ? (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <div className="flex items-center gap-1.5">
+                              <Input
+                                type="number"
+                                min={0}
+                                step="1"
+                                placeholder="Meters (e.g. 200)"
+                                value={dropWireInput}
+                                onChange={(e) => setDropWireInput(e.target.value)}
+                                className="h-8 w-36 text-sm"
+                                disabled={savingDropWire}
+                              />
+                              <span className="text-xs text-muted-foreground">m</span>
+                            </div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="h-8 px-3 text-xs"
+                              disabled={savingDropWire}
+                              onClick={async () => {
+                                const parsed = dropWireInput.trim() === "" ? 0 : parseFloat(dropWireInput)
+                                if (isNaN(parsed) || parsed < 0) {
+                                  toast.error("Enter a valid non-negative number of meters")
+                                  return
+                                }
+                                try {
+                                  setSavingDropWire(true)
+                                  const res = await apiRequest<{ success: boolean; dropWireMeters: number | null; order?: any }>(
+                                    `/billing/customers/${customerId}/drop-wire`,
+                                    {
+                                      method: "POST",
+                                      body: JSON.stringify({ dropWireMeters: parsed > 0 ? parsed : null }),
+                                    }
+                                  )
+                                  toast.success(
+                                    res?.order
+                                      ? `Drop wire updated to ${parsed > 0 ? `${parsed} m` : "0 m"} & unpaid invoice recalculated`
+                                      : `Drop wire updated to ${parsed > 0 ? `${parsed} m` : "0 m"}`
+                                  )
+                                  setEditingDropWire(false)
+                                  const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                  if (updatedCustomer) setCustomer(updatedCustomer)
+                                } catch (err: any) {
+                                  toast.error(err?.message || "Failed to update drop wire")
+                                } finally {
+                                  setSavingDropWire(false)
+                                }
+                              }}
+                            >
+                              {savingDropWire ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+                              Save
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 px-2 text-xs"
+                              disabled={savingDropWire}
+                              onClick={() => setEditingDropWire(false)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="text-sm text-muted-foreground">
+                            {Number(customer.dropWireMeters || 0) > 0
+                              ? "Applied to initial installation billing"
+                              : "No drop wire length entered — click Add Drop Wire to update billing"}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
