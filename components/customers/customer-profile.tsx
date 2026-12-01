@@ -328,6 +328,7 @@ interface Customer {
     email: string
   } | null
   inventoryItems?: any[]
+  dropWireMeters?: number | null
   existingISP?: {
     id: number
     name: string
@@ -395,10 +396,13 @@ interface Customer {
     isActive: boolean
     isRenewalOrder?: boolean
     isTrialOrder?: boolean
+    approvedForOnlinePayment?: boolean
     packageItems?: Array<{
       id: number
       name?: string
       referenceId?: string | null
+      qty?: number
+      unitPrice?: number
       amount?: number | null
       isTaxable: boolean
       isTscApplicable: boolean
@@ -1570,6 +1574,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [editingAdjustItemId, setEditingAdjustItemId] = useState<number | null>(null)
   const [editingAdjustItemPrice, setEditingAdjustItemPrice] = useState("")
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
+  const [recalculatingOrderId, setRecalculatingOrderId] = useState<number | null>(null)
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
   const [payOrderReceipt, setPayOrderReceipt] = useState("")
   const [payOrderLoading, setPayOrderLoading] = useState(false)
@@ -3752,17 +3757,24 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const latestOrder = customer.orders.length > 0
     ? [...customer.orders].sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())[0]
     : null
-  const billingPackageItems = latestOrder?.packageItems?.length
+  const isTaxDetailLine = (name?: string | null) => {
+    const cleaned = String(name || "").trim().toLowerCase()
+    return cleaned === "taxes & vat" || cleaned === "tax & vat" || cleaned === "vat" || cleaned === "tax" || cleaned === "taxes" || /^taxes\s*&\s*vat/i.test(cleaned)
+  }
+  const latestOrderNonTaxItems = (latestOrder?.items || []).filter((item) => !isTaxDetailLine(item.itemName))
+  const billingPackageItems = latestOrderNonTaxItems.length > 0
+    ? latestOrderNonTaxItems.map((item) => ({
+        name: item.itemName,
+        referenceId: item.referenceId || "N/A",
+        amount: Number(item.itemPrice || 0),
+      }))
+    : latestOrder?.packageItems?.length
     ? latestOrder.packageItems.map((item) => ({
         name: item.name || "Package item",
         referenceId: item.referenceId || "N/A",
         amount: Number(latestOrder.totalAmount) === 0 ? 0 : Number(item.amount || 0),
       }))
-    : (latestOrder?.items || []).map((item) => ({
-        name: item.itemName,
-        referenceId: item.referenceId || "N/A",
-        amount: Number(item.itemPrice || 0),
-      }))
+    : []
   const latestSubscription = customer.customerSubscriptions.length > 0 ? customer.customerSubscriptions[0] : null
 
   const getDaysUntilExpiry = () => {
@@ -5718,6 +5730,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       </div>
                     </div>
                   </div>
+                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <Cable className="mr-2 h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">
+                        Drop Wire Used: {Number(customer.dropWireMeters || 0) > 0 ? `${customer.dropWireMeters} m` : "Not recorded"}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {Number(customer.dropWireMeters || 0) > 0
+                          ? "Applied to initial installation billing"
+                          : "No drop wire length entered during customer onboarding"}
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </CardContainer>
@@ -5729,7 +5754,27 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 <div className="space-y-3">
                   {customer.orders.map((order) => {
                     const configuredItems = order.packageItems || []
-                    const configuredByReference = new Map(configuredItems.filter(item => item.referenceId).map(item => [item.referenceId, item]))
+                    const configuredByReference = new Map(configuredItems.filter(item => item.referenceId).map(item => [String(item.referenceId).trim().toUpperCase(), item]))
+                    const configuredByName = new Map(configuredItems.filter(item => item.name).map(item => [String(item.name).trim().toLowerCase(), item]))
+                    const actualNonTaxItems = (order.items || []).filter((item: any) => !isTaxDetailLine(item.itemName))
+                    const parseItemQtyAndRate = (rawName: string, rawTotal: number, fallbackQty = 1, fallbackUnitPrice?: number) => {
+                      const totalNum = Number(rawTotal || 0)
+                      const dwMatch = String(rawName || "").match(/\(\s*([0-9]+(?:\.[0-9]+)?)\s*m\s*(?:x|×|@\s*Rs\.?)\s*([0-9]+(?:\.[0-9]+)?)/i)
+                      if (dwMatch) {
+                        const parsedQty = Number(dwMatch[1])
+                        const parsedRate = Number(dwMatch[2])
+                        if (parsedQty > 0 && parsedRate >= 0) return { qty: parsedQty, unitPrice: parsedRate }
+                      }
+                      const qtyMatch = String(rawName || "").match(/\(\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*\)/i)
+                      if (qtyMatch) {
+                        const parsedQty = Number(qtyMatch[1])
+                        if (parsedQty > 0) return { qty: parsedQty, unitPrice: Math.round((totalNum / parsedQty) * 100) / 100 }
+                      }
+                      if (fallbackQty > 1 && fallbackUnitPrice !== undefined) {
+                        return { qty: fallbackQty, unitPrice: fallbackUnitPrice }
+                      }
+                      return { qty: 1, unitPrice: totalNum }
+                    }
                     const resolvedItems = order.isTrialOrder
                       ? [{
                           sn: 1,
@@ -5741,29 +5786,45 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           isTaxable: false,
                           isTscApplicable: false,
                         }]
-                      : configuredItems.length > 0
-                      ? configuredItems.map((item, idx) => ({
-                          sn: idx + 1,
-                          itemName: item.name || 'Package item',
-                          referenceId: item.referenceId || 'N/A',
-                          qty: 1,
-                          price: Number(item.amount || 0),
-                          total: Number(item.amount || 0),
-                          isTaxable: item.isTaxable !== false,
-                          isTscApplicable: item.isTscApplicable === true,
-                        }))
-                      : order.items && order.items.length > 0
-                      ? order.items.map((item: any, idx: number) => {
-                          const configured = item.referenceId ? configuredByReference.get(item.referenceId) : null
+                      : actualNonTaxItems.length > 0
+                      ? actualNonTaxItems.map((item: any, idx: number) => {
+                          const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
+                          const nameLower = String(item.itemName || "").trim().toLowerCase()
+                          const baseNameLower = nameLower.replace(/\s*\([^)]*\)\s*$/, "").trim()
+                          const configured = (refKey ? configuredByReference.get(refKey) : null)
+                            || configuredByName.get(nameLower)
+                            || configuredByName.get(baseNameLower)
+                            || configuredItems.find((c) => {
+                              const cBase = String(c.name || "").trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim()
+                              return cBase && (nameLower === cBase || nameLower.startsWith(`${cBase} (`))
+                            })
+                            || null
+                          const totalVal = Number(item.itemPrice || 0)
+                          const { qty, unitPrice } = parseItemQtyAndRate(item.itemName, totalVal)
                           return {
                             sn: idx + 1,
                             itemName: item.itemName,
                             referenceId: item.referenceId || 'N/A',
-                            qty: 1,
-                            price: item.itemPrice,
-                            total: item.itemPrice,
+                            qty,
+                            price: unitPrice,
+                            total: totalVal,
                             isTaxable: configured ? configured.isTaxable !== false : true,
-                            isTscApplicable: configured ? configured.isTscApplicable === true : false,
+                            isTscApplicable: configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || ""))),
+                          }
+                        })
+                      : configuredItems.length > 0
+                      ? configuredItems.map((item, idx) => {
+                          const totalVal = Number(item.amount || 0)
+                          const { qty, unitPrice } = parseItemQtyAndRate(item.name || "", totalVal, Number(item.qty || 1), item.unitPrice)
+                          return {
+                            sn: idx + 1,
+                            itemName: item.name || 'Package item',
+                            referenceId: item.referenceId || 'N/A',
+                            qty,
+                            price: unitPrice,
+                            total: totalVal,
+                            isTaxable: item.isTaxable !== false,
+                            isTscApplicable: item.isTscApplicable === true,
                           }
                         })
                       : [
@@ -5779,9 +5840,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           }
                         ];
                     const itemsSubtotal = resolvedItems.reduce((sum, item) => sum + Number(item.total || 0), 0)
-                    const itemsTsc = resolvedItems.reduce((sum, item) => sum + (item.isTscApplicable ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
-                    const taxableAmount = resolvedItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) + (item.isTscApplicable ? Number(item.total || 0) * billingTscPercentage / 100 : 0) : sum, 0)
-                    const vatAmount = taxableAmount * 0.13
+                    const itemsTsc = resolvedItems.reduce((sum, item) => sum + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
+                    const taxableAmount = resolvedItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0) : sum, 0)
+                    const vatAmount = Math.max(0, taxableAmount) * 0.13
+                    const computedTotalAmount = Math.max(0, Math.round((itemsSubtotal + itemsTsc + vatAmount) * 100) / 100)
+                    const hasTotalMismatch = !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
+                    const needsDropWireSync = !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))
                     return (
                       <div key={order.id} className="p-4 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
                         <div className="flex justify-between items-start mb-3">
@@ -5857,6 +5921,31 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                     {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
                                   </Button>
                                   )}
+                                  {canAdjustInvoice && (hasTotalMismatch || needsDropWireSync) && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={recalculatingOrderId === order.id}
+                                    className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
+                                    onClick={async () => {
+                                      try {
+                                        setRecalculatingOrderId(order.id)
+                                        await apiRequest(`/billing/orders/${order.id}/recalculate`, { method: "POST" })
+                                        toast.success("Invoice drop wire and tax totals recalculated")
+                                        const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                        if (updatedCustomer) setCustomer(updatedCustomer)
+                                      } catch (err: any) {
+                                        toast.error(err?.message || "Failed to recalculate invoice")
+                                      } finally {
+                                        setRecalculatingOrderId(null)
+                                      }
+                                    }}
+                                  >
+                                    <RefreshCw className={`h-3 w-3 mr-1 ${recalculatingOrderId === order.id ? "animate-spin" : ""}`} />
+                                    Recalculate
+                                  </Button>
+                                  )}
                                 </>
                               )}
                               <Badge variant="outline" className={order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500"}>
@@ -5901,13 +5990,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               </tbody>
                             </table>
                           </div>
-                          {configuredItems.length > 0 && (
+                          {resolvedItems.length > 0 && !order.isTrialOrder && (
                             <div className="ml-auto mt-3 grid max-w-sm grid-cols-2 gap-x-5 gap-y-1 border-t pt-3 text-sm">
                               <span className="text-muted-foreground">Subtotal</span><span className="text-right font-mono">{formatPrice(itemsSubtotal)}</span>
                               <span className="text-muted-foreground">TSC ({billingTscPercentage}%)</span><span className="text-right font-mono">{formatPrice(itemsTsc)}</span>
                               <span className="text-muted-foreground">Taxable Amount</span><span className="text-right font-mono">{formatPrice(taxableAmount)}</span>
                               <span className="text-muted-foreground">VAT (13%)</span><span className="text-right font-mono">{formatPrice(vatAmount)}</span>
                               <span className="font-semibold">Total Amount</span><span className="text-right font-mono font-semibold">{formatPrice(order.totalAmount)}</span>
+                              {hasTotalMismatch && (
+                                <>
+                                  <span className="text-xs text-amber-600 font-medium">Calculated Total</span>
+                                  <span className="text-right font-mono text-xs text-amber-600 font-semibold">{formatPrice(computedTotalAmount)}</span>
+                                </>
+                              )}
                             </div>
                           )}
                         </div>

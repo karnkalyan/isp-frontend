@@ -54,18 +54,26 @@ function PrintableInvoice({
   tscPercentage?: number
 }) {
   const tscPct = Number(tscPercentage || 10)
-  const hasActualOrderItems = Array.isArray(invoice?.items) && invoice.items.length > 0
+  const isTaxDetailLine = (name?: string | null) => {
+    const cleaned = String(name || "").trim().toLowerCase()
+    return cleaned === "taxes & vat" || cleaned === "tax & vat" || cleaned === "vat" || cleaned === "tax" || cleaned === "taxes" || /^taxes\s*&\s*vat/i.test(cleaned)
+  }
+  const actualOrderItems = Array.isArray(invoice?.items)
+    ? invoice.items.filter((item: any) => !isTaxDetailLine(item?.itemName))
+    : []
+  const hasActualOrderItems = actualOrderItems.length > 0
   const hasConfiguredPackageItems = Array.isArray(invoice?.packageItems) && invoice.packageItems.length > 0
-  const configuredByReference = new Map((invoice?.packageItems || []).filter((item: any) => item.referenceId).map((item: any) => [item.referenceId, item]))
+  const configuredByReference = new Map((invoice?.packageItems || []).filter((item: any) => item.referenceId).map((item: any) => [String(item.referenceId).trim().toUpperCase(), item]))
   const items = invoice?.isTrialInvoice
     ? [{ itemName: invoice?.packageName || "Trial Package", description: "Trial subscription", referenceId: null, itemPrice: 0, isTaxable: false, isTscApplicable: false }]
     : hasActualOrderItems
-    ? invoice.items.map((item: any) => {
-        const configured: any = item.referenceId ? configuredByReference.get(item.referenceId) : null
+    ? actualOrderItems.map((item: any) => {
+        const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
+        const configured: any = refKey ? configuredByReference.get(refKey) : null
         return {
           ...item,
           isTaxable: configured ? (configured.isTaxable !== false && configured.IsTaxable !== false) : (item.isTaxable !== false),
-          isTscApplicable: configured ? (configured.isTscApplicable === true || configured.IsExcisable === true) : (item.isTscApplicable === true),
+          isTscApplicable: configured ? (configured.isTscApplicable === true || configured.IsExcisable === true) : (item.isTscApplicable === true || (Number(item.itemPrice || 0) > 0 && /internet/i.test(String(item.itemName || "")))),
         }
       })
     : hasConfiguredPackageItems
