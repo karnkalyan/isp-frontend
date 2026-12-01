@@ -276,6 +276,7 @@ export async function apiRequest<T = any>(
     method !== "GET" &&
     (cleanEndpoint.startsWith("/billing/renew") ||
       cleanEndpoint.startsWith("/billing/pay") ||
+      cleanEndpoint.startsWith("/billing/create-custom-invoice") ||
       cleanEndpoint.startsWith("/wallet/"))
   ) {
     window.dispatchEvent(new CustomEvent("wallet-balance-updated"));
