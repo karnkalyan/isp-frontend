@@ -18,6 +18,8 @@ import {
   Clock,
   ChevronDown,
   ChevronUp,
+  Eye,
+  FileJson,
 } from "lucide-react"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { toast } from "react-hot-toast"
@@ -150,6 +152,16 @@ export function MultiPaymentGatewayCard() {
   const [banTarget, setBanTarget] = useState<GatewayCredential | null>(null)
   const [banReason, setBanReason] = useState("")
 
+  // Gateway Details View State (auto-opens after creating a credential or clicking View Details)
+  const [detailsCred, setDetailsCred] = useState<GatewayCredential | null>(null)
+  const [justCreatedSecret, setJustCreatedSecret] = useState<{
+    credId: number
+    password: string
+    clientSecret?: string
+  } | null>(null)
+  const [includePasswordInPostman, setIncludePasswordInPostman] = useState(true)
+  const [downloadingPostman, setDownloadingPostman] = useState(false)
+
   const origin =
     typeof window !== "undefined" && window.location?.origin
       ? window.location.origin
@@ -236,6 +248,10 @@ export function MultiPaymentGatewayCard() {
 
     setSaving(true)
     try {
+      const submittedPass = password.trim()
+      const submittedSecret = clientSecret.trim()
+      let savedCredId: number | null = editingCred ? editingCred.id : null
+
       if (editingCred) {
         const res = await apiRequest(`/paymentgateway/${cleanSlug}/credential/${editingCred.id}`, {
           method: "PUT",
@@ -244,8 +260,8 @@ export function MultiPaymentGatewayCard() {
             gatewayName: gatewayName.trim(),
             paymentMode: paymentMode.trim().toUpperCase() || cleanSlug.toUpperCase(),
             username: username.trim(),
-            password: password.trim() || undefined,
-            clientSecret: clientSecret.trim() || undefined,
+            password: submittedPass || undefined,
+            clientSecret: submittedSecret || undefined,
             allowedIps: allowedIps.trim(),
             description: description.trim(),
             isActive,
@@ -260,17 +276,46 @@ export function MultiPaymentGatewayCard() {
             gatewayName: gatewayName.trim(),
             paymentMode: paymentMode.trim().toUpperCase() || cleanSlug.toUpperCase(),
             username: username.trim(),
-            password: password.trim(),
-            clientSecret: clientSecret.trim() || undefined,
+            password: submittedPass,
+            clientSecret: submittedSecret || undefined,
             allowedIps: allowedIps.trim(),
             description: description.trim(),
             isActive,
           }),
         })
+        savedCredId = res?.data?.id ? Number(res.data.id) : null
         toast.success(res?.message || "Credential created")
       }
+
       setDialogOpen(false)
-      await loadData()
+      const [credRes, txRes] = await Promise.all([
+        apiRequest<{ success: boolean; ispId: number; data: GatewayCredential[] }>("/paymentgateway/credentials"),
+        apiRequest<{ success: boolean; data: GatewaySession[] }>("/paymentgateway/transactions?limit=25").catch(() => ({
+          success: true,
+          data: [],
+        })),
+      ])
+      if (credRes?.ispId) setIspId(credRes.ispId)
+      const latestCreds = Array.isArray(credRes?.data) ? credRes.data : []
+      setCredentials(latestCreds)
+      setSessions(Array.isArray(txRes?.data) ? txRes.data : [])
+
+      // Auto-open the Gateway Details modal for the created/updated credential so user can immediately download its custom Postman collection
+      const matched =
+        (savedCredId ? latestCreds.find((c) => c.id === savedCredId) : null) ||
+        latestCreds.find((c) => c.username === username.trim()) ||
+        null
+      if (matched) {
+        setDetailsCred(matched)
+        if (submittedPass) {
+          setJustCreatedSecret({
+            credId: matched.id,
+            password: submittedPass,
+            clientSecret: submittedSecret || undefined,
+          })
+          setIncludePasswordInPostman(true)
+        }
+      }
     } catch (err: any) {
       toast.error(err?.message || "Failed to save credential")
     } finally {
@@ -329,7 +374,8 @@ export function MultiPaymentGatewayCard() {
     }
   }
 
-  const handleDownloadPostman = async (cred?: GatewayCredential) => {
+  const handleDownloadPostman = async (cred?: GatewayCredential, embedPassword?: string, embedClientSecret?: string) => {
+    setDownloadingPostman(true)
     try {
       const base = getDynamicBaseUrl().replace(/\/+$/, "")
       const path = cred
@@ -337,19 +383,43 @@ export function MultiPaymentGatewayCard() {
         : "/paymentgateway/postman"
       const res = await fetch(`${base}${path}`, { credentials: "include" })
       if (!res.ok) throw new Error("Failed to download Postman collection")
-      const blob = await res.blob()
+
+      const collectionJson = await res.json()
+      // Always use the user's current live browser origin for base_url so it works immediately in Postman
+      if (Array.isArray(collectionJson.variable)) {
+        collectionJson.variable = collectionJson.variable.map((v: any) => {
+          if (v.key === "base_url" && typeof window !== "undefined" && window.location?.origin) {
+            return { ...v, value: window.location.origin }
+          }
+          if (v.key === "password" && embedPassword) {
+            return { ...v, value: embedPassword }
+          }
+          if (v.key === "client_secret" && embedClientSecret) {
+            return { ...v, value: embedClientSecret }
+          }
+          return v
+        })
+      }
+
+      const blob = new Blob([JSON.stringify(collectionJson, null, 2)], { type: "application/json" })
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      const label = cred ? `${cred.gatewaySlug}_${cred.username}` : "External_Payment_Gateway"
+      const label = cred ? `${cred.gatewayName}_${cred.username}` : "External_Payment_Gateway"
       a.download = `${label.replace(/[^a-zA-Z0-9_-]+/g, "_")}_Postman_Collection.json`
       document.body.appendChild(a)
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      toast.success("Postman collection downloaded")
+      toast.success(
+        cred
+          ? `Downloaded custom Postman collection for ${cred.gatewayName} (/${cred.gatewaySlug})`
+          : "Postman collection downloaded"
+      )
     } catch (err: any) {
       toast.error(err?.message || "Download failed")
+    } finally {
+      setDownloadingPostman(false)
     }
   }
 
@@ -484,12 +554,16 @@ export function MultiPaymentGatewayCard() {
                   return (
                     <TableRow key={cred.id}>
                       <TableCell>
-                        <div className="font-semibold flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setDetailsCred(cred)}
+                          className="font-semibold flex items-center gap-1.5 hover:text-primary transition-colors text-left cursor-pointer"
+                        >
                           {cred.gatewayName}
                           <Badge variant="outline" className="font-mono text-[10px]">
                             /{cred.gatewaySlug}
                           </Badge>
-                        </div>
+                        </button>
                         <div className="flex items-center gap-1 mt-0.5">
                           <code className="text-[10px] text-muted-foreground truncate max-w-[230px]" title={gwBase}>
                             /api/paymentgateway/{cred.gatewaySlug}/*
@@ -565,11 +639,28 @@ export function MultiPaymentGatewayCard() {
                         <div className="inline-flex items-center gap-1">
                           <Button
                             type="button"
+                            variant="default"
+                            size="sm"
+                            className="h-7 px-2 text-xs gap-1"
+                            title={`Open ${cred.gatewayName} details & Postman download`}
+                            onClick={() => setDetailsCred(cred)}
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Details
+                          </Button>
+                          <Button
+                            type="button"
                             variant="outline"
                             size="icon"
                             className="h-7 w-7"
-                            title={`Download Postman Collection for /${cred.gatewaySlug}`}
-                            onClick={() => handleDownloadPostman(cred)}
+                            title={`Download custom Postman Collection for ${cred.gatewayName}`}
+                            onClick={() =>
+                              handleDownloadPostman(
+                                cred,
+                                justCreatedSecret?.credId === cred.id ? justCreatedSecret.password : undefined,
+                                justCreatedSecret?.credId === cred.id ? justCreatedSecret.clientSecret : undefined
+                              )
+                            }
                           >
                             <Download className="h-3.5 w-3.5" />
                           </Button>
@@ -868,6 +959,307 @@ export function MultiPaymentGatewayCard() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Gateway Details Dialog (Custom Endpoints + Custom Postman Collection Download) */}
+      <Dialog open={Boolean(detailsCred)} onOpenChange={(o) => !o && setDetailsCred(null)}>
+        <DialogContent className="sm:max-w-[680px] max-h-[90vh] overflow-y-auto">
+          {detailsCred && (() => {
+            const slug = normalizeSlug(detailsCred.gatewaySlug || "external") || "external"
+            const baseGwUrl = `${origin}/api/paymentgateway/${slug}`
+            const hasFreshPassword = justCreatedSecret?.credId === detailsCred.id && Boolean(justCreatedSecret.password)
+            const credSessions = sessions.filter((s) => s.credentialId === detailsCred.id)
+            const gwEndpoints = [
+              { label: "1. Access Token", method: "POST", url: `${baseGwUrl}/access-token` },
+              { label: "2. Customer Inquiry", method: "POST", url: `${baseGwUrl}/inquiry` },
+              { label: "3. Initiate Session", method: "POST", url: `${baseGwUrl}/initiate` },
+              { label: "4. Confirm / Recharge / Renew", method: "POST", url: `${baseGwUrl}/confirm` },
+              { label: "5. Direct One-Step Recharge", method: "POST", url: `${baseGwUrl}/recharge` },
+              { label: "6. Validate / Check Status", method: "POST", url: `${baseGwUrl}/validate` },
+            ]
+
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 flex-wrap">
+                    <Globe className="h-5 w-5 text-primary" />
+                    <span>{detailsCred.gatewayName} — Gateway Details</span>
+                    <Badge variant="outline" className="font-mono text-xs">
+                      /{slug}
+                    </Badge>
+                    {detailsCred.isBanned ? (
+                      <Badge variant="destructive">Banned</Badge>
+                    ) : detailsCred.isActive ? (
+                      <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
+                        Active
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline">Disabled</Badge>
+                    )}
+                  </DialogTitle>
+                  <DialogDescription>
+                    Dedicated endpoints and custom Postman collection for <strong>{detailsCred.gatewayName}</strong> (auto-mapped to ISP #{detailsCred.ispId}).
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4 py-1">
+                  {/* Freshly created password banner */}
+                  {hasFreshPassword && justCreatedSecret && (
+                    <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-3.5 space-y-2">
+                      <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+                        <CheckCircle2 className="h-4 w-4" />
+                        Credential saved! Copy the password now (it is stored hashed and won&apos;t be shown again later):
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <code className="flex-1 text-xs font-mono bg-background px-2.5 py-1.5 rounded border">
+                          {justCreatedSecret.password}
+                        </code>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => copyText(justCreatedSecret.password, "Password")}
+                          className="gap-1"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                          Copy
+                        </Button>
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer pt-0.5">
+                        <input
+                          type="checkbox"
+                          checked={includePasswordInPostman}
+                          onChange={(e) => setIncludePasswordInPostman(e.target.checked)}
+                          className="rounded"
+                        />
+                        Include this password inside the downloaded {detailsCred.gatewayName} Postman Collection JSON
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Prominent Custom Postman Collection Download Card */}
+                  <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold flex items-center gap-1.5">
+                        <FileJson className="h-4 w-4 text-primary" />
+                        Custom {detailsCred.gatewayName} Postman Collection
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Pre-configured with <code>gateway=&quot;{slug}&quot;</code>, <code>username=&quot;{detailsCred.username}&quot;</code>, live URL, and auto-chaining test scripts.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      disabled={downloadingPostman}
+                      onClick={() =>
+                        handleDownloadPostman(
+                          detailsCred,
+                          hasFreshPassword && includePasswordInPostman ? justCreatedSecret?.password : undefined,
+                          hasFreshPassword && includePasswordInPostman ? justCreatedSecret?.clientSecret : undefined
+                        )
+                      }
+                      className="gap-2 shrink-0"
+                    >
+                      {downloadingPostman ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Download className="h-4 w-4" />
+                      )}
+                      Download {detailsCred.gatewayName} Postman
+                    </Button>
+                  </div>
+
+                  {/* Credential Summary */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <div className="rounded-md border p-2.5 bg-muted/20">
+                      <div className="text-muted-foreground">Username</div>
+                      <div className="font-mono font-semibold mt-0.5 flex items-center justify-between gap-1">
+                        <span className="truncate">{detailsCred.username}</span>
+                        <button
+                          type="button"
+                          onClick={() => copyText(detailsCred.username, "Username")}
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="rounded-md border p-2.5 bg-muted/20">
+                      <div className="text-muted-foreground">Payment Mode</div>
+                      <div className="font-semibold mt-0.5">{detailsCred.paymentMode}</div>
+                    </div>
+                    <div className="rounded-md border p-2.5 bg-muted/20">
+                      <div className="text-muted-foreground">Auto-Mapped ISP</div>
+                      <div className="font-semibold mt-0.5">ISP #{detailsCred.ispId}</div>
+                    </div>
+                    <div className="rounded-md border p-2.5 bg-muted/20">
+                      <div className="text-muted-foreground">Completed Recharges</div>
+                      <div className="font-semibold mt-0.5">
+                        {detailsCred.stats.completedCount} (NPR {detailsCred.stats.completedVolume.toLocaleString("en-IN")})
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Dedicated Endpoints for this Gateway */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {detailsCred.gatewayName} API Endpoints
+                    </div>
+                    <div className="space-y-1.5">
+                      {gwEndpoints.map((ep) => (
+                        <div
+                          key={ep.url}
+                          className="flex items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-1.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <Badge variant="secondary" className="text-[10px] mr-1.5">
+                              {ep.method}
+                            </Badge>
+                            <span className="font-medium mr-1.5">{ep.label}:</span>
+                            <code className="text-[11px] text-muted-foreground break-all">{ep.url}</code>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6 shrink-0"
+                            onClick={() => copyText(ep.url, `${detailsCred.gatewayName} ${ep.label}`)}
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Quick Access-Token cURL */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Quick Test cURL (Step 1: Get Access Token)
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 text-xs gap-1"
+                        onClick={() =>
+                          copyText(
+                            `curl -X POST "${baseGwUrl}/access-token" -H "Content-Type: application/json" -d '{"grant_type":"password","username":"${detailsCred.username}","password":"${hasFreshPassword ? justCreatedSecret?.password : "<PASSWORD>"}"}'`,
+                            "cURL command"
+                          )
+                        }
+                      >
+                        <Copy className="h-3 w-3" />
+                        Copy cURL
+                      </Button>
+                    </div>
+                    <pre className="p-3 rounded-md bg-zinc-950 text-zinc-100 text-[11px] font-mono overflow-x-auto">
+{`curl -X POST "${baseGwUrl}/access-token" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "grant_type": "password",
+    "username": "${detailsCred.username}",
+    "password": "${hasFreshPassword ? justCreatedSecret?.password : "<PASSWORD>"}"
+  }'`}
+                    </pre>
+                  </div>
+
+                  {/* Recent Sessions for this specific credential */}
+                  {credSessions.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Recent {detailsCred.gatewayName} Transactions
+                      </div>
+                      <div className="overflow-x-auto rounded-md border">
+                        <Table>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead className="text-xs">Time</TableHead>
+                              <TableHead className="text-xs">Customer</TableHead>
+                              <TableHead className="text-xs text-right">Amount</TableHead>
+                              <TableHead className="text-xs">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {credSessions.slice(0, 5).map((s) => (
+                              <TableRow key={s.id}>
+                                <TableCell className="text-xs whitespace-nowrap">
+                                  {new Date(s.createdAt).toLocaleString()}
+                                </TableCell>
+                                <TableCell className="text-xs">{s.customerUsername || `#${s.customerId}`}</TableCell>
+                                <TableCell className="text-xs text-right font-medium">
+                                  NPR {Number(s.amount || 0).toLocaleString("en-IN")}
+                                </TableCell>
+                                <TableCell className="text-xs">
+                                  <Badge variant={s.status === "COMPLETED" ? "outline" : "secondary"} className="text-[10px]">
+                                    {s.status}
+                                  </Badge>
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <DialogFooter className="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+                  <div className="flex gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const target = detailsCred
+                        setDetailsCred(null)
+                        openEditDialog(target)
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5 mr-1" />
+                      Modify
+                    </Button>
+                    {detailsCred.isBanned ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-emerald-600"
+                        onClick={async () => {
+                          await handleUnban(detailsCred)
+                          setDetailsCred(null)
+                        }}
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5 mr-1" />
+                        Unban
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="text-amber-600"
+                        onClick={() => {
+                          const target = detailsCred
+                          setDetailsCred(null)
+                          setBanTarget(target)
+                          setBanReason("")
+                        }}
+                      >
+                        <Ban className="h-3.5 w-3.5 mr-1" />
+                        Ban
+                      </Button>
+                    )}
+                  </div>
+                  <Button type="button" variant="secondary" onClick={() => setDetailsCred(null)}>
+                    Close
+                  </Button>
+                </DialogFooter>
+              </>
+            )
+          })()}
         </DialogContent>
       </Dialog>
 
