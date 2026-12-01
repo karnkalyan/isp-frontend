@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { PageHeader } from "@/components/ui/page-header"
 import { CardContainer } from "@/components/ui/card-container"
@@ -197,6 +198,7 @@ const MODE_CONFIG: Record<
 }
 
 export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
+  const router = useRouter()
   const [summary, setSummary] = useState<WalletSummaryData | null>(null)
   const [loadingSummary, setLoadingSummary] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -496,6 +498,21 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
     }
   }
 
+  const canSeeCompanyAccount = Boolean(summary?.canManageCompanyWallet)
+
+  // Redirect non-company-admin / branch users away from /finance/wallet/company immediately
+  useEffect(() => {
+    if (mode === "company" && !loadingSummary && summary && !summary.canManageCompanyWallet) {
+      const fallback =
+        summary.organizations.length > 0
+          ? "/finance/wallet/organizations"
+          : summary.subBranches.length > 0
+            ? "/finance/wallet/branches"
+            : "/finance/wallet/transactions"
+      router.replace(fallback)
+    }
+  }, [mode, loadingSummary, summary, router])
+
   const meta = MODE_CONFIG[mode]
 
   const txOrgOptions = useMemo(
@@ -526,16 +543,34 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
     loadTransactions()
   }
 
+  if (mode === "company" && (loadingSummary || !canSeeCompanyAccount)) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center py-24 text-muted-foreground gap-2">
+          <Loader2 className="h-5 w-5 animate-spin" />
+          <span>Loading wallet...</span>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
           title={meta.title}
-          description={meta.description}
+          description={
+            mode === "organizations" && !canSeeCompanyAccount
+              ? "View your Organization wallet balance and sub-branch wallet summary."
+              : meta.description
+          }
           icon={meta.icon}
           breadcrumbs={[
             { label: "Finance", href: "/finance/transactions" },
-            { label: "Wallet & Transfers", href: "/finance/wallet/company" },
+            {
+              label: "Wallet & Transfers",
+              href: canSeeCompanyAccount ? "/finance/wallet/company" : "/finance/wallet/organizations",
+            },
             { label: meta.breadcrumb },
           ]}
           actions={[
@@ -550,12 +585,14 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
 
         {/* Quick Navigation Tabs across Wallet Submenus */}
         <div className="flex flex-wrap gap-2 border-b pb-3">
-          <Link href="/finance/wallet/company">
-            <Button variant={mode === "company" ? "default" : "outline"} size="sm" className="gap-2">
-              <Wallet className="h-4 w-4" />
-              Company Wallet
-            </Button>
-          </Link>
+          {canSeeCompanyAccount && (
+            <Link href="/finance/wallet/company">
+              <Button variant={mode === "company" ? "default" : "outline"} size="sm" className="gap-2">
+                <Wallet className="h-4 w-4" />
+                Company Wallet
+              </Button>
+            </Link>
+          )}
           <Link href="/finance/wallet/organizations">
             <Button variant={mode === "organizations" ? "default" : "outline"} size="sm" className="gap-2">
               <Building2 className="h-4 w-4" />
@@ -577,8 +614,8 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
         </div>
 
         {/* Summary KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {summary?.isGlobal !== false && (
+        <div className={`grid grid-cols-1 sm:grid-cols-2 ${canSeeCompanyAccount ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-4`}>
+          {canSeeCompanyAccount && (
             <CardContainer gradientColor="#10B981" className="p-0">
               <div className="flex items-start justify-between">
                 <div>
@@ -641,13 +678,13 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  {summary?.isGlobal !== false ? "Total Allocated to Orgs" : "Transferred to Branches"}
+                  {canSeeCompanyAccount ? "Total Allocated to Orgs" : "Transferred to Branches"}
                 </p>
                 <p className="text-2xl font-bold mt-1 text-amber-600 dark:text-amber-400">
                   {loadingSummary
                     ? "—"
                     : formatNPR(
-                        summary?.isGlobal !== false
+                        canSeeCompanyAccount
                           ? summary?.totals?.totalAllocatedToOrgs
                           : summary?.totals?.totalTransferredToBranches
                       )}
@@ -776,23 +813,13 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
         {/* ===================== MODE: ORGANIZATION WALLETS ===================== */}
         {mode === "organizations" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5">
-              <CardContainer
-                title="Allocate Funds to Organization"
-                description="Transfers funds from the Company Main Account into a Parent Organization's wallet."
-                gradientColor="#3B82F6"
-              >
-                {!loadingSummary && summary && !summary.canManageCompanyWallet ? (
-                  <div className="flex items-start gap-3 p-4 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-700 dark:text-amber-300">
-                    <ShieldAlert className="h-5 w-5 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Global Admin / Finance Access Required</p>
-                      <p className="mt-1">
-                        Only Company Administrators or Global Finance users can allocate funds from the Company Main Account to Organizations.
-                      </p>
-                    </div>
-                  </div>
-                ) : (
+            {canSeeCompanyAccount && (
+              <div className="lg:col-span-5">
+                <CardContainer
+                  title="Allocate Funds to Organization"
+                  description="Transfers funds from the Company Main Account into a Parent Organization's wallet."
+                  gradientColor="#3B82F6"
+                >
                   <form onSubmit={handleAllocateToOrganization} className="space-y-4">
                     <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/20 space-y-1">
                       <div className="flex items-center justify-between text-sm">
@@ -894,11 +921,11 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
                       Allocate from Company Account
                     </Button>
                   </form>
-                )}
-              </CardContainer>
-            </div>
+                </CardContainer>
+              </div>
+            )}
 
-            <div className="lg:col-span-7 space-y-6">
+            <div className={`${canSeeCompanyAccount ? "lg:col-span-7" : "lg:col-span-12"} space-y-6`}>
               <CardContainer
                 title="Organization Wallets Directory"
                 description="Live balances across all parent Organizations and their sub-branches."
@@ -976,7 +1003,13 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
                 </div>
               </CardContainer>
 
-              <CardContainer title="Recent Company → Organization Allocations">
+              <CardContainer
+                title={
+                  canSeeCompanyAccount
+                    ? "Recent Company → Organization Allocations"
+                    : "Recent Wallet Credits to Organization"
+                }
+              >
                 <TransactionMiniTable transactions={transactions} loading={loadingTx} />
               </CardContainer>
             </div>
@@ -1235,8 +1268,12 @@ export function WalletManagementView({ mode }: { mode: WalletViewMode }) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Types</SelectItem>
-                    <SelectItem value="COMPANY_DEPOSIT">Company Deposit</SelectItem>
-                    <SelectItem value="COMPANY_TO_ORG">Company → Organization</SelectItem>
+                    {canSeeCompanyAccount && (
+                      <SelectItem value="COMPANY_DEPOSIT">Company Deposit</SelectItem>
+                    )}
+                    <SelectItem value="COMPANY_TO_ORG">
+                      {canSeeCompanyAccount ? "Company → Organization" : "Head Office → Organization"}
+                    </SelectItem>
                     <SelectItem value="ORG_TO_BRANCH">Organization → Branch</SelectItem>
                     <SelectItem value="RECHARGE_DEDUCTION">Customer Recharge</SelectItem>
                   </SelectContent>

@@ -31,6 +31,7 @@ interface OrganizationItem {
 
 interface MyWalletBalanceData {
   scope: "GLOBAL" | "ORGANIZATION" | "BRANCH";
+  canManageCompanyWallet?: boolean;
   company: { id: number; name: string; walletBalance: number } | null;
   organization: { id: number; name: string; code?: string | null; walletBalance: number } | null;
   branch: { id: number; name: string; code?: string | null; parentId?: number | null; walletBalance: number } | null;
@@ -153,7 +154,8 @@ export function NavbarWalletBadge() {
         ? data.totalSubBranchBalance
         : data?.branch?.walletBalance ?? 0;
 
-  const companyAmount = data?.company?.walletBalance ?? 0;
+  const canSeeCompany = Boolean(data?.canManageCompanyWallet && data?.company);
+  const companyAmount = canSeeCompany ? (data?.company?.walletBalance ?? 0) : 0;
 
   return (
     <Popover open={open} onOpenChange={(nextOpen) => {
@@ -172,13 +174,17 @@ export function NavbarWalletBadge() {
             <span className="text-muted-foreground">Wallet...</span>
           ) : data.scope === "GLOBAL" ? (
             <div className="flex items-center gap-2">
-              <span className="hidden xl:inline-flex items-center gap-1">
-                <span className="text-muted-foreground">Main:</span>
-                <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                  {formatNPRCompact(companyAmount)}
-                </span>
-              </span>
-              <span className="hidden xl:inline text-border">|</span>
+              {canSeeCompany && (
+                <>
+                  <span className="hidden xl:inline-flex items-center gap-1">
+                    <span className="text-muted-foreground">Main:</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {formatNPRCompact(companyAmount)}
+                    </span>
+                  </span>
+                  <span className="hidden xl:inline text-border">|</span>
+                </>
+              )}
               <span className="inline-flex items-center gap-1">
                 <span className="text-muted-foreground">Org:</span>
                 <span className="font-semibold text-blue-600 dark:text-blue-400">
@@ -249,7 +255,9 @@ export function NavbarWalletBadge() {
               <p className="text-sm font-semibold leading-none">Wallet Remaining Balance</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
                 {data?.scope === "GLOBAL"
-                  ? "Company, Organizations & Sub-Branches"
+                  ? canSeeCompany
+                    ? "Company, Organizations & Sub-Branches"
+                    : "Organizations & Sub-Branches"
                   : data?.scope === "ORGANIZATION"
                     ? `${data.organization?.name || "Organization"} & Sub-Branches`
                     : `${data?.branch?.name || "Branch"} Wallet`}
@@ -271,7 +279,7 @@ export function NavbarWalletBadge() {
         <div className="p-3 space-y-3">
           {/* Summary Grid */}
           <div className="grid grid-cols-2 gap-2">
-            {data?.scope === "GLOBAL" && (
+            {canSeeCompany && (
               <div className="col-span-2 p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-between">
                 <span className="text-xs font-medium text-emerald-800 dark:text-emerald-200">
                   Company Main Account
@@ -369,7 +377,7 @@ export function NavbarWalletBadge() {
 
           {/* Footer Quick Links */}
           <div className="flex flex-wrap gap-1.5 pt-2 border-t">
-            {data?.scope === "GLOBAL" && (
+            {canSeeCompany && (
               <Link href="/finance/wallet/company" onClick={() => setOpen(false)} className="flex-1">
                 <Button variant="outline" size="sm" className="w-full h-7 text-xs">
                   Company

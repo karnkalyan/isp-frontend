@@ -493,9 +493,28 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
     }
 
     const roleName = typeof user?.role === 'string' ? user.role : (user?.role?.name || '');
-    const roleClean = roleName.toLowerCase();
+    const roleClean = roleName.trim().toLowerCase();
     const isCustomer = roleClean === 'customer';
     const isFieldStaff = roleClean.includes('field staff');
+    const isBranchScopedUser = Boolean(user?.branchId) || roleClean.includes('branch');
+    const isCompanyWalletAdmin =
+      !isCustomer &&
+      !isBranchScopedUser &&
+      ([
+        'administrator',
+        'admin',
+        'super admin',
+        'superadmin',
+        'isp_admin',
+        'isp admin',
+        'global manager',
+        'global finance',
+        'finance',
+        'account',
+        'accounts',
+        'accountant',
+      ].includes(roleClean) ||
+        hasPermission('nav_finance_company_wallet'));
 
     // Role permissions are authoritative for all sidebar menu/sub-menu visibility.
     // Field staff additionally receive a safe, user-scoped My Assigned Items link when granted inventory_assigned.
@@ -525,6 +544,7 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
             const isCustomerView = sub.href.startsWith("/customer/")
             if (isCustomerView && !isCustomer) return false;
             if (!isCustomerView && isCustomer) return false;
+            if (sub.href === "/finance/wallet/company" && !isCompanyWalletAdmin) return false;
             return canAccess(sub.permission)
           })
           if (filteredSubmenu.length === 0) return null
