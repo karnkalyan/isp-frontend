@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import Link from "next/link"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { CardContainer } from "@/components/ui/card-container"
 import { PageHeader } from "@/components/ui/page-header"
@@ -26,6 +27,7 @@ type User = {
 }
 
 const REPORT_TYPES = [
+  { value: "collections", label: "Collection & Recharge Report", description: "Date-wise collection, today's recharges, New vs Renew, Organization, Branch, Plan, and Payment Mode exports." },
   { value: "leads", label: "Leads Report", description: "Export sales leads database, sources, and assignment logs." },
   { value: "customers", label: "Customers Report", description: "Export customer details, statuses, and RADIUS username links." },
   { value: "tasks", label: "Tasks & Work Orders Report", description: "Export details on technical tasks, statuses, and durations." },
@@ -151,9 +153,9 @@ export default function ReportsPage() {
   }
 
   // Dynamic filter visibility checks
-  const hasDateFilter = ["leads", "tasks", "tickets", "sms-logs", "external-payments"].includes(selectedReport)
+  const hasDateFilter = ["collections", "leads", "tasks", "tickets", "sms-logs", "external-payments"].includes(selectedReport)
   const hasStatusFilter = ["leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments"].includes(selectedReport)
-  const hasBranchFilter = ["leads", "customers", "tasks", "tickets", "users", "external-payments"].includes(selectedReport)
+  const hasBranchFilter = ["collections", "leads", "customers", "tasks", "tickets", "users", "external-payments"].includes(selectedReport)
   const hasUserFilter = ["sms-logs"].includes(selectedReport)
 
   const handleExport = (format: string) => {
@@ -193,6 +195,13 @@ export default function ReportsPage() {
         <PageHeader
           title="Reporting & Exports Hub"
           description={`${overview?.isp?.companyName || overview?.isp?.name || "ISP"} reporting, audits, performance logs, and inventory exports`}
+          actions={[
+            {
+              label: "Open Collection & Recharge Report",
+              href: "/reports/collection",
+              icon: <BarChart3 className="h-4 w-4" />,
+            },
+          ]}
         />
 
         {/* Overview Stat Widgets */}
