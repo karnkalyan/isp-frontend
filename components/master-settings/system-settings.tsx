@@ -122,6 +122,7 @@ export function SystemSettings() {
     expiredTerminateDays: 0,
     expiredSoftDeleteDays: 0,
     maxStaffGraceDays: 3,
+    graceAllowedBeforeExpiryDays: 0,
     allowStaffCompensation: false,
     tscPercentage: 10,
     freeCustomerSecretKey: "",
@@ -337,6 +338,7 @@ export function SystemSettings() {
             expiredTerminateDays: parseInt(data.expiredTerminateDays || '0'),
             expiredSoftDeleteDays: parseInt(data.expiredSoftDeleteDays || '0'),
             maxStaffGraceDays: parseInt(data.maxStaffGraceDays || '3'),
+            graceAllowedBeforeExpiryDays: parseInt(data.graceAllowedBeforeExpiryDays || '0') || 0,
             allowStaffCompensation: data.allowStaffCompensation === 'true',
             tscPercentage: parseInt(data.tscPercentage || '10'),
             freeCustomerSecretKey: data.freeCustomerSecretKey || "",
@@ -1185,6 +1187,23 @@ export function SystemSettings() {
                      <span className="text-sm">Days</span>
                    </div>
                    <p className="text-[10px] text-muted-foreground">Grace days are automatically deducted from the customer's next renewal.</p>
+                 </div>
+
+                 <div className="space-y-2">
+                   <Label>Allow Grace Period Before Expiry</Label>
+                   <div className="flex items-center gap-2">
+                     <Input
+                       type="number"
+                       min={0}
+                       max={30}
+                       value={settings.graceAllowedBeforeExpiryDays ?? 0}
+                       onChange={(e) => updateSetting("graceAllowedBeforeExpiryDays", Math.max(0, Number(e.target.value)))}
+                     />
+                     <span className="text-sm">Days Before Expiry</span>
+                   </div>
+                   <p className="text-[10px] text-muted-foreground">
+                     Show Grace Period option up to N days before expiration (0 = only after expiry). Grace days are always added after the current expiration date and deducted on next renewal.
+                   </p>
                  </div>
                  
                  <div className="flex items-center justify-between pt-2 border-t border-orange-200/50 w-full">

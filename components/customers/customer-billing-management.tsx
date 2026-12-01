@@ -53,6 +53,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     const [extendType, setExtendType] = useState<"grace" | "compensation" | "admin_extension" | "admin_set_expiry">("grace")
     const [setExpiryMode, setSetExpiryMode] = useState<"non_deductible" | "deductible">("non_deductible")
     const [configuredGraceDays, setConfiguredGraceDays] = useState(3)
+    const [graceAllowedBeforeExpiryDays, setGraceAllowedBeforeExpiryDays] = useState(0)
 
     const latestSub = customer.customerSubscriptions?.[0]
 
@@ -75,8 +76,14 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
 
     React.useEffect(() => {
         apiRequest<Record<string, string>>("/settings")
-            .then(settings => setConfiguredGraceDays(Math.max(1, Number(settings?.maxStaffGraceDays || 3))))
-            .catch(() => setConfiguredGraceDays(3))
+            .then(settings => {
+                setConfiguredGraceDays(Math.max(1, Number(settings?.maxStaffGraceDays || 3)))
+                setGraceAllowedBeforeExpiryDays(Math.max(0, Number(settings?.graceAllowedBeforeExpiryDays || 0)))
+            })
+            .catch(() => {
+                setConfiguredGraceDays(3)
+                setGraceAllowedBeforeExpiryDays(0)
+            })
     }, [])
 
     const openExtendDialog = (type: "grace" | "compensation" | "admin_extension" | "admin_set_expiry") => {
@@ -150,7 +157,10 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
         )
     }
 
-    const canShowGraceButton = !latestSub || (new Date(latestSub.planEnd) <= new Date() && Number(latestSub.graceDaysBalance || 0) === 0)
+    const graceEligibleCutoffMs = Date.now() + graceAllowedBeforeExpiryDays * 24 * 60 * 60 * 1000
+    const canShowGraceButton =
+        !latestSub ||
+        (new Date(latestSub.planEnd).getTime() <= graceEligibleCutoffMs && Number(latestSub.graceDaysBalance || 0) === 0)
 
     return (
         <div className="space-y-6">
