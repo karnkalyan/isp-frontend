@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { PageHeader } from "@/components/ui/page-header"
 import { CardContainer } from "@/components/ui/card-container"
@@ -10,12 +10,14 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CreditCard, Search, User, Zap, Calendar, ArrowRight, CheckCircle2, AlertCircle, Wallet, AlertTriangle } from "lucide-react"
 import { apiRequest } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "react-hot-toast"
 import { useRouter } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 
 export default function RechargePage() {
   const router = useRouter()
+  const { user, hasPermission } = useAuth()
   const [searchQuery, setSearchQuery] = useState("")
   const [customers, setCustomers] = useState<any[]>([])
   const [searching, setSearching] = useState(false)
@@ -26,12 +28,31 @@ export default function RechargePage() {
   const [showAllPlans, setShowAllPlans] = useState(false)
   const [invoiceType, setInvoiceType] = useState<"cash" | "credit">("cash")
   const [invoiceId, setInvoiceId] = useState("")
+  const [discountType, setDiscountType] = useState<"percentage" | "flat">("percentage")
+  const [discountValue, setDiscountValue] = useState("")
+  const [discountReason, setDiscountReason] = useState("")
   const [fiscalYears, setFiscalYears] = useState<any[]>([])
   const [fiscalYearId, setFiscalYearId] = useState("")
   const [paymentMethods, setPaymentMethods] = useState<any[]>([])
   const [paymentMethodId, setPaymentMethodId] = useState("")
   const [processing, setProcessing] = useState(false)
   const [walletInfo, setWalletInfo] = useState<any>(null)
+
+  const maxAllowedDiscountPct = useMemo(() => {
+    const roleStr = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
+    const isAdmin = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleStr)
+    if (isAdmin) return 100
+    if (hasPermission("finance_discount_100_no_invoice")) return 100
+    if (hasPermission("finance_discount_up_to_90")) return 90
+    if (hasPermission("finance_discount_up_to_80")) return 80
+    if (hasPermission("finance_discount_up_to_70")) return 70
+    if (hasPermission("finance_discount_up_to_60")) return 60
+    if (hasPermission("finance_discount_up_to_50")) return 50
+    if (hasPermission("finance_enable_discount_in_invoice") || hasPermission("billing_update") || hasPermission("billing_create")) {
+      return 49.99
+    }
+    return 0
+  }, [user, hasPermission])
 
   const loadWalletInfo = async () => {
     try {
@@ -194,21 +215,41 @@ export default function RechargePage() {
   }
 
   const targetWallet = resolveCustomerWallet(selectedCustomer)
-  const rechargeAmountNum = selectedPackage ? Number(getRechargeAmount(selectedPackage) || 0) : 0
+  const baseRechargeAmount = selectedPackage ? Number(getRechargeAmount(selectedPackage) || 0) : 0
+  const parsedDiscountVal = parseFloat(discountValue)
+  const calculatedDiscountAmount = (() => {
+    if (!selectedCustomer || selectedCustomer.isFree || isNaN(parsedDiscountVal) || parsedDiscountVal <= 0 || baseRechargeAmount <= 0) {
+      return 0
+    }
+    if (discountType === "percentage") {
+      return Math.round((baseRechargeAmount * Math.min(100, parsedDiscountVal)) / 100 * 100) / 100
+    }
+    return Math.min(baseRechargeAmount, Math.round(parsedDiscountVal * 100) / 100)
+  })()
+  const effectiveDiscountPct =
+    baseRechargeAmount > 0 && calculatedDiscountAmount > 0
+      ? Math.round((calculatedDiscountAmount / baseRechargeAmount) * 10000) / 100
+      : 0
+  const discountExceedsLimit = calculatedDiscountAmount > 0 && effectiveDiscountPct > maxAllowedDiscountPct
+  const rechargeAmountNum = Math.max(0, Math.round((baseRechargeAmount - calculatedDiscountAmount) * 100) / 100)
+  const isZeroCharge = Boolean(selectedCustomer?.isFree) || (baseRechargeAmount > 0 && rechargeAmountNum === 0)
+
   const hasInsufficientWallet =
     invoiceType === "cash" &&
     Boolean(selectedCustomer) &&
-    !selectedCustomer?.isFree &&
+    !isZeroCharge &&
     rechargeAmountNum > 0 &&
     targetWallet !== null &&
     rechargeAmountNum > targetWallet.balance
 
-  const isInvoiceNumRequired = Boolean(
-    selectedCustomer?.subBranch?.invoiceNumberRequired === true ||
-    selectedCustomer?.subBranch?.receiptRequired === true ||
-    selectedCustomer?.branch?.invoiceNumberRequired === true ||
-    selectedCustomer?.branch?.receiptRequired === true
-  )
+  const isInvoiceNumRequired =
+    !isZeroCharge &&
+    Boolean(
+      selectedCustomer?.subBranch?.invoiceNumberRequired === true ||
+      selectedCustomer?.subBranch?.receiptRequired === true ||
+      selectedCustomer?.branch?.invoiceNumberRequired === true ||
+      selectedCustomer?.branch?.receiptRequired === true
+    )
 
   const handleRecharge = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -220,7 +261,15 @@ export default function RechargePage() {
       toast.error("Please select a package plan")
       return
     }
-    const receiptRequired = invoiceType === "cash" && isInvoiceNumRequired
+    if (discountExceedsLimit) {
+      toast.error(
+        maxAllowedDiscountPct <= 0
+          ? "Your role does not have permission to apply discounts."
+          : `Discount of ${effectiveDiscountPct}% exceeds your allowed limit (${Math.floor(maxAllowedDiscountPct)}%).`
+      )
+      return
+    }
+    const receiptRequired = invoiceType === "cash" && !isZeroCharge && isInvoiceNumRequired
     if (receiptRequired && !invoiceId.trim()) {
       toast.error("Invoice number is required")
       return
@@ -232,7 +281,7 @@ export default function RechargePage() {
       return
     }
     if (!fiscalYearId) return toast.error("No active fiscal year is available")
-    if (invoiceType === "cash" && !paymentMethodId) return toast.error("Please select a payment method")
+    if (invoiceType === "cash" && !isZeroCharge && !paymentMethodId) return toast.error("Please select a payment method")
 
     setProcessing(true)
     try {
@@ -242,10 +291,13 @@ export default function RechargePage() {
           customerId: selectedCustomer.id,
           packageId: selectedPackage.id,
           invoiceType,
-          invoiceId: invoiceType === "cash" ? invoiceId : undefined,
+          invoiceId: invoiceType === "cash" && !isZeroCharge ? invoiceId : undefined,
           fiscalYearId: Number(fiscalYearId),
-          paymentMethodId: invoiceType === "cash" ? Number(paymentMethodId) : undefined,
-          amount: getRechargeAmount(selectedPackage)
+          paymentMethodId: invoiceType === "cash" && !isZeroCharge ? Number(paymentMethodId) : undefined,
+          amount: rechargeAmountNum,
+          discountType,
+          discountValue: !isNaN(parsedDiscountVal) && parsedDiscountVal > 0 ? parsedDiscountVal : 0,
+          discountReason: discountReason.trim()
         })
       })
 
@@ -438,7 +490,7 @@ export default function RechargePage() {
                         <SelectContent>{fiscalYears.map(year => <SelectItem key={year.id} value={String(year.id)} disabled={!year.isActive}>{year.name}{year.isActive ? " (Current)" : ""}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
-                    {invoiceType === "cash" && (
+                    {invoiceType === "cash" && !isZeroCharge && (
                       <>
                         <div className="space-y-2">
                           <Label className="text-slate-300">Payment Method</Label>
@@ -462,24 +514,88 @@ export default function RechargePage() {
                       </>
                     )}
 
+                    {invoiceType === "cash" && isZeroCharge && (
+                      <div className="md:col-span-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+                        100% discount / NPR 0 applied — Invoice number and payment mode are not required.
+                      </div>
+                    )}
+
+                    {!selectedCustomer?.isFree && maxAllowedDiscountPct > 0 && (
+                      <>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <Label className="text-slate-300">
+                              Discount (Up to {Math.floor(maxAllowedDiscountPct)}%)
+                            </Label>
+                            <div className="flex gap-1">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={discountType === "percentage" ? "default" : "outline"}
+                                className="h-6 px-2 text-xs"
+                                onClick={() => setDiscountType("percentage")}
+                              >
+                                %
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={discountType === "flat" ? "default" : "outline"}
+                                className="h-6 px-2 text-xs"
+                                onClick={() => setDiscountType("flat")}
+                              >
+                                Flat
+                              </Button>
+                            </div>
+                          </div>
+                          <Input
+                            type="number"
+                            min="0"
+                            max={discountType === "percentage" ? String(Math.floor(maxAllowedDiscountPct)) : undefined}
+                            step={discountType === "percentage" ? "0.1" : "1"}
+                            value={discountValue}
+                            onChange={(e) => setDiscountValue(e.target.value)}
+                            placeholder={discountType === "percentage" ? "e.g. 50 or 100" : "e.g. 500"}
+                            className="bg-slate-900 border-slate-800 text-white"
+                          />
+                          {discountExceedsLimit && (
+                            <p className="text-[11px] text-rose-400">
+                              Exceeds your allowed discount limit of {Math.floor(maxAllowedDiscountPct)}%.
+                            </p>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          <Label className="text-slate-300">Discount Reason (Optional)</Label>
+                          <Input
+                            value={discountReason}
+                            onChange={(e) => setDiscountReason(e.target.value)}
+                            placeholder="e.g. Promo / Special waiver"
+                            className="bg-slate-900 border-slate-800 text-white"
+                          />
+                        </div>
+                      </>
+                    )}
+
                     <div className="space-y-2">
-                      <Label className="text-slate-300">Recharge Amount (NPR)</Label>
+                      <Label className="text-slate-300">Final Recharge Amount (NPR)</Label>
                       <Input
-                        value={selectedPackage ? getRechargeAmount(selectedPackage) : ""}
+                        value={selectedPackage ? rechargeAmountNum : ""}
                         disabled
-                        className="bg-slate-950 border-slate-800 text-slate-400 font-semibold"
+                        className="bg-slate-950 border-slate-800 text-slate-200 font-semibold"
                       />
                       <p className="text-[10px] text-slate-500">
-                        {selectedCustomer?.isFree
-                          ? "Free customer recharge. Package amount is waived and recorded as 0 NPR."
-                          : selectedCustomer?.isRechargeable
-                            ? "Renewal amount for this package."
-                            : "New package amount for first payment."}
+                        {calculatedDiscountAmount > 0
+                          ? `Base NPR ${baseRechargeAmount} - Discount NPR ${calculatedDiscountAmount} (${effectiveDiscountPct}%)`
+                          : selectedCustomer?.isFree
+                            ? "Free customer recharge. Package amount is waived and recorded as 0 NPR."
+                            : selectedCustomer?.isRechargeable
+                              ? "Renewal amount for this package."
+                              : "New package amount for first payment."}
                       </p>
                     </div>
                   </div>
 
-                  {targetWallet && invoiceType === "cash" && (
+                  {targetWallet && invoiceType === "cash" && !isZeroCharge && (
                     <div
                       className={`p-3 rounded-lg border text-xs flex items-start justify-between gap-3 ${
                         hasInsufficientWallet
@@ -520,14 +636,16 @@ export default function RechargePage() {
 
                   <Button
                     type="submit"
-                    disabled={processing || hasInsufficientWallet}
+                    disabled={processing || hasInsufficientWallet || discountExceedsLimit}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-bold h-11 rounded-lg"
                   >
                     {processing
                       ? "Processing Recharge..."
                       : hasInsufficientWallet
                         ? "Insufficient Wallet Balance"
-                        : `Confirm & Process Recharge of ${selectedPackage ? getRechargeAmount(selectedPackage) : 0} NPR`}
+                        : discountExceedsLimit
+                          ? "Discount Exceeds Allowed Limit"
+                          : `Confirm & Process Recharge of ${selectedPackage ? rechargeAmountNum : 0} NPR`}
                   </Button>
                 </form>
               </CardContainer>

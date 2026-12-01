@@ -45,12 +45,13 @@ interface BillingProps {
 }
 
 export function CustomerBillingManagement({ customer, refreshCustomer, controlsOnly = false }: BillingProps) {
-    const { user } = useAuth()
+    const { user, hasPermission } = useAuth()
     const [loading, setLoading] = useState(false)
     const [showExtendDialog, setShowExtendDialog] = useState(false)
     const [extendDays, setExtendDays] = useState("3")
     const [extendToDate, setExtendToDate] = useState("")
     const [extendType, setExtendType] = useState<"grace" | "compensation" | "admin_extension" | "admin_set_expiry">("grace")
+    const [setExpiryMode, setSetExpiryMode] = useState<"non_deductible" | "deductible">("non_deductible")
     const [configuredGraceDays, setConfiguredGraceDays] = useState(3)
 
     const latestSub = customer.customerSubscriptions?.[0]
@@ -61,6 +62,8 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
         const roleName = roleStr.toLowerCase()
         return ['administrator', 'admin', 'isp_admin', 'super_admin', 'super admin', 'global admin', 'global_admin'].includes(roleName)
     }, [user])
+
+    const canSetExpiryDate = isGlobalAdmin || hasPermission("sub_set_expiry_date")
 
     React.useEffect(() => {
         if (latestSub?.isTrial) {
@@ -79,8 +82,12 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     const openExtendDialog = (type: "grace" | "compensation" | "admin_extension" | "admin_set_expiry") => {
         setExtendType(type)
         if (type === "admin_set_expiry") {
+            setSetExpiryMode("non_deductible")
             setExtendDays("0")
-            setExtendToDate(latestSub?.planEnd ? new Date(latestSub.planEnd).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10))
+            const fallbackDate = latestSub?.planEnd
+                ? new Date(latestSub.planEnd).toISOString().slice(0, 10)
+                : new Date().toISOString().slice(0, 10)
+            setExtendToDate(fallbackDate)
         } else {
             setExtendDays(type === "grace" ? String(configuredGraceDays) : "3")
             setExtendToDate("")
@@ -97,7 +104,8 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                     customerId: customer.id,
                     days: extendType === "grace" ? configuredGraceDays : extendDays,
                     extendToDate: extendType === "grace" ? undefined : (extendToDate || undefined),
-                    type: extendType
+                    type: extendType,
+                    extensionMode: extendType === "admin_set_expiry" ? setExpiryMode : undefined
                 })
             })
             toast({ title: "Success", description: "Subscription extended successfully" })
@@ -188,22 +196,48 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                 <div className="space-y-4 py-4">
                                     <div className="space-y-2">
                                         <Label>Extension Type</Label>
-                                        <Select value={extendType} onValueChange={(value) => setExtendType(value as typeof extendType)} disabled={extendType === "grace" || !isGlobalAdmin}>
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {extendType === "grace" ? <SelectItem value="grace">Grace Period (Fixed)</SelectItem> : <><SelectItem value="compensation">Compensation (Non-deductible)</SelectItem>{isGlobalAdmin && <SelectItem value="admin_extension">Admin Extension (Deductible)</SelectItem>}</>}
-                                            </SelectContent>
-                                        </Select>
+                                        {extendType === "admin_set_expiry" ? (
+                                            <Select
+                                                value={setExpiryMode}
+                                                onValueChange={(value) => setSetExpiryMode(value as "non_deductible" | "deductible")}
+                                            >
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Non-Deductible (Default)" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="non_deductible">Non-Deductible (Default)</SelectItem>
+                                                    <SelectItem value="deductible">Deductible (Admin Extension)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        ) : (
+                                            <Select value={extendType} onValueChange={(value) => setExtendType(value as typeof extendType)} disabled={extendType === "grace" || !isGlobalAdmin}>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select extension type" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {extendType === "grace" ? (
+                                                        <SelectItem value="grace">Grace Period (Fixed)</SelectItem>
+                                                    ) : (
+                                                        <>
+                                                            <SelectItem value="compensation">Compensation (Non-deductible)</SelectItem>
+                                                            {isGlobalAdmin && <SelectItem value="admin_extension">Admin Extension (Deductible)</SelectItem>}
+                                                        </>
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
                                         <p className="text-xs text-muted-foreground">
-                                            {latestSub?.isTrial
-                                                ? "Days will be added to the trial package duration."
-                                                : extendType === 'grace' 
-                                                    ? "Days will be deducted automatically from the next renewal payment."
-                                                    : extendType === 'admin_extension'
-                                                        ? "Admin extension is deducted from the next renewal."
-                                                        : "Compensation is added to the current expiry without any future deduction."}
+                                            {extendType === "admin_set_expiry"
+                                                ? setExpiryMode === "deductible"
+                                                    ? "Added days will be deducted from the next renewal payment."
+                                                    : "Non-deductible: Sets the expiration date without deducting days from the next renewal."
+                                                : latestSub?.isTrial
+                                                    ? "Days will be added to the trial package duration."
+                                                    : extendType === 'grace' 
+                                                        ? "Days will be deducted automatically from the next renewal payment."
+                                                        : extendType === 'admin_extension'
+                                                            ? "Admin extension is deducted from the next renewal."
+                                                            : "Compensation is added to the current expiry without any future deduction."}
                                         </p>
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
@@ -239,7 +273,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                         </Dialog>
                         {new Date(latestSub.planEnd) <= new Date() && Number(latestSub.graceDaysBalance || 0) === 0 && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("grace")}><Clock className="h-5 w-5 text-amber-500" />Grace Period</Button>}
                         <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("compensation")}><CalendarDays className="h-5 w-5 text-emerald-500" />Extend Subscription</Button>
-                        {isGlobalAdmin && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed border-indigo-400" onClick={() => openExtendDialog("admin_set_expiry")}><Calendar className="h-5 w-5 text-indigo-500" />Set Expiry Date</Button>}
+                        {canSetExpiryDate && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed border-indigo-400" onClick={() => openExtendDialog("admin_set_expiry")}><Calendar className="h-5 w-5 text-indigo-500" />Set Expiry Date</Button>}
                     </div>
                 </CardContainer>
 

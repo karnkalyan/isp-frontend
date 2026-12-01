@@ -3183,27 +3183,56 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     }
   }
 
+  const maxAllowedDiscountPct = useMemo(() => {
+    if (isAdminUser) return 100
+    if (hasPermission("finance_discount_100_no_invoice")) return 100
+    if (hasPermission("finance_discount_up_to_90")) return 90
+    if (hasPermission("finance_discount_up_to_80")) return 80
+    if (hasPermission("finance_discount_up_to_70")) return 70
+    if (hasPermission("finance_discount_up_to_60")) return 60
+    if (hasPermission("finance_discount_up_to_50")) return 50
+    if (canEnableDiscount) return 49.99
+    return 0
+  }, [isAdminUser, hasPermission, canEnableDiscount])
+
   const handleRenewPackage = async () => {
     const pkg = packages.find(item => String(item.id) === renewPackageId && String(item.planId) === renewPlanId)
     if (!pkg) return toast.error("Select a plan and period")
     if (!renewFiscalYearId) return toast.error("No active fiscal year is available")
-    if (renewInvoiceType === "cash" && !renewPaymentMethodId) return toast.error("Select a payment method")
+
+    const baseAmount = customer?.isFree ? 0 : customer?.isRechargeable
+      ? (pkg.renewAmountWithTax ?? pkg.price)
+      : (pkg.initialTotalWithTax ?? pkg.price)
+
+    const parsedDiscount = parseFloat(renewDiscountValue)
+    let discountAmount = 0
+    if (!customer?.isFree && !isNaN(parsedDiscount) && parsedDiscount > 0) {
+      if (renewDiscountType === "percentage") {
+        discountAmount = Math.round((baseAmount * Math.min(100, parsedDiscount)) / 100 * 100) / 100
+      } else {
+        discountAmount = Math.min(baseAmount, Math.round(parsedDiscount * 100) / 100)
+      }
+    }
+
+    if (!customer?.isFree && discountAmount > 0 && baseAmount > 0) {
+      const effectivePct = Math.round((discountAmount / baseAmount) * 10000) / 100
+      if (effectivePct > maxAllowedDiscountPct) {
+        return toast.error(
+          maxAllowedDiscountPct <= 0
+            ? "Your role does not have permission to apply discounts."
+            : `Discount of ${effectivePct}% exceeds your allowed limit (${Math.floor(maxAllowedDiscountPct)}%).`
+        )
+      }
+    }
+
+    const finalAmount = Math.max(0, Math.round((baseAmount - discountAmount) * 100) / 100)
+    const isZeroCharge = Boolean(customer?.isFree) || (baseAmount > 0 && finalAmount === 0)
+
+    if (renewInvoiceType === "cash" && !isZeroCharge && !renewPaymentMethodId) {
+      return toast.error("Select a payment method")
+    }
     try {
       setRenewLoading(true)
-      const baseAmount = customer?.isFree ? 0 : customer?.isRechargeable
-        ? (pkg.renewAmountWithTax ?? pkg.price)
-        : (pkg.initialTotalWithTax ?? pkg.price)
-
-      const parsedDiscount = parseFloat(renewDiscountValue)
-      let discountAmount = 0
-      if (!customer?.isFree && !isNaN(parsedDiscount) && parsedDiscount > 0) {
-        if (renewDiscountType === "percentage") {
-          discountAmount = Math.round((baseAmount * Math.min(100, parsedDiscount)) / 100 * 100) / 100
-        } else {
-          discountAmount = Math.min(baseAmount, Math.round(parsedDiscount * 100) / 100)
-        }
-      }
-      const finalAmount = Math.max(0, Math.round((baseAmount - discountAmount) * 100) / 100)
 
       await apiRequest("/billing/renew", {
         method: 'POST',
@@ -3211,9 +3240,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           customerId: Number(customerId),
           packageId: pkg.id,
           invoiceType: renewInvoiceType,
-          invoiceId: renewInvoiceType === "cash" ? renewReceipt.trim() : "",
+          invoiceId: renewInvoiceType === "cash" && !isZeroCharge ? renewReceipt.trim() : "",
           fiscalYearId: Number(renewFiscalYearId),
-          paymentMethodId: renewInvoiceType === "cash" ? Number(renewPaymentMethodId) : undefined,
+          paymentMethodId: renewInvoiceType === "cash" && !isZeroCharge ? Number(renewPaymentMethodId) : undefined,
           amount: finalAmount,
           discountType: renewDiscountType,
           discountValue: parsedDiscount > 0 ? parsedDiscount : 0,
@@ -4087,24 +4116,49 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 </Button>
               </div>
             </div>
-            {renewInvoiceType === "cash" && (
-              <>
-                <div className="space-y-2">
-                  <Label>Payment Mode</Label>
-                  <Select value={renewPaymentMethodId} onValueChange={setRenewPaymentMethodId}>
-                    <SelectTrigger><SelectValue placeholder="Select payment mode" /></SelectTrigger>
-                    <SelectContent>{renewPaymentMethods.map(method => <SelectItem key={method.id} value={String(method.id)}>{method.name}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="renew-receipt">Receipt Number</Label>
-                  <Input id="renew-receipt" value={renewReceipt} onChange={event => setRenewReceipt(event.target.value)} placeholder="Enter receipt number" />
-                </div>
-              </>
-            )}
+            {renewInvoiceType === "cash" && (() => {
+              const pkg = packages.find(item => String(item.id) === renewPackageId)
+              const base = customer?.isFree ? 0 : customer?.isRechargeable
+                ? (pkg?.renewAmountWithTax ?? pkg?.price ?? 0)
+                : (pkg?.initialTotalWithTax ?? pkg?.price ?? 0)
+              const parsed = parseFloat(renewDiscountValue)
+              let disc = 0
+              if (!customer?.isFree && !isNaN(parsed) && parsed > 0) {
+                disc = renewDiscountType === "percentage"
+                  ? Math.round((base * Math.min(100, parsed)) / 100 * 100) / 100
+                  : Math.min(base, Math.round(parsed * 100) / 100)
+              }
+              const net = Math.max(0, Math.round((base - disc) * 100) / 100)
+              const isFullDiscountOrFree = Boolean(customer?.isFree) || (base > 0 && net === 0)
+
+              if (isFullDiscountOrFree) {
+                return (
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                    100% discount / NPR 0 applied — Invoice / Receipt number is not required.
+                  </div>
+                )
+              }
+              return (
+                <>
+                  <div className="space-y-2">
+                    <Label>Payment Mode</Label>
+                    <Select value={renewPaymentMethodId} onValueChange={setRenewPaymentMethodId}>
+                      <SelectTrigger><SelectValue placeholder="Select payment mode" /></SelectTrigger>
+                      <SelectContent>{renewPaymentMethods.map(method => <SelectItem key={method.id} value={String(method.id)}>{method.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="renew-receipt">Receipt / Invoice Number</Label>
+                    <Input id="renew-receipt" value={renewReceipt} onChange={event => setRenewReceipt(event.target.value)} placeholder="Enter receipt / invoice number" />
+                  </div>
+                </>
+              )
+            })()}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <Label htmlFor="renew-discount">Discount</Label>
+                <Label htmlFor="renew-discount">
+                  Discount {maxAllowedDiscountPct > 0 ? `(Up to ${Math.floor(maxAllowedDiscountPct)}%)` : ""}
+                </Label>
                 <div className="flex items-center gap-1">
                   <Button
                     type="button"

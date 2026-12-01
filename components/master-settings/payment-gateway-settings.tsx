@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { MultiPaymentGatewayCard } from "@/components/master-settings/multi-payment-gateway-card"
 
 type EsewaConfig = {
   tokenEnabled: boolean
@@ -70,7 +71,10 @@ export function PaymentGatewaySettings() {
 
   return (
     <div className="space-y-6">
-      {/* External Payment Gateway (Our Provided Inbound API) */}
+      {/* Unified Multi-Credential External Payment Gateway (/api/paymentgateway) */}
+      <MultiPaymentGatewayCard />
+
+      {/* External Payment Gateway (Legacy Single Config Inbound API) */}
       <ExternalPaymentSettingsCard />
 
       {/* Khalti ePayment v2 Configuration */}
