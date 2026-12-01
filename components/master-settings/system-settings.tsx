@@ -124,6 +124,7 @@ export function SystemSettings() {
     maxStaffGraceDays: 3,
     graceAllowedBeforeExpiryDays: 0,
     allowStaffCompensation: false,
+    allowBranchesConvertTrialToActive: true,
     tscPercentage: 10,
     freeCustomerSecretKey: "",
     customerIdPrefix: "CUS",
@@ -340,6 +341,7 @@ export function SystemSettings() {
             maxStaffGraceDays: parseInt(data.maxStaffGraceDays || '3'),
             graceAllowedBeforeExpiryDays: parseInt(data.graceAllowedBeforeExpiryDays || '0') || 0,
             allowStaffCompensation: data.allowStaffCompensation === 'true',
+            allowBranchesConvertTrialToActive: data.allowBranchesConvertTrialToActive !== 'false',
             tscPercentage: parseInt(data.tscPercentage || '10'),
             freeCustomerSecretKey: data.freeCustomerSecretKey || "",
             customerIdPrefix: data.customerIdPrefix !== undefined ? data.customerIdPrefix : prev.customerIdPrefix,
@@ -1214,6 +1216,19 @@ export function SystemSettings() {
                     <Switch
                        checked={settings.allowStaffCompensation ?? false}
                        onCheckedChange={(checked) => updateSetting("allowStaffCompensation", checked)}
+                    />
+                 </div>
+
+                 <div className="flex items-center justify-between pt-2 border-t border-orange-200/50 w-full">
+                    <div className="space-y-0.5 pr-3">
+                      <Label className="text-sm">Allow Branches to Convert Trial to Active</Label>
+                      <p className="text-[10px] text-muted-foreground">
+                        If disabled, branches cannot recharge or convert trial subscribers to active — only Admin / Global users can recharge trial customers. When enabled, only branches with &quot;Allow Trial to Active&quot; enabled can convert them.
+                      </p>
+                    </div>
+                    <Switch
+                       checked={settings.allowBranchesConvertTrialToActive ?? true}
+                       onCheckedChange={(checked) => updateSetting("allowBranchesConvertTrialToActive", checked)}
                     />
                  </div>
                </div>

@@ -37,8 +37,10 @@ import {
     X,
     ShieldCheck,
     Layers,
-    CornerDownRight
+    CornerDownRight,
+    SlidersHorizontal
 } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { apiRequest } from "@/lib/api"
@@ -67,6 +69,7 @@ type Branch = {
     invoiceNumberRequired?: boolean
     allowCredit?: boolean
     deductBalanceOnCredit?: boolean
+    allowTrialToActive?: boolean
     smsEnabled: boolean
     smsUseParentProvider: boolean
     smsProviderCode?: string | null
@@ -170,6 +173,15 @@ export default function BranchForm() {
     }, [user, isGlobalAdmin])
 
     const [isActive, setIsActive] = useState(true)
+    const [controlsBranch, setControlsBranch] = useState<Branch | null>(null)
+    const [controlsForm, setControlsForm] = useState({
+        isActive: true,
+        invoiceNumberRequired: true,
+        allowCredit: true,
+        deductBalanceOnCredit: true,
+        allowTrialToActive: true,
+    })
+    const [savingControls, setSavingControls] = useState(false)
 
     useEffect(() => {
         fetchBranches()
@@ -780,52 +792,6 @@ export default function BranchForm() {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
-                                    <div>
-                                        <h4 className="text-sm font-semibold dark:text-white">Active Status</h4>
-                                        <p className="text-xs text-muted-foreground">Enable/Disable branch location</p>
-                                    </div>
-                                    <Switch checked={isActive} onCheckedChange={setIsActive} className="data-[state=checked]:bg-emerald-600" />
-                                </div>
-                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
-                                    <div className="pr-3">
-                                        <h4 className="text-sm font-semibold dark:text-white">Invoice Number Required</h4>
-                                        <p className="text-xs text-muted-foreground">
-                                            Require &amp; validate invoice numbers during recharge/renew. If enabled on a parent Organization, it applies to all its sub-branches automatically; if disabled on the parent, individual sub-branches can still enable it.
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        checked={formData.invoiceNumberRequired}
-                                        onCheckedChange={(checked) => setFormData({ ...formData, invoiceNumberRequired: checked })}
-                                        className="data-[state=checked]:bg-blue-600"
-                                    />
-                                </div>
-                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
-                                    <div className="pr-3">
-                                        <h4 className="text-sm font-semibold dark:text-white">Allow Credit Recharge / Invoices</h4>
-                                        <p className="text-xs text-muted-foreground">
-                                            Allow this branch to issue Credit / Unpaid recharges and custom invoices. Disable to require immediate paid payment modes only.
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        checked={formData.allowCredit}
-                                        onCheckedChange={(checked) => setFormData({ ...formData, allowCredit: checked })}
-                                        className="data-[state=checked]:bg-amber-600"
-                                    />
-                                </div>
-                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
-                                    <div className="pr-3">
-                                        <h4 className="text-sm font-semibold dark:text-white">Deduct Balance on Credit</h4>
-                                        <p className="text-xs text-muted-foreground">
-                                            When enabled (default), credit recharges &amp; invoices validate and deduct from the branch&apos;s main wallet balance immediately.
-                                        </p>
-                                    </div>
-                                    <Switch
-                                        checked={formData.deductBalanceOnCredit}
-                                        onCheckedChange={(checked) => setFormData({ ...formData, deductBalanceOnCredit: checked })}
-                                        className="data-[state=checked]:bg-indigo-600"
-                                    />
-                                </div>
                             </div>
                         </div>
                         <div className="flex items-center gap-3 pt-4 border-t dark:border-[#334155]">
@@ -1265,6 +1231,24 @@ export default function BranchForm() {
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="icon"
+                                                                    onClick={() => {
+                                                                        setControlsBranch(branch)
+                                                                        setControlsForm({
+                                                                            isActive: branch.isActive !== false,
+                                                                            invoiceNumberRequired: branch.invoiceNumberRequired !== false,
+                                                                            allowCredit: branch.allowCredit !== false,
+                                                                            deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
+                                                                            allowTrialToActive: branch.allowTrialToActive !== false,
+                                                                        })
+                                                                    }}
+                                                                    className="h-7 w-7 text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-500/20"
+                                                                    title="Branch Controls (Active, Invoice #, Credit, Balance, Trial)"
+                                                                >
+                                                                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                                                                </Button>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
                                                                     onClick={() => editBranch(branch)}
                                                                     className="h-7 w-7 text-foreground hover:bg-muted"
                                                                     title="Edit"
@@ -1363,6 +1347,112 @@ export default function BranchForm() {
                     </CardContainer>
                 </>
             )}
+
+            <Dialog open={Boolean(controlsBranch)} onOpenChange={(open) => { if (!open && !savingControls) setControlsBranch(null) }}>
+                <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <SlidersHorizontal className="h-4 w-4 text-indigo-600" />
+                            Branch Controls — {controlsBranch?.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Configure operational permissions and billing controls for {controlsBranch?.name} ({controlsBranch?.code}).
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3 py-2 max-h-[65vh] overflow-y-auto">
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Active Status</h4>
+                                <p className="text-xs text-muted-foreground">Enable/Disable branch location</p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.isActive}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, isActive: checked }))}
+                                className="data-[state=checked]:bg-emerald-600"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Invoice Number Required</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Require &amp; validate invoice numbers during recharge/renew. If enabled on a parent Organization, it applies to all its sub-branches automatically; if disabled on the parent, individual sub-branches can still enable it.
+                                </p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.invoiceNumberRequired}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, invoiceNumberRequired: checked }))}
+                                className="data-[state=checked]:bg-blue-600"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Allow Credit Recharge / Invoices</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Allow this branch to issue Credit / Unpaid recharges and custom invoices. Disable to require immediate paid payment modes only.
+                                </p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.allowCredit}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, allowCredit: checked }))}
+                                className="data-[state=checked]:bg-amber-600"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Deduct Balance on Credit</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    When enabled (default), credit recharges &amp; invoices validate and deduct from the branch&apos;s main wallet balance immediately.
+                                </p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.deductBalanceOnCredit}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, deductBalanceOnCredit: checked }))}
+                                className="data-[state=checked]:bg-indigo-600"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Allow Trial to Active Conversion</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Allow this branch to recharge &amp; convert trial subscribers to active (subject to Master System Setting).
+                                </p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.allowTrialToActive}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, allowTrialToActive: checked }))}
+                                className="data-[state=checked]:bg-teal-600"
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter className="gap-2">
+                        <Button variant="outline" disabled={savingControls} onClick={() => setControlsBranch(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            disabled={savingControls}
+                            onClick={async () => {
+                                if (!controlsBranch) return
+                                try {
+                                    setSavingControls(true)
+                                    await apiRequest(`/branch/${controlsBranch.id}`, {
+                                        method: "PUT",
+                                        body: JSON.stringify(controlsForm),
+                                    })
+                                    toast.success(`Controls updated for ${controlsBranch.name}`)
+                                    setControlsBranch(null)
+                                    fetchBranches()
+                                } catch (err: any) {
+                                    toast.error(err?.message || "Failed to update branch controls")
+                                } finally {
+                                    setSavingControls(false)
+                                }
+                            }}
+                        >
+                            {savingControls ? "Saving..." : "Save Controls"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }
