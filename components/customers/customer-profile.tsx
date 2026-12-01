@@ -396,6 +396,10 @@ interface Customer {
     isActive: boolean
     isRenewalOrder?: boolean
     isTrialOrder?: boolean
+    isCancelled?: boolean
+    cancelNote?: string | null
+    invoiceId?: string | null
+    paymentId?: string | null
     approvedForOnlinePayment?: boolean
     packageItems?: Array<{
       id: number
@@ -1468,6 +1472,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
+  const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
   const canReadServices = isAdminUser || hasPermission("services_read")
 
   // Customer Profile Action Button permissions
@@ -1578,6 +1583,10 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [editingDropWire, setEditingDropWire] = useState(false)
   const [dropWireInput, setDropWireInput] = useState("")
   const [savingDropWire, setSavingDropWire] = useState(false)
+  const [cancelOrderTarget, setCancelOrderTarget] = useState<any | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
+  const [cancelReleaseInvoiceNo, setCancelReleaseInvoiceNo] = useState(true)
+  const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
   const [payOrderReceipt, setPayOrderReceipt] = useState("")
   const [payOrderLoading, setPayOrderLoading] = useState(false)
@@ -3754,17 +3763,21 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     )
   }
 
-  const invoiceAmount = customer.orders.reduce((sum, order) => sum + order.totalAmount, 0)
-  const totalPaid = customer.orders.filter(order => order.isPaid).reduce((sum, order) => sum + order.totalAmount, 0)
+  const activeOrders = customer.orders.filter(order => !(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED"))
+  const invoiceAmount = activeOrders.reduce((sum, order) => sum + order.totalAmount, 0)
+  const totalPaid = activeOrders.filter(order => order.isPaid).reduce((sum, order) => sum + order.totalAmount, 0)
   const dueAmount = invoiceAmount - totalPaid
-  const latestOrder = customer.orders.length > 0
-    ? [...customer.orders].sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())[0]
+  const latestOrder = activeOrders.length > 0
+    ? [...activeOrders].sort((a, b) => new Date(b.orderDate).getTime() - new Date(a.orderDate).getTime())[0]
     : null
   const isTaxDetailLine = (name?: string | null) => {
     const cleaned = String(name || "").trim().toLowerCase()
     return cleaned === "taxes & vat" || cleaned === "tax & vat" || cleaned === "vat" || cleaned === "tax" || cleaned === "taxes" || /^taxes\s*&\s*vat/i.test(cleaned)
   }
-  const latestOrderNonTaxItems = (latestOrder?.items || []).filter((item) => !isTaxDetailLine(item.itemName))
+  const isCancelAuditLine = (item: any) => {
+    return String(item?.referenceId || "").trim().toUpperCase() === "CANCELLED" || /^cancelled:/i.test(String(item?.itemName || "").trim())
+  }
+  const latestOrderNonTaxItems = (latestOrder?.items || []).filter((item) => !isTaxDetailLine(item.itemName) && !isCancelAuditLine(item))
   const latestConfiguredRefs = new Set((latestOrder?.packageItems || []).filter(i => i.referenceId).map(i => String(i.referenceId).trim().toUpperCase()))
   const isLatestOrderLegacySummary =
     latestOrderNonTaxItems.length === 1 &&
@@ -4658,6 +4671,132 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdjustOrderTarget(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel Invoice Confirmation Modal */}
+      <Dialog
+        open={Boolean(cancelOrderTarget)}
+        onOpenChange={(open) => {
+          if (!open && !cancelSubmitting) {
+            setCancelOrderTarget(null)
+            setCancelReason("")
+            setCancelReleaseInvoiceNo(true)
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-5 w-5" />
+              Cancel Invoice #{cancelOrderTarget?.invoiceId || cancelOrderTarget?.id}
+            </DialogTitle>
+            <DialogDescription>
+              Confirm cancelling this invoice. This will mark the invoice cancelled and automatically reverse the customer&apos;s subscription expiry date back to the previous expiry date.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Order #:</span>
+                <span className="font-mono font-medium">{cancelOrderTarget?.id}</span>
+              </div>
+              {cancelOrderTarget?.invoiceId && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Invoice Number:</span>
+                  <span className="font-mono font-semibold">{cancelOrderTarget.invoiceId}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Amount:</span>
+                <span className="font-mono font-semibold">{formatPrice(cancelOrderTarget?.totalAmount || 0)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Status:</span>
+                <span className="font-medium">{cancelOrderTarget?.isPaid ? "Paid" : "Credit / Unpaid"}</span>
+              </div>
+            </div>
+
+            {cancelOrderTarget?.invoiceId && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 p-3 space-y-2">
+                <div className="flex items-start gap-2.5">
+                  <Checkbox
+                    id="profile-cancel-release-inv"
+                    checked={cancelReleaseInvoiceNo}
+                    onCheckedChange={(checked) => setCancelReleaseInvoiceNo(Boolean(checked))}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-1">
+                    <label htmlFor="profile-cancel-release-inv" className="text-sm font-semibold cursor-pointer">
+                      Free / Release Invoice Number #{cancelOrderTarget.invoiceId} for reuse
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {cancelReleaseInvoiceNo
+                        ? "Invoice number will be freed so the branch can reuse it on the next recharge."
+                        : "Invoice number will stay voided/cancelled and cannot be reused in this fiscal year."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="profile-cancel-reason">Cancellation Reason</Label>
+              <Input
+                id="profile-cancel-reason"
+                placeholder="e.g. Wrong package selected / duplicate recharge"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                disabled={cancelSubmitting}
+              />
+            </div>
+
+            <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-2.5 text-xs text-red-700 dark:text-red-300">
+              Customer&apos;s subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS.
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancelSubmitting}
+              onClick={() => setCancelOrderTarget(null)}
+            >
+              Keep Invoice
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelSubmitting}
+              onClick={async () => {
+                if (!cancelOrderTarget) return
+                try {
+                  setCancelSubmitting(true)
+                  const res = await apiRequest<any>(`/billing/orders/${cancelOrderTarget.id}/cancel`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                      reason: cancelReason.trim() || "Cancelled by administrator",
+                      releaseInvoiceNumber: cancelReleaseInvoiceNo,
+                    }),
+                  })
+                  const freedMsg = res?.releasedInvoiceNumber ? ` (Invoice #${res.releasedInvoiceNumber} freed for reuse)` : ""
+                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}`)
+                  setCancelOrderTarget(null)
+                  setCancelReason("")
+                  setCancelReleaseInvoiceNo(true)
+                  const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                  if (updatedCustomer) setCustomer(updatedCustomer)
+                } catch (err: any) {
+                  toast.error(err?.message || "Failed to cancel invoice")
+                } finally {
+                  setCancelSubmitting(false)
+                }
+              }}
+            >
+              {cancelSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
+              Confirm Cancel Invoice
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -5853,7 +5992,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     const configuredItems = order.packageItems || []
                     const configuredByReference = new Map(configuredItems.filter(item => item.referenceId).map(item => [String(item.referenceId).trim().toUpperCase(), item]))
                     const configuredByName = new Map(configuredItems.filter(item => item.name).map(item => [String(item.name).trim().toLowerCase(), item]))
-                    const actualNonTaxItems = (order.items || []).filter((item: any) => !isTaxDetailLine(item.itemName))
+                    const actualNonTaxItems = (order.items || []).filter((item: any) => !isTaxDetailLine(item.itemName) && !isCancelAuditLine(item))
                     const isLegacySinglePackageRow =
                       actualNonTaxItems.length === 1 &&
                       configuredItems.length > 0 &&
@@ -5905,6 +6044,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             })
                             || null
                           const totalVal = Number(item.itemPrice || 0)
+                          const isExtraAdjustment = refKey === "ADJUSTMENT" || (configuredItems.length > 0 && !configured && !refKey && totalVal > 0)
                           const { qty, unitPrice } = parseItemQtyAndRate(item.itemName, totalVal)
                           return {
                             sn: idx + 1,
@@ -5913,8 +6053,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             qty,
                             price: unitPrice,
                             total: totalVal,
-                            isTaxable: configured ? configured.isTaxable !== false : true,
-                            isTscApplicable: configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || ""))),
+                            isTaxable: isExtraAdjustment ? false : (configured ? configured.isTaxable !== false : true),
+                            isTscApplicable: isExtraAdjustment ? false : (configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || "")))),
                           }
                         })
                       : configuredItems.length > 0
@@ -5949,19 +6089,24 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     const taxableAmount = resolvedItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0) : sum, 0)
                     const vatAmount = Math.max(0, taxableAmount) * 0.13
                     const computedTotalAmount = Math.max(0, Math.round((itemsSubtotal + itemsTsc + vatAmount) * 100) / 100)
-                    const hasTotalMismatch = !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
-                    const needsDropWireSync = !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))
+                    const isCancelledOrder = Boolean(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED")
+                    const hasTotalMismatch = !isCancelledOrder && !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
+                    const needsDropWireSync = !isCancelledOrder && !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))
                     return (
-                      <div key={order.id} className="p-4 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                      <div key={order.id} className={`p-4 rounded-lg border transition-colors ${isCancelledOrder ? "border-red-200 dark:border-red-900/60 bg-red-50/40 dark:bg-red-950/10 opacity-85" : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
                         <div className="flex justify-between items-start mb-3">
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <FileText className="h-4 w-4 text-muted-foreground" />
-                              <span className="font-medium">Order #{order.id}</span>
-                              <Badge variant={order.isPaid ? "default" : "secondary"} className={order.isPaid ? "bg-green-500" : "bg-amber-500"}>
-                                {order.isPaid ? "Paid" : "Credit / Unpaid"}
-                              </Badge>
-                              {!order.isPaid && (
+                              <span className="font-medium">Order #{order.id}{order.invoiceId ? ` (Inv #${order.invoiceId})` : ""}</span>
+                              {isCancelledOrder ? (
+                                <Badge variant="destructive" className="bg-red-600 text-white">Cancelled</Badge>
+                              ) : (
+                                <Badge variant={order.isPaid ? "default" : "secondary"} className={order.isPaid ? "bg-green-500" : "bg-amber-500"}>
+                                  {order.isPaid ? "Paid" : "Credit / Unpaid"}
+                                </Badge>
+                              )}
+                              {!isCancelledOrder && !order.isPaid && (
                                 <>
                                   {canPayInvoice && (
                                   <Button
@@ -6053,13 +6198,33 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   )}
                                 </>
                               )}
-                              <Badge variant="outline" className={order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500"}>
-                                {order.isActive ? "Active" : "Inactive"}
+                              {!isCancelledOrder && canCancelInvoice && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 px-2 text-xs border-red-600 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                  onClick={() => {
+                                    setCancelOrderTarget(order)
+                                    setCancelReason("")
+                                    setCancelReleaseInvoiceNo(true)
+                                  }}
+                                >
+                                  Cancel Invoice
+                                </Button>
+                              )}
+                              <Badge variant="outline" className={isCancelledOrder ? "border-red-500 text-red-500" : (order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500")}>
+                                {isCancelledOrder ? "Cancelled" : (order.isActive ? "Active" : "Inactive")}
                               </Badge>
                             </div>
                             <div className="text-sm text-muted-foreground mt-1">
                               Order Date: {formatDate(order.orderDate)} | Package: {order.packageStart} to {order.packageEnd}
                             </div>
+                            {isCancelledOrder && order.cancelNote && (
+                              <div className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
+                                {order.cancelNote}
+                              </div>
+                            )}
                           </div>
                           <div className="text-right">
                             <div className="font-bold text-lg">{formatPrice(order.totalAmount)}</div>

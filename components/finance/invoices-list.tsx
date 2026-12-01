@@ -15,7 +15,11 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { useAuth } from "@/contexts/AuthContext"
 import { apiRequest } from "@/lib/api"
 import { toast } from "react-hot-toast"
 
@@ -58,8 +62,11 @@ function PrintableInvoice({
     const cleaned = String(name || "").trim().toLowerCase()
     return cleaned === "taxes & vat" || cleaned === "tax & vat" || cleaned === "vat" || cleaned === "tax" || cleaned === "taxes" || /^taxes\s*&\s*vat/i.test(cleaned)
   }
+  const isCancelAuditLine = (item: any) => {
+    return String(item?.referenceId || "").trim().toUpperCase() === "CANCELLED" || /^cancelled:/i.test(String(item?.itemName || "").trim())
+  }
   const actualOrderItems = Array.isArray(invoice?.items)
-    ? invoice.items.filter((item: any) => !isTaxDetailLine(item?.itemName))
+    ? invoice.items.filter((item: any) => !isTaxDetailLine(item?.itemName) && !isCancelAuditLine(item))
     : []
   const hasConfiguredPackageItems = Array.isArray(invoice?.packageItems) && invoice.packageItems.length > 0
   const configuredByReference = new Map((invoice?.packageItems || []).filter((item: any) => item.referenceId).map((item: any) => [String(item.referenceId).trim().toUpperCase(), item]))
@@ -78,10 +85,11 @@ function PrintableInvoice({
     ? actualOrderItems.map((item: any) => {
         const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
         const configured: any = refKey ? configuredByReference.get(refKey) : null
+        const isExtraAdjustment = refKey === "ADJUSTMENT" || (hasConfiguredPackageItems && !configured && !refKey && Number(item.itemPrice || 0) > 0)
         return {
           ...item,
-          isTaxable: configured ? (configured.isTaxable !== false && configured.IsTaxable !== false) : (item.isTaxable !== false),
-          isTscApplicable: configured ? (configured.isTscApplicable === true || configured.IsExcisable === true) : (item.isTscApplicable === true || (Number(item.itemPrice || 0) > 0 && /internet/i.test(String(item.itemName || "")))),
+          isTaxable: isExtraAdjustment ? false : (configured ? (configured.isTaxable !== false && configured.IsTaxable !== false) : (item.isTaxable !== false)),
+          isTscApplicable: isExtraAdjustment ? false : (configured ? (configured.isTscApplicable === true || configured.IsExcisable === true) : (item.isTscApplicable === true || (Number(item.itemPrice || 0) > 0 && /internet/i.test(String(item.itemName || ""))))),
         }
       })
     : hasConfiguredPackageItems
@@ -402,8 +410,17 @@ function PrintableReceipt({
 }
 
 export function InvoicesList() {
+  const { user, hasPermission } = useAuth()
+  const currentRoleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
+  const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
+
   const [loading, setLoading] = useState(true)
   const [invoices, setInvoices] = useState<any[]>([])
+  const [cancelTargetInvoice, setCancelTargetInvoice] = useState<any | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
+  const [cancelReleaseInvoiceNo, setCancelReleaseInvoiceNo] = useState(true)
+  const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [status, setStatus] = useState("all")
@@ -797,6 +814,7 @@ export function InvoicesList() {
               <SelectItem value="paid">Paid</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="overdue">Overdue</SelectItem>
+              <SelectItem value="cancelled">Cancelled</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -849,7 +867,18 @@ export function InvoicesList() {
                   <td className="p-4 text-sm text-foreground/80">{invoice.packageName}</td>
                   <td className="p-4 text-sm font-semibold text-foreground">{formatNpr(invoice.amount)}</td>
                   <td className="p-4">
-                    <StatusBadge status={invoice.status as any} />
+                    {invoice.status === "cancelled" || invoice.isCancelled ? (
+                      <div className="space-y-1">
+                        <Badge variant="destructive" className="bg-red-600 text-white">Cancelled</Badge>
+                        {invoice.cancelNote && (
+                          <div className="max-w-[200px] truncate text-[11px] text-red-600 dark:text-red-400" title={invoice.cancelNote}>
+                            {invoice.cancelNote}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <StatusBadge status={invoice.status as any} />
+                    )}
                   </td>
                   <td className="p-4 text-sm font-medium text-foreground">{invoice.paymentMethod ? getDisplayPaymentMethod(invoice.paymentMethod) : "—"}</td>
                   <td className="p-4 text-sm">
@@ -912,7 +941,7 @@ export function InvoicesList() {
                             )}
                           </>
                         )}
-                        {invoice.status !== "paid" && (
+                        {invoice.status !== "paid" && invoice.status !== "cancelled" && !invoice.isCancelled && (
                           <>
                             <DropdownMenuSeparator className="bg-border" />
                             <DropdownMenuItem 
@@ -942,6 +971,22 @@ export function InvoicesList() {
                             >
                               <CheckCircle2 className="h-4 w-4" />
                               Mark as paid
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                        {invoice.status !== "cancelled" && !invoice.isCancelled && canCancelInvoice && (
+                          <>
+                            <DropdownMenuSeparator className="bg-border" />
+                            <DropdownMenuItem
+                              className="text-red-600 focus:text-red-600 focus:bg-red-50 dark:focus:bg-red-950 cursor-pointer flex items-center gap-2"
+                              onClick={() => {
+                                setCancelTargetInvoice(invoice)
+                                setCancelReason("")
+                                setCancelReleaseInvoiceNo(true)
+                              }}
+                            >
+                              <X className="h-4 w-4" />
+                              Cancel Invoice
                             </DropdownMenuItem>
                           </>
                         )}
@@ -1435,6 +1480,131 @@ export function InvoicesList() {
               tscPercentage={tscPercentage} 
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Cancel Invoice Confirmation Modal */}
+      <Dialog
+        open={Boolean(cancelTargetInvoice)}
+        onOpenChange={(open) => {
+          if (!open && !cancelSubmitting) {
+            setCancelTargetInvoice(null)
+            setCancelReason("")
+            setCancelReleaseInvoiceNo(true)
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="h-5 w-5" />
+              Cancel Invoice {cancelTargetInvoice?.invoiceId}
+            </DialogTitle>
+            <DialogDescription>
+              Confirm cancelling this invoice. This will mark the invoice cancelled and reverse the customer&apos;s subscription expiration date back to the previous expiry date.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm space-y-1">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Customer:</span>
+                <span className="font-medium">{cancelTargetInvoice?.customer}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Order #:</span>
+                <span className="font-mono font-medium">{cancelTargetInvoice?.id}</span>
+              </div>
+              {cancelTargetInvoice?.rawInvoiceId && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Invoice Number:</span>
+                  <span className="font-mono font-semibold">{cancelTargetInvoice.rawInvoiceId}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Amount:</span>
+                <span className="font-mono font-semibold">{formatNpr(cancelTargetInvoice?.amount || 0)}</span>
+              </div>
+            </div>
+
+            {cancelTargetInvoice?.rawInvoiceId && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 p-3">
+                <div className="flex items-start gap-2.5">
+                  <Checkbox
+                    id="invoices-cancel-release-inv"
+                    checked={cancelReleaseInvoiceNo}
+                    onCheckedChange={(checked) => setCancelReleaseInvoiceNo(Boolean(checked))}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-1">
+                    <label htmlFor="invoices-cancel-release-inv" className="text-sm font-semibold cursor-pointer">
+                      Free / Release Invoice Number #{cancelTargetInvoice.rawInvoiceId} for reuse
+                    </label>
+                    <p className="text-xs text-muted-foreground">
+                      {cancelReleaseInvoiceNo
+                        ? "Invoice number will be freed so the branch can reuse it on the next recharge."
+                        : "Invoice number will stay voided/cancelled and cannot be reused in this fiscal year."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="invoices-cancel-reason">Cancellation Reason</Label>
+              <Input
+                id="invoices-cancel-reason"
+                placeholder="e.g. Wrong package / duplicate entry"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                disabled={cancelSubmitting}
+              />
+            </div>
+
+            <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-2.5 text-xs text-red-700 dark:text-red-300">
+              Customer&apos;s subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS.
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancelSubmitting}
+              onClick={() => setCancelTargetInvoice(null)}
+            >
+              Keep Invoice
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={cancelSubmitting}
+              onClick={async () => {
+                if (!cancelTargetInvoice) return
+                try {
+                  setCancelSubmitting(true)
+                  const res = await apiRequest(`/billing/orders/${cancelTargetInvoice.id}/cancel`, {
+                    method: "POST",
+                    body: JSON.stringify({
+                      reason: cancelReason.trim() || "Cancelled by administrator",
+                      releaseInvoiceNumber: cancelReleaseInvoiceNo,
+                    }),
+                  })
+                  const freedMsg = res?.releasedInvoiceNumber ? ` (Invoice #${res.releasedInvoiceNumber} freed for reuse)` : ""
+                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}`)
+                  setCancelTargetInvoice(null)
+                  setCancelReason("")
+                  setCancelReleaseInvoiceNo(true)
+                  fetchInvoices()
+                } catch (err: any) {
+                  toast.error(err?.message || "Failed to cancel invoice")
+                } finally {
+                  setCancelSubmitting(false)
+                }
+              }}
+            >
+              {cancelSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
+              Confirm Cancel Invoice
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </CardContainer>

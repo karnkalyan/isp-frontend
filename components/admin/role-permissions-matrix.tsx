@@ -375,6 +375,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "* Disable Remove Invoice Detail Rows", perms: ["finance_disable_remove_invoice_rows"], danger: true },
       { label: "Adjust Amount", perms: ["finance_adjust_amount"] },
       { label: "Approve Unpaid Invoice for Payment Gateway", perms: ["finance_approve_for_gateway"] },
+      { label: "Cancel Invoice (Reverse Expiry & Free Invoice Number)", perms: ["finance_cancel_invoice"], danger: true },
       { label: "Add Payouts", perms: ["finance_add_payouts"] },
       { label: "Approve Payouts", perms: ["finance_approve_payouts"] },
       { label: "Delete Payouts", perms: ["finance_delete_payouts"] },
