@@ -138,15 +138,19 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
         }
     }
 
-    if (!latestSub) {
+    const hasSubscribedPackage = Boolean(customer?.subscribedPkg?.id || customer?.subscribedPkgId || customer?.assignedPkg)
+
+    if (!latestSub && !hasSubscribedPackage && !canSetExpiryDate) {
         return (
             <div className="flex flex-col items-center justify-center p-12 text-center border-2 border-dashed rounded-xl bg-slate-50 dark:bg-slate-900">
                 <AlertCircle className="h-12 w-12 text-slate-300 mb-4" />
                 <h3 className="text-lg font-medium">No Active Subscription</h3>
-                <p className="text-muted-foreground">This customer doesn't have an active subscription yet.</p>
+                <p className="text-muted-foreground">This customer doesn&apos;t have an active subscription yet.</p>
             </div>
         )
     }
+
+    const canShowGraceButton = !latestSub || (new Date(latestSub.planEnd) <= new Date() && Number(latestSub.graceDaysBalance || 0) === 0)
 
     return (
         <div className="space-y-6">
@@ -155,19 +159,20 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                 <CardContainer title="Subscription Controls" className="md:col-span-2">
                     <div className="flex items-center justify-between p-4 mb-6 rounded-xl bg-slate-50 dark:bg-slate-800 border">
                         <div className="flex items-center gap-4">
-                            <div className={`p-3 rounded-full ${latestSub.isPaused ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600'}`}>
-                                {latestSub.isPaused ? <Play className="h-6 w-6" /> : <Pause className="h-6 w-6" />}
+                            <div className={`p-3 rounded-full ${!latestSub ? 'bg-slate-200 text-slate-600' : (latestSub.isPaused ? 'bg-amber-100 text-amber-600' : 'bg-emerald-100 text-emerald-600')}`}>
+                                {!latestSub ? <AlertCircle className="h-6 w-6" /> : (latestSub.isPaused ? <Play className="h-6 w-6" /> : <Pause className="h-6 w-6" />)}
                             </div>
                             <div>
                                 <div className="text-sm text-muted-foreground uppercase tracking-wider font-semibold">Current State</div>
                                 <div className="text-xl font-bold flex items-center gap-2">
-                                    {latestSub.isPaused ? "Paused" : "Active"}
-                                    <Badge variant={latestSub.isPaused ? "warning" : "success"}>
-                                        {latestSub.isTrial ? "TRIAL" : "PREPAID"}
+                                    {!latestSub ? "No Active Subscription" : (!latestSub.isActive ? "Inactive / Expired" : (latestSub.isPaused ? "Paused" : "Active"))}
+                                    <Badge variant={!latestSub || !latestSub.isActive ? "secondary" : (latestSub.isPaused ? "warning" : "success")}>
+                                        {!latestSub ? "NOT SET" : (latestSub.isTrial ? "TRIAL" : "PREPAID")}
                                     </Badge>
                                 </div>
                             </div>
                         </div>
+                        {latestSub && (
                         <Button 
                             variant={latestSub.isPaused ? "default" : "outline"}
                             size="lg"
@@ -178,6 +183,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                             {latestSub.isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
                             {latestSub.isPaused ? "Resume Service" : "Pause Service"}
                         </Button>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 h-full">
@@ -271,14 +277,14 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                        {new Date(latestSub.planEnd) <= new Date() && Number(latestSub.graceDaysBalance || 0) === 0 && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("grace")}><Clock className="h-5 w-5 text-amber-500" />Grace Period</Button>}
+                        {canShowGraceButton && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("grace")}><Clock className="h-5 w-5 text-amber-500" />Grace Period</Button>}
                         <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("compensation")}><CalendarDays className="h-5 w-5 text-emerald-500" />Extend Subscription</Button>
                         {canSetExpiryDate && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed border-indigo-400" onClick={() => openExtendDialog("admin_set_expiry")}><Calendar className="h-5 w-5 text-indigo-500" />Set Expiry Date</Button>}
                     </div>
                 </CardContainer>
 
                 {/* Quick Stats Card */}
-                {!controlsOnly && <div className="space-y-6">
+                {!controlsOnly && latestSub && <div className="space-y-6">
                     <CardContainer title="Plan Details">
                         <div className="space-y-4">
                             <div className="flex items-center justify-between">
