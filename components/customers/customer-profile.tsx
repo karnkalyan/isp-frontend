@@ -5542,7 +5542,20 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     </div>
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">Framed IP:</span>
-                      <span className="font-medium font-mono">{framedIp}</span>
+                      {framedIp && framedIp !== 'N/A' ? (
+                        <a
+                          href={`http://${framedIp}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium font-mono text-blue-600 hover:underline dark:text-blue-400"
+                          title={`Open http://${framedIp} in new tab`}
+                        >
+                          {framedIp}
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : (
+                        <span className="font-medium font-mono">N/A</span>
+                      )}
                     </div>
                     <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                       <span className="text-muted-foreground">Online Duration:</span>
@@ -7088,7 +7101,22 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           return (
                             <tr key={session.acctsessionid || idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                               <td className="py-2 px-3 font-mono text-xs">{session.username}</td>
-                              <td className="py-2 px-3 font-mono text-xs">{session.framedipaddress || "N/A"}</td>
+                              <td className="py-2 px-3 font-mono text-xs">
+                                {session.framedipaddress && session.framedipaddress !== "N/A" ? (
+                                  <a
+                                    href={`http://${session.framedipaddress}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
+                                    title={`Open http://${session.framedipaddress} in new tab`}
+                                  >
+                                    {session.framedipaddress}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ) : (
+                                  "N/A"
+                                )}
+                              </td>
                               <td className="py-2 px-3 font-mono text-xs">{session.nasipaddress || "N/A"}</td>
                               <td className="py-2 px-3 text-xs">
                                 {session.acctstarttime ? new Date(session.acctstarttime).toLocaleString() : "N/A"}
@@ -7244,7 +7272,22 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               </div>
                             </td>
                             <td className="py-2 px-3 font-mono text-xs">{log.calledId || "N/A"}</td>
-                            <td className="py-2 px-3 font-mono text-xs">{log.framedIp || "N/A"}</td>
+                            <td className="py-2 px-3 font-mono text-xs">
+                              {log.framedIp && log.framedIp !== "N/A" ? (
+                                <a
+                                  href={`http://${log.framedIp}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
+                                  title={`Open http://${log.framedIp} in new tab`}
+                                >
+                                  {log.framedIp}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              ) : (
+                                "N/A"
+                              )}
+                            </td>
                             <td className="py-2 px-3 font-mono text-xs">{log.nasIp || "N/A"}</td>
                             <td className="py-2 px-3 font-mono text-xs">{log.nasPort || "N/A"}</td>
                             <td className="py-2 px-3">
