@@ -61,9 +61,17 @@ function PrintableInvoice({
   const actualOrderItems = Array.isArray(invoice?.items)
     ? invoice.items.filter((item: any) => !isTaxDetailLine(item?.itemName))
     : []
-  const hasActualOrderItems = actualOrderItems.length > 0
   const hasConfiguredPackageItems = Array.isArray(invoice?.packageItems) && invoice.packageItems.length > 0
   const configuredByReference = new Map((invoice?.packageItems || []).filter((item: any) => item.referenceId).map((item: any) => [String(item.referenceId).trim().toUpperCase(), item]))
+  const isLegacySinglePackageRow =
+    actualOrderItems.length === 1 &&
+    hasConfiguredPackageItems &&
+    !(actualOrderItems[0]?.referenceId && configuredByReference.has(String(actualOrderItems[0].referenceId).trim().toUpperCase())) &&
+    (
+      (invoice?.packagePrice?.referenceId && String(actualOrderItems[0]?.referenceId || "").trim().toUpperCase() === String(invoice.packagePrice.referenceId).trim().toUpperCase()) ||
+      (invoice?.packageName && String(actualOrderItems[0]?.itemName || "").trim().toLowerCase() === String(invoice.packageName).trim().toLowerCase())
+    )
+  const hasActualOrderItems = actualOrderItems.length > 0 && !isLegacySinglePackageRow
   const items = invoice?.isTrialInvoice
     ? [{ itemName: invoice?.packageName || "Trial Package", description: "Trial subscription", referenceId: null, itemPrice: 0, isTaxable: false, isTscApplicable: false }]
     : hasActualOrderItems

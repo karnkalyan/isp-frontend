@@ -3762,7 +3762,16 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     return cleaned === "taxes & vat" || cleaned === "tax & vat" || cleaned === "vat" || cleaned === "tax" || cleaned === "taxes" || /^taxes\s*&\s*vat/i.test(cleaned)
   }
   const latestOrderNonTaxItems = (latestOrder?.items || []).filter((item) => !isTaxDetailLine(item.itemName))
-  const billingPackageItems = latestOrderNonTaxItems.length > 0
+  const latestConfiguredRefs = new Set((latestOrder?.packageItems || []).filter(i => i.referenceId).map(i => String(i.referenceId).trim().toUpperCase()))
+  const isLatestOrderLegacySummary =
+    latestOrderNonTaxItems.length === 1 &&
+    Boolean(latestOrder?.packageItems?.length) &&
+    !(latestOrderNonTaxItems[0].referenceId && latestConfiguredRefs.has(String(latestOrderNonTaxItems[0].referenceId).trim().toUpperCase())) &&
+    (
+      (latestOrder?.packagePrice?.referenceId && String(latestOrderNonTaxItems[0].referenceId || "").trim().toUpperCase() === String(latestOrder.packagePrice.referenceId).trim().toUpperCase()) ||
+      (latestOrder?.packagePrice?.packageName && String(latestOrderNonTaxItems[0].itemName || "").trim().toLowerCase() === String(latestOrder.packagePrice.packageName).trim().toLowerCase())
+    )
+  const billingPackageItems = latestOrderNonTaxItems.length > 0 && !isLatestOrderLegacySummary
     ? latestOrderNonTaxItems.map((item) => ({
         name: item.itemName,
         referenceId: item.referenceId || "N/A",
@@ -5757,6 +5766,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     const configuredByReference = new Map(configuredItems.filter(item => item.referenceId).map(item => [String(item.referenceId).trim().toUpperCase(), item]))
                     const configuredByName = new Map(configuredItems.filter(item => item.name).map(item => [String(item.name).trim().toLowerCase(), item]))
                     const actualNonTaxItems = (order.items || []).filter((item: any) => !isTaxDetailLine(item.itemName))
+                    const isLegacySinglePackageRow =
+                      actualNonTaxItems.length === 1 &&
+                      configuredItems.length > 0 &&
+                      !(actualNonTaxItems[0].referenceId && configuredByReference.has(String(actualNonTaxItems[0].referenceId).trim().toUpperCase())) &&
+                      (
+                        (order.packagePrice?.referenceId && String(actualNonTaxItems[0].referenceId || "").trim().toUpperCase() === String(order.packagePrice.referenceId).trim().toUpperCase()) ||
+                        (order.packagePrice?.packageName && String(actualNonTaxItems[0].itemName || "").trim().toLowerCase() === String(order.packagePrice.packageName).trim().toLowerCase())
+                      )
                     const parseItemQtyAndRate = (rawName: string, rawTotal: number, fallbackQty = 1, fallbackUnitPrice?: number) => {
                       const totalNum = Number(rawTotal || 0)
                       const dwMatch = String(rawName || "").match(/\(\s*([0-9]+(?:\.[0-9]+)?)\s*m\s*(?:x|×|@\s*Rs\.?)\s*([0-9]+(?:\.[0-9]+)?)/i)
@@ -5786,7 +5803,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           isTaxable: false,
                           isTscApplicable: false,
                         }]
-                      : actualNonTaxItems.length > 0
+                      : actualNonTaxItems.length > 0 && !isLegacySinglePackageRow
                       ? actualNonTaxItems.map((item: any, idx: number) => {
                           const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
                           const nameLower = String(item.itemName || "").trim().toLowerCase()
@@ -5921,7 +5938,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                     {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
                                   </Button>
                                   )}
-                                  {canAdjustInvoice && (hasTotalMismatch || needsDropWireSync) && (
+                                  {canAdjustInvoice && (hasTotalMismatch || needsDropWireSync || isLegacySinglePackageRow) && (
                                   <Button
                                     type="button"
                                     size="sm"
