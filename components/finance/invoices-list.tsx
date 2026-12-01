@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Switch } from "@/components/ui/switch"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/contexts/AuthContext"
@@ -1514,40 +1514,40 @@ export function InvoicesList() {
                 <span className="text-muted-foreground">Order #:</span>
                 <span className="font-mono font-medium">{cancelTargetInvoice?.id}</span>
               </div>
-              {cancelTargetInvoice?.rawInvoiceId && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Invoice Number:</span>
-                  <span className="font-mono font-semibold">{cancelTargetInvoice.rawInvoiceId}</span>
-                </div>
-              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Used Invoice Number:</span>
+                <span className="font-mono font-semibold">
+                  {cancelTargetInvoice?.rawInvoiceId ? `#${cancelTargetInvoice.rawInvoiceId}` : "Not assigned"}
+                </span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Amount:</span>
                 <span className="font-mono font-semibold">{formatNpr(cancelTargetInvoice?.amount || 0)}</span>
               </div>
             </div>
 
-            {cancelTargetInvoice?.rawInvoiceId && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 p-3">
-                <div className="flex items-start gap-2.5">
-                  <Checkbox
-                    id="invoices-cancel-release-inv"
-                    checked={cancelReleaseInvoiceNo}
-                    onCheckedChange={(checked) => setCancelReleaseInvoiceNo(Boolean(checked))}
-                    className="mt-0.5"
-                  />
-                  <div className="space-y-1">
-                    <label htmlFor="invoices-cancel-release-inv" className="text-sm font-semibold cursor-pointer">
-                      Free / Release Invoice Number #{cancelTargetInvoice.rawInvoiceId} for reuse
-                    </label>
-                    <p className="text-xs text-muted-foreground">
-                      {cancelReleaseInvoiceNo
-                        ? "Invoice number will be freed so the branch can reuse it on the next recharge."
-                        : "Invoice number will stay voided/cancelled and cannot be reused in this fiscal year."}
-                    </p>
-                  </div>
+            <div className={`rounded-lg border p-3 space-y-1.5 ${cancelTargetInvoice?.rawInvoiceId ? "border-amber-300 bg-amber-50/70 dark:bg-amber-950/20" : "border-border bg-muted/30"}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="invoices-cancel-release-inv" className="text-sm font-semibold cursor-pointer">
+                    Free Invoice Number for Reuse
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    {cancelTargetInvoice?.rawInvoiceId
+                      ? (cancelReleaseInvoiceNo
+                          ? `ON: Invoice #${cancelTargetInvoice.rawInvoiceId} will be freed so the branch can reuse it on the next recharge.`
+                          : `OFF: Invoice #${cancelTargetInvoice.rawInvoiceId} will stay voided/locked and cannot be reused in this fiscal year.`)
+                      : "No branch invoice number was assigned to this credit/unpaid order."}
+                  </p>
                 </div>
+                <Switch
+                  id="invoices-cancel-release-inv"
+                  checked={Boolean(cancelTargetInvoice?.rawInvoiceId) && cancelReleaseInvoiceNo}
+                  disabled={!cancelTargetInvoice?.rawInvoiceId || cancelSubmitting}
+                  onCheckedChange={(checked) => setCancelReleaseInvoiceNo(Boolean(checked))}
+                />
               </div>
-            )}
+            </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="invoices-cancel-reason">Cancellation Reason</Label>

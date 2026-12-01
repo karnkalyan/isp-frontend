@@ -4702,12 +4702,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 <span className="text-muted-foreground">Order #:</span>
                 <span className="font-mono font-medium">{cancelOrderTarget?.id}</span>
               </div>
-              {cancelOrderTarget?.invoiceId && (
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Invoice Number:</span>
-                  <span className="font-mono font-semibold">{cancelOrderTarget.invoiceId}</span>
-                </div>
-              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Used Invoice Number:</span>
+                <span className="font-mono font-semibold">
+                  {cancelOrderTarget?.invoiceId ? `#${cancelOrderTarget.invoiceId}` : "Not assigned"}
+                </span>
+              </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Amount:</span>
                 <span className="font-mono font-semibold">{formatPrice(cancelOrderTarget?.totalAmount || 0)}</span>
@@ -4718,28 +4718,28 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </div>
             </div>
 
-            {cancelOrderTarget?.invoiceId && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 p-3 space-y-2">
-                <div className="flex items-start gap-2.5">
-                  <Checkbox
-                    id="profile-cancel-release-inv"
-                    checked={cancelReleaseInvoiceNo}
-                    onCheckedChange={(checked) => setCancelReleaseInvoiceNo(Boolean(checked))}
-                    className="mt-0.5"
-                  />
-                  <div className="space-y-1">
-                    <label htmlFor="profile-cancel-release-inv" className="text-sm font-semibold cursor-pointer">
-                      Free / Release Invoice Number #{cancelOrderTarget.invoiceId} for reuse
-                    </label>
-                    <p className="text-xs text-muted-foreground">
-                      {cancelReleaseInvoiceNo
-                        ? "Invoice number will be freed so the branch can reuse it on the next recharge."
-                        : "Invoice number will stay voided/cancelled and cannot be reused in this fiscal year."}
-                    </p>
-                  </div>
+            <div className={`rounded-lg border p-3 space-y-1.5 ${cancelOrderTarget?.invoiceId ? "border-amber-300 bg-amber-50/70 dark:bg-amber-950/20" : "border-border bg-muted/30"}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Label htmlFor="profile-cancel-release-inv" className="text-sm font-semibold cursor-pointer">
+                    Free Invoice Number for Reuse
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    {cancelOrderTarget?.invoiceId
+                      ? (cancelReleaseInvoiceNo
+                          ? `ON: Invoice #${cancelOrderTarget.invoiceId} will be freed so the branch can reuse it on the next recharge.`
+                          : `OFF: Invoice #${cancelOrderTarget.invoiceId} will stay voided/locked and cannot be reused in this fiscal year.`)
+                      : "No branch invoice number was assigned to this credit/unpaid order."}
+                  </p>
                 </div>
+                <Switch
+                  id="profile-cancel-release-inv"
+                  checked={Boolean(cancelOrderTarget?.invoiceId) && cancelReleaseInvoiceNo}
+                  disabled={!cancelOrderTarget?.invoiceId || cancelSubmitting}
+                  onCheckedChange={(checked) => setCancelReleaseInvoiceNo(Boolean(checked))}
+                />
               </div>
-            )}
+            </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="profile-cancel-reason">Cancellation Reason</Label>
