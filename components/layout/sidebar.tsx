@@ -362,6 +362,17 @@ const menuCategories: MenuCategory[] = [
           { title: "Branch Requests", href: "/finance/requests", permission: "nav_finance_requests" },
         ],
       },
+      {
+        title: "Wallet & Transfers",
+        icon: Coins,
+        permission: ["nav_finance_company_wallet", "nav_finance_org_wallet", "nav_finance_branch_wallet", "nav_finance_wallet_transactions"],
+        submenu: [
+          { title: "Company Wallet", href: "/finance/wallet/company", permission: "nav_finance_company_wallet" },
+          { title: "Organization Wallets", href: "/finance/wallet/organizations", permission: "nav_finance_org_wallet" },
+          { title: "Branch Transfers", href: "/finance/wallet/branches", permission: "nav_finance_branch_wallet" },
+          { title: "Wallet Transactions", href: "/finance/wallet/transactions", permission: "nav_finance_wallet_transactions" },
+        ],
+      },
     ],
   },
   {

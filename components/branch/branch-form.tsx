@@ -64,6 +64,7 @@ type Branch = {
     isActive: boolean
     infraShareDeviceRequired: boolean
     receiptRequired: boolean
+    invoiceNumberRequired?: boolean
     smsEnabled: boolean
     smsUseParentProvider: boolean
     smsProviderCode?: string | null
@@ -152,6 +153,7 @@ export default function BranchForm() {
         parentId: "none",
         infraShareDeviceRequired: false,
         receiptRequired: false,
+        invoiceNumberRequired: true,
         smsEnabled: true,
         smsUseParentProvider: true,
         smsProviderCode: "",
@@ -268,6 +270,7 @@ export default function BranchForm() {
             parentId: formData.parentId !== "none" ? formData.parentId : null,
             infraShareDeviceRequired: formData.infraShareDeviceRequired,
             receiptRequired: formData.receiptRequired,
+            invoiceNumberRequired: formData.invoiceNumberRequired,
             smsEnabled: formData.smsEnabled,
             smsUseParentProvider: formData.smsUseParentProvider,
             smsProviderCode: formData.smsProviderCode || null,
@@ -317,6 +320,7 @@ export default function BranchForm() {
             parentId: branch.parent?.id ? String(branch.parent.id) : (branch.parentId ? String(branch.parentId) : "none"),
             infraShareDeviceRequired: branch.infraShareDeviceRequired === true,
             receiptRequired: branch.receiptRequired === true,
+            invoiceNumberRequired: branch.invoiceNumberRequired !== false,
             smsEnabled: branch.smsEnabled !== false,
             smsUseParentProvider: branch.smsUseParentProvider !== false,
             smsProviderCode: branch.smsProviderCode || ""
@@ -407,6 +411,7 @@ export default function BranchForm() {
             parentId: isGlobalAdmin ? "none" : (user?.branchId ? String(user.branchId) : "none"),
             infraShareDeviceRequired: false,
             receiptRequired: false,
+            invoiceNumberRequired: true,
             smsEnabled: true,
             smsUseParentProvider: true,
             smsProviderCode: "",
@@ -771,6 +776,19 @@ export default function BranchForm() {
                                         <p className="text-xs text-muted-foreground">Enable/Disable branch location</p>
                                     </div>
                                     <Switch checked={isActive} onCheckedChange={setIsActive} className="data-[state=checked]:bg-emerald-600" />
+                                </div>
+                                <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                    <div className="pr-3">
+                                        <h4 className="text-sm font-semibold dark:text-white">Invoice Number Required</h4>
+                                        <p className="text-xs text-muted-foreground">
+                                            Require &amp; validate invoice numbers during recharge/renew. If enabled on a parent Organization, it applies to all its sub-branches automatically; if disabled on the parent, individual sub-branches can still enable it.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={formData.invoiceNumberRequired}
+                                        onCheckedChange={(checked) => setFormData({ ...formData, invoiceNumberRequired: checked })}
+                                        className="data-[state=checked]:bg-blue-600"
+                                    />
                                 </div>
                             </div>
                         </div>

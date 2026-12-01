@@ -226,6 +226,15 @@ const SIDEBAR_PERMISSION_TREE: SidebarSectionGroup[] = [
           { label: "Branch Requests", perms: ["nav_finance_requests"] },
         ],
       },
+      {
+        title: "Wallet & Transfers",
+        items: [
+          { label: "Company Wallet", perms: ["nav_finance_company_wallet"] },
+          { label: "Organization Wallets", perms: ["nav_finance_org_wallet"] },
+          { label: "Branch Transfers", perms: ["nav_finance_branch_wallet"] },
+          { label: "Wallet Transactions", perms: ["nav_finance_wallet_transactions"] },
+        ],
+      },
     ],
   },
   {
