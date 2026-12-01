@@ -2758,7 +2758,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         body: JSON.stringify({ username, macAddress: normalizedMac, bind })
       })
       toast.success(response?.message || `MAC bound to ${username}`)
-      await fetchRadiusAuthLogs()
+      await Promise.all([fetchRadiusAuthLogs(), fetchCustomerData()])
     } catch (error: any) {
       toast.error(error?.message || `Failed to ${bind ? "bind" : "unbind"} MAC in RADIUS`)
     } finally {
