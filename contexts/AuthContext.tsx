@@ -133,8 +133,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (permission: string) => {
       if (!permission) return true;
       if (isSystemAdmin) return true;
-      if (!user?.role?.permissions) return false;
-      return user.role.permissions.some((p) => p.name === permission);
+      const permList = (user as any)?.effectivePermissions ?? user?.role?.permissions;
+      if (!Array.isArray(permList)) return false;
+      return permList.some((p: any) => p?.name === permission);
     },
     [user, isSystemAdmin]
   );

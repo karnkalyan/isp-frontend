@@ -65,6 +65,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     }, [user])
 
     const canSetExpiryDate = isGlobalAdmin || hasPermission("sub_set_expiry_date")
+    const canExtendSubscription = isGlobalAdmin || hasPermission("sub_extend_subscription")
 
     React.useEffect(() => {
         if (latestSub?.isTrial) {
@@ -147,7 +148,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
 
     const hasSubscribedPackage = Boolean(customer?.subscribedPkg?.id || customer?.subscribedPkgId || customer?.assignedPkg)
 
-    if (!latestSub && !hasSubscribedPackage && !canSetExpiryDate) {
+    if (!latestSub && !hasSubscribedPackage && !canSetExpiryDate && !canExtendSubscription) {
         return (
             <div className="flex flex-col items-center justify-center p-12 text-center border-2 border-dashed rounded-xl bg-slate-50 dark:bg-slate-900">
                 <AlertCircle className="h-12 w-12 text-slate-300 mb-4" />
@@ -288,7 +289,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                             </DialogContent>
                         </Dialog>
                         {canShowGraceButton && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("grace")}><Clock className="h-5 w-5 text-amber-500" />Grace Period</Button>}
-                        <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("compensation")}><CalendarDays className="h-5 w-5 text-emerald-500" />Extend Subscription</Button>
+                        {canExtendSubscription && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("compensation")}><CalendarDays className="h-5 w-5 text-emerald-500" />Extend Subscription</Button>}
                         {canSetExpiryDate && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed border-indigo-400" onClick={() => openExtendDialog("admin_set_expiry")}><Calendar className="h-5 w-5 text-indigo-500" />Set Expiry Date</Button>}
                     </div>
                 </CardContainer>

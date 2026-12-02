@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Search, Save, Loader2, Shield, AlertCircle, CheckSquare, Square, SlidersHorizontal, LayoutList } from "lucide-react"
+import { Search, Save, Loader2, Shield, AlertCircle, CheckSquare, Square, SlidersHorizontal, LayoutList, RotateCcw } from "lucide-react"
 import { motion } from "framer-motion"
 import { apiRequest } from "@/lib/api"
 import { toast } from "react-hot-toast"
@@ -353,6 +353,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Normal Grace Period", perms: ["sub_normal_grace"] },
       { label: "Grace Top Up", perms: ["sub_grace_topup"] },
       { label: "Revert Subscription / Cancel Invoice", perms: ["sub_revert_cancel_invoice"] },
+      { label: "Extend Subscription (Show Extend Button)", perms: ["sub_extend_subscription"] },
       { label: "Add Bonus Days", perms: ["sub_add_bonus_days"] },
       { label: "Set Subscription Expiry Date", perms: ["sub_set_expiry_date"] },
       { label: "Hold / Resume Subscription", perms: ["sub_hold_resume"] },
@@ -386,17 +387,28 @@ const SPECIAL_PERMISSION_GROUPS: {
   },
 ]
 
-interface RolePermissionsMatrixProps {
-  selectedRoleId: number | null
+interface SelectedUserTarget {
+  id: number | string
+  name: string
+  roleName?: string
 }
 
-export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixProps) {
+interface RolePermissionsMatrixProps {
+  selectedRoleId?: number | null
+  selectedUser?: SelectedUserTarget | null
+  onSaved?: () => void
+}
+
+export function RolePermissionsMatrix({ selectedRoleId = null, selectedUser = null, onSaved }: RolePermissionsMatrixProps) {
   const { defaultReadPermissions, refreshUser } = useAuth()
+  const isUserMode = Boolean(selectedUser?.id)
+  const hasSelection = isUserMode || Boolean(selectedRoleId)
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedTab, setSelectedTab] = useState("all")
   const [isDarkMode, setIsDarkMode] = useState(true)
   const [permissions, setPermissions] = useState<PermissionCategory[]>([])
   const [rolePermissions, setRolePermissions] = useState<number[]>([])
+  const [baseRolePermissionIds, setBaseRolePermissionIds] = useState<number[]>([])
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [roleName, setRoleName] = useState<string>("")
@@ -452,10 +464,11 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
     }
   }
 
-  // Fetch role permissions when role is selected
-  const fetchRolePermissions = async () => {
-    if (!selectedRoleId) {
+  // Fetch permissions for either a selected Role or a selected User
+  const fetchTargetPermissions = async () => {
+    if (!hasSelection) {
       setRolePermissions([])
+      setBaseRolePermissionIds([])
       setOriginalPermissions([])
       setRoleName("")
       setHasChanges(false)
@@ -464,24 +477,31 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
 
     try {
       setLoading(true)
-      const response = await apiRequest(`/roles/${selectedRoleId}/permissions`)
+      const endpoint = isUserMode
+        ? `/users/${selectedUser!.id}/permissions`
+        : `/roles/${selectedRoleId}/permissions`
+      const response = await apiRequest(endpoint)
       if (!response) {
         setRolePermissions([])
+        setBaseRolePermissionIds([])
         setOriginalPermissions([])
         setRoleName("")
         setHasChanges(false)
         return
       }
-      // Handle both response formats
       const data = response.data || response
-      
-      setRoleName(data.roleName || "")
-      setRolePermissions(data.permissionIds || [])
-      setOriginalPermissions(data.permissionIds || [])
+      const effectiveIds = isUserMode
+        ? (data.effectivePermissionIds || [])
+        : (data.permissionIds || [])
+
+      setRoleName(data.roleName || selectedUser?.roleName || "")
+      setBaseRolePermissionIds(data.rolePermissionIds || effectiveIds)
+      setRolePermissions(effectiveIds)
+      setOriginalPermissions(effectiveIds)
       setHasChanges(false)
     } catch (err: any) {
-      console.error("Failed to fetch role permissions:", err)
-      toast.error("Failed to load role permissions")
+      console.error("Failed to fetch permissions:", err)
+      toast.error(isUserMode ? "Failed to load user permissions" : "Failed to load role permissions")
     } finally {
       setLoading(false)
     }
@@ -492,15 +512,8 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
   }, [])
 
   useEffect(() => {
-    if (selectedRoleId) {
-      fetchRolePermissions()
-    } else {
-      setRolePermissions([])
-      setOriginalPermissions([])
-      setRoleName("")
-      setHasChanges(false)
-    }
-  }, [selectedRoleId])
+    fetchTargetPermissions()
+  }, [selectedRoleId, selectedUser?.id])
 
   // Check for dark mode
   useEffect(() => {
@@ -555,25 +568,50 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
     setHasChanges(true)
   }
 
+  const extraGrantedCount = useMemo(() => {
+    if (!isUserMode) return 0
+    const baseSet = new Set(baseRolePermissionIds)
+    return rolePermissions.filter(id => !baseSet.has(id)).length
+  }, [isUserMode, baseRolePermissionIds, rolePermissions])
+
+  const revokedFromRoleCount = useMemo(() => {
+    if (!isUserMode) return 0
+    const selectedSet = new Set(rolePermissions)
+    return baseRolePermissionIds.filter(id => !selectedSet.has(id)).length
+  }, [isUserMode, baseRolePermissionIds, rolePermissions])
+
+  const handleResetToRoleDefaults = () => {
+    if (!isUserMode) return
+    setRolePermissions([...baseRolePermissionIds])
+    setHasChanges(true)
+  }
+
   const handleSavePermissions = async () => {
-    if (!selectedRoleId) {
-      toast.error("Please select a role first")
+    if (!hasSelection) {
+      toast.error(isUserMode ? "No user selected" : "Please select a role first")
       return
     }
 
     try {
       setSaving(true)
-      const res = await apiRequest(`/roles/${selectedRoleId}/permissions`, {
-        method: 'POST',
+      const endpoint = isUserMode
+        ? `/users/${selectedUser!.id}/permissions`
+        : `/roles/${selectedRoleId}/permissions`
+      const method = isUserMode ? 'PUT' : 'POST'
+      const res = await apiRequest(endpoint, {
+        method,
         body: JSON.stringify({
           permissionIds: rolePermissions
         }),
       })
-      const updatedIds = res?.data?.permissionIds || rolePermissions
+      const updatedIds = isUserMode
+        ? (res?.data?.effectivePermissionIds || rolePermissions)
+        : (res?.data?.permissionIds || rolePermissions)
       setRolePermissions(updatedIds)
       setOriginalPermissions(updatedIds)
       setHasChanges(false)
-      toast.success("Permissions updated successfully")
+      toast.success(isUserMode ? `User permissions updated for ${selectedUser!.name}` : "Permissions updated successfully")
+      onSaved?.()
       await refreshUser()
     } catch (err: any) {
       console.error("Failed to save permissions:", err)
@@ -624,15 +662,38 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
       />
 
       <CardHeader
-        className={`flex flex-row items-center justify-between relative z-10 ${isDarkMode ? "border-[#1e293b]" : "border-gray-200"} border-b`}
+        className={`flex flex-wrap flex-row items-center justify-between gap-3 relative z-10 ${isDarkMode ? "border-[#1e293b]" : "border-gray-200"} border-b`}
       >
-        <CardTitle className={isDarkMode ? "text-white" : "text-gray-900"}>
-          {roleName ? `${roleName} Permissions` : "Role Permissions"}
-        </CardTitle>
-        <Button onClick={handleSavePermissions} disabled={saving || !selectedRoleId || !hasChanges}>
-          {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
-          Save Changes
-        </Button>
+        <div className="space-y-1">
+          <CardTitle className={isDarkMode ? "text-white" : "text-gray-900"}>
+            {isUserMode
+              ? `${selectedUser?.name} — User Permissions`
+              : roleName ? `${roleName} Permissions` : "Role Permissions"}
+          </CardTitle>
+          {isUserMode && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Badge variant="outline">Role: {roleName || selectedUser?.roleName || "—"}</Badge>
+              <Badge variant="secondary">Inherited: {baseRolePermissionIds.length}</Badge>
+              {extraGrantedCount > 0 && (
+                <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white">+{extraGrantedCount} Extra</Badge>
+              )}
+              {revokedFromRoleCount > 0 && (
+                <Badge variant="destructive">-{revokedFromRoleCount} Revoked</Badge>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          {isUserMode && (extraGrantedCount > 0 || revokedFromRoleCount > 0) && (
+            <Button type="button" variant="outline" size="sm" onClick={handleResetToRoleDefaults} disabled={saving}>
+              <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Reset to Role Defaults
+            </Button>
+          )}
+          <Button onClick={handleSavePermissions} disabled={saving || !hasSelection || !hasChanges}>
+            {saving ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+            Save Changes
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="relative z-10 p-4">
         {hasChanges && (
@@ -644,7 +705,7 @@ export function RolePermissionsMatrix({ selectedRoleId }: RolePermissionsMatrixP
           </Alert>
         )}
 
-        {!selectedRoleId ? (
+        {!hasSelection ? (
           <div className="flex flex-col items-center justify-center py-12">
             <Shield className="h-12 w-12 mb-4 text-muted-foreground" />
             <h3 className={`text-lg font-medium mb-2 ${isDarkMode ? "text-white" : "text-gray-900"}`}>
