@@ -53,7 +53,7 @@ function formatNPRCompact(value: number | null | undefined): string {
 }
 
 export function NavbarWalletBadge() {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const { selectedBranchId } = useBranch();
   const [data, setData] = useState<MyWalletBalanceData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,10 +63,11 @@ export function NavbarWalletBadge() {
 
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
   const isCustomer = String(roleName || "").toLowerCase() === "customer";
+  const canShowBalanceHeader = Boolean(user && !isCustomer && hasPermission("finance_show_balance_header"));
 
   const fetchBalance = useCallback(
     async (force = false) => {
-      if (!user || isCustomer) return;
+      if (!canShowBalanceHeader) return;
       const now = Date.now();
       if (!force && now - lastFetchedAtRef.current < 1500) return;
       lastFetchedAtRef.current = now;
@@ -76,28 +77,26 @@ export function NavbarWalletBadge() {
           "/wallet/my-balance",
           { method: "GET", suppressToast: true }
         );
-        if (res?.data) {
-          setData(res.data);
-        }
+        setData(res?.data ?? null);
       } catch {
         // Silent in navbar so we never disrupt navigation
       } finally {
         setLoading(false);
       }
     },
-    [user, isCustomer]
+    [canShowBalanceHeader]
   );
 
   useEffect(() => {
-    if (!user || isCustomer) {
+    if (!canShowBalanceHeader) {
       setData(null);
       return;
     }
     fetchBalance(true);
-  }, [user, isCustomer, selectedBranchId, fetchBalance]);
+  }, [canShowBalanceHeader, selectedBranchId, fetchBalance]);
 
   useEffect(() => {
-    if (!user || isCustomer) return;
+    if (!canShowBalanceHeader) return;
 
     const handleWalletUpdated = () => {
       fetchBalance(true);
@@ -115,7 +114,7 @@ export function NavbarWalletBadge() {
       window.removeEventListener("wallet-balance-updated", handleWalletUpdated);
       window.removeEventListener("focus", handleWindowFocus);
     };
-  }, [user, isCustomer, fetchBalance]);
+  }, [canShowBalanceHeader, fetchBalance]);
 
   const filteredOrgs = useMemo(() => {
     if (!data?.organizations) return [];
@@ -140,7 +139,7 @@ export function NavbarWalletBadge() {
     );
   }, [data, filterText]);
 
-  if (!user || isCustomer) return null;
+  if (!canShowBalanceHeader) return null;
 
   const orgAmount =
     data?.scope === "GLOBAL"
