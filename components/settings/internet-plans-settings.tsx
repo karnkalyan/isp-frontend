@@ -40,6 +40,7 @@ export type InternetPlan = {
   fupPenaltyPlanId: number
   isFupPackage: boolean
   onlyRenewal: boolean
+  allowRenew: boolean
   applyFramedPool: boolean
   framedPoolValue: string
   customRadiusAttributes: { attribute: string; op: string; value: string }[]
@@ -110,6 +111,7 @@ const DEFAULT_PLAN: Omit<InternetPlan, "id"> = {
   fupPenaltyPlanId: 0,
   isFupPackage: false,
   onlyRenewal: false,
+  allowRenew: true,
   applyFramedPool: false,
   framedPoolValue: "",
   customRadiusAttributes: [],
@@ -340,6 +342,8 @@ export function InternetPlansSettings() {
     fupPenaltyPlanId: newPlan.fupApply && !newPlan.isFupPackage ? newPlan.fupPenaltyPlanId || null : null,
     isFupPackage: newPlan.isFupPackage,
     onlyRenewal: newPlan.onlyRenewal,
+    allowRenew: newPlan.allowRenew !== false,
+    isActive: newPlan.isActive !== false,
     applyFramedPool: newPlan.applyFramedPool,
     framedPoolValue: newPlan.framedPoolValue || null,
     customRadiusAttributes: newPlan.customRadiusAttributes.filter(a => a.attribute && a.op && a.value),
@@ -348,6 +352,34 @@ export function InternetPlansSettings() {
     highPriority: newPlan.highPriority,
     branchIds: newPlan.branchIds,
   })
+
+  const togglePlanFlag = async (plan: InternetPlan, field: "allowRenew" | "isActive") => {
+    const currentValue = field === "allowRenew" ? plan.allowRenew !== false : plan.isActive !== false
+    const nextValue = !currentValue
+    // Optimistically update table state so status/renew badges flip in real time
+    setInternetPlans(prev =>
+      prev.map(p => (p.id === plan.id ? { ...p, [field]: nextValue } : p))
+    )
+    try {
+      await apiRequest(`/pkgplan/${plan.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ [field]: nextValue }),
+      })
+      toast.success(
+        field === "allowRenew"
+          ? `Allow Renew set to ${nextValue ? "Yes" : "No"}`
+          : `Plan marked ${nextValue ? "Active" : "Inactive"}`
+      )
+      await pkgplans()
+    } catch (err: any) {
+      setInternetPlans(prev =>
+        prev.map(p => (p.id === plan.id ? { ...p, [field]: currentValue } : p))
+      )
+      toast.error(
+        err?.message || (field === "allowRenew" ? "Failed to update Allow Renew" : "Failed to update plan status")
+      )
+    }
+  }
 
   const handleAdd = async () => {
     if (!validateForm()) return
@@ -366,7 +398,11 @@ export function InternetPlansSettings() {
   const handleEdit = (id: string) => {
     const plan = internetPlans.find((p) => p.id === id)
     if (!plan) return
-    setNewPlan({ ...plan })
+    setNewPlan({
+      ...plan,
+      allowRenew: plan.allowRenew !== false,
+      isActive: plan.isActive !== false,
+    })
     setEditingId(id)
     setIsAdding(true)
   }
@@ -1042,7 +1078,23 @@ export function InternetPlansSettings() {
           </div>
 
           {/* ===== Toggle Switches Row ===== */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-4">
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="allowRenew"
+                checked={newPlan.allowRenew !== false}
+                onCheckedChange={(c) => setNewPlan({ ...newPlan, allowRenew: c })}
+              />
+              <Label htmlFor="allowRenew" className="text-sm">Allow Renew</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="isActive"
+                checked={newPlan.isActive !== false}
+                onCheckedChange={(c) => setNewPlan({ ...newPlan, isActive: c })}
+              />
+              <Label htmlFor="isActive" className="text-sm">Active Status</Label>
+            </div>
             <div className="flex items-center space-x-2">
               <Switch
                 id="allowRename"
@@ -1327,13 +1379,14 @@ export function InternetPlansSettings() {
                   <TableHead className="w-[150px]">Speed</TableHead>
                   <TableHead className="w-[100px]">Data Limit</TableHead>
                   <TableHead className="w-[120px]">Organizations</TableHead>
+                  <TableHead className="w-[150px]">Status / Renew</TableHead>
                   <TableHead className="w-[140px] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {paginatedCurrentPlans.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-6 text-muted-foreground">
                       No internet plans found.
                     </TableCell>
                   </TableRow>
@@ -1382,6 +1435,26 @@ export function InternetPlansSettings() {
                             {plan.branchIds.length > 0 ? `${plan.branchIds.length} Assigned` : "All"}
                           </span>
                         </Button>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => togglePlanFlag(plan, "isActive")}
+                            title="Click to toggle Active/Inactive"
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.isActive !== false ? "bg-emerald-500" : "bg-red-500"}`}
+                          >
+                            {plan.isActive !== false ? "Active" : "Inactive"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => togglePlanFlag(plan, "allowRenew")}
+                            title="Click to toggle Allow Renew"
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.allowRenew !== false ? "bg-blue-600" : "bg-slate-500"}`}
+                          >
+                            Renew: {plan.allowRenew !== false ? "Yes" : "No"}
+                          </button>
+                        </div>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end space-x-1">
@@ -1639,49 +1712,35 @@ export function InternetPlansSettings() {
                             <TableCell>
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  const currentAllow = (plan as any).allowRenew !== false
-                                  try {
-                                    await apiRequest(`/pkgplan/${plan.id}`, {
-                                      method: "PUT",
-                                      body: JSON.stringify({ allowRenew: !currentAllow }),
-                                    })
-                                    toast.success(`Allow Renew set to ${!currentAllow ? "Yes" : "No"}`)
-                                    pkgplans()
-                                  } catch (err: any) {
-                                    toast.error(err?.message || "Failed to update Allow Renew")
-                                  }
-                                }}
+                                onClick={() => togglePlanFlag(plan, "allowRenew")}
                                 title="Click to toggle Allow Renew"
-                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${(plan as any).allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}
                               >
-                                {(plan as any).allowRenew !== false ? "Yes" : "No"}
+                                {plan.allowRenew !== false ? "Yes" : "No"}
                               </button>
                             </TableCell>
                           )}
                           {classicColumns.onlineGw && (
                             <TableCell>
-                              <span className="px-2 py-0.5 rounded text-[10px] font-semibold text-white bg-red-500">
-                                No
-                              </span>
+                              <button
+                                type="button"
+                                onClick={() => togglePlanFlag(plan, "allowRenew")}
+                                title={
+                                  isActive
+                                    ? "Click to toggle Online GW / Allow Renew"
+                                    : "Plan is Inactive; activate plan to list on Online GW"
+                                }
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${isActive && plan.allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}
+                              >
+                                {isActive && plan.allowRenew !== false ? "Yes" : "No"}
+                              </button>
                             </TableCell>
                           )}
                           {classicColumns.status && (
                             <TableCell>
                               <button
                                 type="button"
-                                onClick={async () => {
-                                  try {
-                                    await apiRequest(`/pkgplan/${plan.id}`, {
-                                      method: "PUT",
-                                      body: JSON.stringify({ isActive: !isActive }),
-                                    })
-                                    toast.success(`Plan marked ${!isActive ? "Active" : "Inactive"}`)
-                                    pkgplans()
-                                  } catch (err: any) {
-                                    toast.error(err?.message || "Failed to update plan status")
-                                  }
-                                }}
+                                onClick={() => togglePlanFlag(plan, "isActive")}
                                 title="Click to toggle Active/Inactive"
                                 className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${isActive ? "bg-emerald-500" : "bg-red-500"}`}
                               >
@@ -1708,13 +1767,33 @@ export function InternetPlansSettings() {
                                   Actions <ChevronDown className="h-3 w-3" />
                                 </button>
                                 {openActionPlanId === plan.id && (
-                                  <div className="absolute right-0 mt-1 w-40 rounded-md border bg-popover shadow-lg z-50 py-1 text-left text-xs">
+                                  <div className="absolute right-0 mt-1 w-48 rounded-md border bg-popover shadow-lg z-50 py-1 text-left text-xs">
                                     <button
                                       type="button"
                                       onClick={() => { setOpenActionPlanId(null); handleEdit(plan.id) }}
                                       className="w-full px-3 py-1.5 hover:bg-accent flex items-center gap-2"
                                     >
                                       <Pencil className="h-3.5 w-3.5" /> Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setOpenActionPlanId(null); togglePlanFlag(plan, "allowRenew") }}
+                                      className="w-full px-3 py-1.5 hover:bg-accent flex items-center justify-between gap-2"
+                                    >
+                                      <span>Allow Renew</span>
+                                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold text-white ${plan.allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}>
+                                        {plan.allowRenew !== false ? "Yes -> No" : "No -> Yes"}
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setOpenActionPlanId(null); togglePlanFlag(plan, "isActive") }}
+                                      className="w-full px-3 py-1.5 hover:bg-accent flex items-center justify-between gap-2"
+                                    >
+                                      <span>Plan Status</span>
+                                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold text-white ${isActive ? "bg-emerald-500" : "bg-red-500"}`}>
+                                        {isActive ? "Active -> Off" : "Off -> Active"}
+                                      </span>
                                     </button>
                                     <button
                                       type="button"
