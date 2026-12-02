@@ -41,6 +41,7 @@ export type InternetPlan = {
   isFupPackage: boolean
   onlyRenewal: boolean
   allowRenew: boolean
+  listOnOnlineGw: boolean
   applyFramedPool: boolean
   framedPoolValue: string
   customRadiusAttributes: { attribute: string; op: string; value: string }[]
@@ -112,6 +113,7 @@ const DEFAULT_PLAN: Omit<InternetPlan, "id"> = {
   isFupPackage: false,
   onlyRenewal: false,
   allowRenew: true,
+  listOnOnlineGw: true,
   applyFramedPool: false,
   framedPoolValue: "",
   customRadiusAttributes: [],
@@ -279,6 +281,7 @@ export function InternetPlansSettings() {
         isFupPackage: Boolean(r.isFupPackage),
         onlyRenewal: Boolean(r.onlyRenewal),
         allowRenew: r.allowRenew !== false,
+        listOnOnlineGw: r.listOnOnlineGw !== false,
         applyFramedPool: Boolean(r.applyFramedPool),
         framedPoolValue: r.framedPoolValue || "",
         customRadiusAttributes: Array.isArray(r.customRadiusAttributes) ? r.customRadiusAttributes : [],
@@ -343,6 +346,7 @@ export function InternetPlansSettings() {
     isFupPackage: newPlan.isFupPackage,
     onlyRenewal: newPlan.onlyRenewal,
     allowRenew: newPlan.allowRenew !== false,
+    listOnOnlineGw: newPlan.listOnOnlineGw !== false,
     isActive: newPlan.isActive !== false,
     applyFramedPool: newPlan.applyFramedPool,
     framedPoolValue: newPlan.framedPoolValue || null,
@@ -353,10 +357,15 @@ export function InternetPlansSettings() {
     branchIds: newPlan.branchIds,
   })
 
-  const togglePlanFlag = async (plan: InternetPlan, field: "allowRenew" | "isActive") => {
-    const currentValue = field === "allowRenew" ? plan.allowRenew !== false : plan.isActive !== false
+  const togglePlanFlag = async (plan: InternetPlan, field: "allowRenew" | "listOnOnlineGw" | "isActive") => {
+    const currentValue = plan[field] !== false
     const nextValue = !currentValue
-    // Optimistically update table state so status/renew badges flip in real time
+    const flagMessages: Record<"allowRenew" | "listOnOnlineGw" | "isActive", { ok: string; err: string }> = {
+      allowRenew: { ok: `Allow Renew set to ${nextValue ? "Yes" : "No"}`, err: "Failed to update Allow Renew" },
+      listOnOnlineGw: { ok: `List on Online GW set to ${nextValue ? "Yes" : "No"}`, err: "Failed to update List on Online GW" },
+      isActive: { ok: `Plan marked ${nextValue ? "Active" : "Inactive"}`, err: "Failed to update plan status" },
+    }
+    // Optimistically update table state so status/renew/GW badges flip in real time
     setInternetPlans(prev =>
       prev.map(p => (p.id === plan.id ? { ...p, [field]: nextValue } : p))
     )
@@ -365,19 +374,13 @@ export function InternetPlansSettings() {
         method: "PUT",
         body: JSON.stringify({ [field]: nextValue }),
       })
-      toast.success(
-        field === "allowRenew"
-          ? `Allow Renew set to ${nextValue ? "Yes" : "No"}`
-          : `Plan marked ${nextValue ? "Active" : "Inactive"}`
-      )
+      toast.success(flagMessages[field].ok)
       await pkgplans()
     } catch (err: any) {
       setInternetPlans(prev =>
         prev.map(p => (p.id === plan.id ? { ...p, [field]: currentValue } : p))
       )
-      toast.error(
-        err?.message || (field === "allowRenew" ? "Failed to update Allow Renew" : "Failed to update plan status")
-      )
+      toast.error(err?.message || flagMessages[field].err)
     }
   }
 
@@ -401,6 +404,7 @@ export function InternetPlansSettings() {
     setNewPlan({
       ...plan,
       allowRenew: plan.allowRenew !== false,
+      listOnOnlineGw: plan.listOnOnlineGw !== false,
       isActive: plan.isActive !== false,
     })
     setEditingId(id)
@@ -1089,6 +1093,14 @@ export function InternetPlansSettings() {
             </div>
             <div className="flex items-center space-x-2">
               <Switch
+                id="listOnOnlineGw"
+                checked={newPlan.listOnOnlineGw !== false}
+                onCheckedChange={(c) => setNewPlan({ ...newPlan, listOnOnlineGw: c })}
+              />
+              <Label htmlFor="listOnOnlineGw" className="text-sm">List on Online GW</Label>
+            </div>
+            <div className="flex items-center space-x-2">
+              <Switch
                 id="isActive"
                 checked={newPlan.isActive !== false}
                 onCheckedChange={(c) => setNewPlan({ ...newPlan, isActive: c })}
@@ -1454,6 +1466,14 @@ export function InternetPlansSettings() {
                           >
                             Renew: {plan.allowRenew !== false ? "Yes" : "No"}
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => togglePlanFlag(plan, "listOnOnlineGw")}
+                            title="Click to toggle List on Online GW"
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.listOnOnlineGw !== false ? "bg-indigo-600" : "bg-slate-500"}`}
+                          >
+                            GW: {plan.listOnOnlineGw !== false ? "Yes" : "No"}
+                          </button>
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
@@ -1724,15 +1744,11 @@ export function InternetPlansSettings() {
                             <TableCell>
                               <button
                                 type="button"
-                                onClick={() => togglePlanFlag(plan, "allowRenew")}
-                                title={
-                                  isActive
-                                    ? "Click to toggle Online GW / Allow Renew"
-                                    : "Plan is Inactive; activate plan to list on Online GW"
-                                }
-                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${isActive && plan.allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}
+                                onClick={() => togglePlanFlag(plan, "listOnOnlineGw")}
+                                title="Click to toggle List on Online GW"
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.listOnOnlineGw !== false ? "bg-emerald-500" : "bg-red-500"}`}
                               >
-                                {isActive && plan.allowRenew !== false ? "Yes" : "No"}
+                                {plan.listOnOnlineGw !== false ? "Yes" : "No"}
                               </button>
                             </TableCell>
                           )}
@@ -1783,6 +1799,16 @@ export function InternetPlansSettings() {
                                       <span>Allow Renew</span>
                                       <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold text-white ${plan.allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}>
                                         {plan.allowRenew !== false ? "Yes -> No" : "No -> Yes"}
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => { setOpenActionPlanId(null); togglePlanFlag(plan, "listOnOnlineGw") }}
+                                      className="w-full px-3 py-1.5 hover:bg-accent flex items-center justify-between gap-2"
+                                    >
+                                      <span>List on Online GW</span>
+                                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold text-white ${plan.listOnOnlineGw !== false ? "bg-emerald-500" : "bg-red-500"}`}>
+                                        {plan.listOnOnlineGw !== false ? "Yes -> No" : "No -> Yes"}
                                       </span>
                                     </button>
                                     <button
