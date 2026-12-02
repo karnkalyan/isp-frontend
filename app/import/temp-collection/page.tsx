@@ -12,6 +12,7 @@ import { toast } from "react-hot-toast";
 
 export default function TempCollectionImportPage() {
   const [file, setFile] = useState<File | null>(null);
+  const [syncSkippedRadius, setSyncSkippedRadius] = useState(true);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
 
@@ -22,6 +23,7 @@ export default function TempCollectionImportPage() {
       const formData = new FormData();
       if (file) formData.append("file", file);
       formData.append("dryRun", dryRun ? "true" : "false");
+      formData.append("syncSkippedRadius", !dryRun && syncSkippedRadius ? "true" : "false");
 
       const res = await fetch("/api/import/temp-collection-excel", {
         method: "POST",
@@ -64,6 +66,15 @@ export default function TempCollectionImportPage() {
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
               />
             </div>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={syncSkippedRadius}
+                onChange={(e) => setSyncSkippedRadius(e.target.checked)}
+                className="rounded border-input"
+              />
+              <span>Also sync FreeRADIUS for skipped/already-matched rows (use this to catch up RADIUS after a partial run)</span>
+            </label>
             <div className="flex flex-wrap gap-3">
               <Button variant="outline" disabled={loading} onClick={() => runImport(true)}>
                 {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Play className="h-4 w-4 mr-2" />}
