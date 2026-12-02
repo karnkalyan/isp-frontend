@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { CustomerInvoices } from "@/components/customers/customer-invoices"
+import { CustomerSmsLogsTab } from "@/components/customers/customer-sms-logs-tab"
 import { CustomerTickets } from "@/components/customers/customer-tickets"
 import { Progress } from "@/components/ui/progress"
 import { toast } from "react-hot-toast"
@@ -5201,6 +5202,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
           {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
           {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
+          <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">
@@ -7809,6 +7811,10 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               )}
             </div>
           </CardContainer>
+        </TabsContent>
+
+        <TabsContent value="sms-logs" className="space-y-4">
+          <CustomerSmsLogsTab customerId={customer.id} />
         </TabsContent>
       </Tabs>
     </div>

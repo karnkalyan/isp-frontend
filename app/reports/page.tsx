@@ -38,13 +38,13 @@ const REPORT_TYPES = [
   { value: "branches", label: "Branch Performance Statistics", description: "Download total customers, open tasks, and closed tickets per branch." },
   { value: "yeastar-logs", label: "Yeastar PBX Sync Logs", description: "Export detailed API event logs and sync audits of Yeastar VoIP Integration." },
   { value: "asterisk-logs", label: "Asterisk VoIP Call Logs", description: "Export VoIP call logs, start times, durations, trunks, and call directions." },
-  { value: "sms-logs", label: "Aakash SMS Delivery Logs", description: "Export transactional and campaign SMS transmission history and statuses." },
+  { value: "sms-logs", label: "All SMS Delivery Logs (Sparrow, Aakash & Automated)", description: "Export all campaign and automated SMS delivery history and statuses." },
   { value: "external-payments", label: "External Payments Report", description: "Export external payment logs (eSewa, Khalti, etc.) filtered by status and date." }
 ]
 
 export default function ReportsPage() {
-  const { hasPermission } = useAuth()
-  const canExportData = hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report")
+  const { hasPermission, isSystemAdmin } = useAuth()
+  const canExportData = isSystemAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
   const [branches, setBranches] = useState<Branch[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
   const [users, setUsers] = useState<User[]>([])
