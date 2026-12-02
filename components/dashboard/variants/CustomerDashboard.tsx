@@ -6,7 +6,7 @@ import toast from "react-hot-toast"
 import { apiRequest, buildApiAssetUrl, getDynamicBaseUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { CardContainer } from "@/components/ui/card-container"
-import { NepalPayQrModal } from "@/components/payments/nepalpay-qr-modal"
+import { NepalPayQrModal, useNepalPayEnabled } from "@/components/payments/nepalpay-qr-modal"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -266,6 +266,7 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
   const [esewaProcessing, setEsewaProcessing] = useState(false)
   const [khaltiProcessing, setKhaltiProcessing] = useState(false)
   const [nepalPayOpen, setNepalPayOpen] = useState(false)
+  const nepalPayEnabled = useNepalPayEnabled()
   const [selectedRenewalPackageId, setSelectedRenewalPackageId] = useState<string>("")
 
   const handleReboot = async () => {
@@ -743,15 +744,17 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
                 Renew with Khalti
               </Button>
             )}
-            <Button
-              type="button"
-              onClick={() => setNepalPayOpen(true)}
-              disabled={esewaProcessing || khaltiProcessing || !plan}
-              className="h-11 w-full gap-2 bg-red-600 text-white hover:bg-red-700"
-            >
-              <CreditCard className="h-4 w-4" />
-              Pay with NEPALPAY QR
-            </Button>
+            {nepalPayEnabled && (
+              <Button
+                type="button"
+                onClick={() => setNepalPayOpen(true)}
+                disabled={esewaProcessing || khaltiProcessing || !plan}
+                className="h-11 w-full gap-2 bg-red-600 text-white hover:bg-red-700"
+              >
+                <CreditCard className="h-4 w-4" />
+                Pay with NEPALPAY QR
+              </Button>
+            )}
             <NepalPayQrModal
               open={nepalPayOpen}
               onOpenChange={setNepalPayOpen}

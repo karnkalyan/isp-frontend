@@ -1636,9 +1636,25 @@ export function InternetPlansSettings() {
                           )}
                           {classicColumns.allowRenew && (
                             <TableCell>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white ${plan.onlyRenewal ? "bg-emerald-500" : "bg-red-500"}`}>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await apiRequest(`/pkgplan/${plan.id}`, {
+                                      method: "PUT",
+                                      body: JSON.stringify({ onlyRenewal: !plan.onlyRenewal }),
+                                    })
+                                    toast.success(`Allow Renew set to ${!plan.onlyRenewal ? "Yes" : "No"}`)
+                                    fetchPlans()
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Failed to update Allow Renew")
+                                  }
+                                }}
+                                title="Click to toggle Allow Renew"
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.onlyRenewal ? "bg-emerald-500" : "bg-red-500"}`}
+                              >
                                 {plan.onlyRenewal ? "Yes" : "No"}
-                              </span>
+                              </button>
                             </TableCell>
                           )}
                           {classicColumns.onlineGw && (
@@ -1650,9 +1666,25 @@ export function InternetPlansSettings() {
                           )}
                           {classicColumns.status && (
                             <TableCell>
-                              <span className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white ${isActive ? "bg-emerald-500" : "bg-red-500"}`}>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    await apiRequest(`/pkgplan/${plan.id}`, {
+                                      method: "PUT",
+                                      body: JSON.stringify({ isActive: !isActive }),
+                                    })
+                                    toast.success(`Plan marked ${!isActive ? "Active" : "Inactive"}`)
+                                    fetchPlans()
+                                  } catch (err: any) {
+                                    toast.error(err?.message || "Failed to update plan status")
+                                  }
+                                }}
+                                title="Click to toggle Active/Inactive"
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${isActive ? "bg-emerald-500" : "bg-red-500"}`}
+                              >
                                 {isActive ? "Active" : "Inactive"}
-                              </span>
+                              </button>
                             </TableCell>
                           )}
                           <TableCell className="text-right relative">

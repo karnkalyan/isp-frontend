@@ -12,7 +12,7 @@ import { CustomerTickets } from "@/components/customers/customer-tickets"
 import { Progress } from "@/components/ui/progress"
 import { toast } from "react-hot-toast"
 import { CreateCustomInvoiceModal } from "@/components/finance/create-custom-invoice-modal"
-import { NepalPayQrModal } from "@/components/payments/nepalpay-qr-modal"
+import { NepalPayQrModal, useNepalPayEnabled } from "@/components/payments/nepalpay-qr-modal"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   User,
@@ -1571,6 +1571,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [renewPaymentMethodId, setRenewPaymentMethodId] = useState("")
   const [nepalPayRenewOpen, setNepalPayRenewOpen] = useState(false)
   const [nepalPayOrderOpen, setNepalPayOrderOpen] = useState(false)
+  const nepalPayEnabled = useNepalPayEnabled()
   const [payOrderTarget, setPayOrderTarget] = useState<any | null>(null)
   const [adjustOrderTarget, setAdjustOrderTarget] = useState<any | null>(null)
   const [adjustItemName, setAdjustItemName] = useState("")
@@ -4117,9 +4118,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               <Select value={renewPlanId} onValueChange={value => { setRenewPlanId(value); setRenewPackageId("") }}>
                 <SelectTrigger><SelectValue placeholder="Select package" /></SelectTrigger>
                 <SelectContent>
-                  {packages.filter((pkg, index, list) => list.findIndex(item => item.planId === pkg.planId) === index).map(pkg => (
-                    <SelectItem key={pkg.planId} value={String(pkg.planId)}>{pkg.packagePlanDetails?.planName || pkg.packageName}</SelectItem>
-                  ))}
+                  {packages
+                    .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && pkg.packagePlanDetails?.onlyRenewal !== false)
+                    .filter((pkg, index, list) => list.findIndex(item => item.planId === pkg.planId) === index)
+                    .map(pkg => (
+                      <SelectItem key={pkg.planId} value={String(pkg.planId)}>{pkg.packagePlanDetails?.planName || pkg.packageName}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -4128,9 +4132,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               <Select value={renewPackageId} onValueChange={setRenewPackageId} disabled={!renewPlanId}>
                 <SelectTrigger><SelectValue placeholder="Select period" /></SelectTrigger>
                 <SelectContent>
-                  {packages.filter(pkg => String(pkg.planId) === renewPlanId).map(pkg => (
-                    <SelectItem key={pkg.id} value={String(pkg.id)}>{pkg.packageDuration || "1 Month"}</SelectItem>
-                  ))}
+                  {packages
+                    .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && pkg.packagePlanDetails?.onlyRenewal !== false)
+                    .filter(pkg => String(pkg.planId) === renewPlanId)
+                    .map(pkg => (
+                      <SelectItem key={pkg.id} value={String(pkg.id)}>{pkg.packageDuration || "1 Month"}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -4291,15 +4298,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </div>
           <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setRenewPackageOpen(false)}>Cancel</Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-              disabled={!renewPackageId}
-              onClick={() => setNepalPayRenewOpen(true)}
-            >
-              Pay with NEPALPAY QR
-            </Button>
+            {nepalPayEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                disabled={!renewPackageId}
+                onClick={() => setNepalPayRenewOpen(true)}
+              >
+                Pay with NEPALPAY QR
+              </Button>
+            )}
             <Button onClick={handleRenewPackage} disabled={renewLoading || !renewPackageId}>
               {renewLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Renew Package
@@ -4356,15 +4365,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </div>
           <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setPayOrderTarget(null)}>Cancel</Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-              disabled={!payOrderTarget}
-              onClick={() => setNepalPayOrderOpen(true)}
-            >
-              Pay with NEPALPAY QR
-            </Button>
+            {nepalPayEnabled && (
+              <Button
+                type="button"
+                variant="outline"
+                className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                disabled={!payOrderTarget}
+                onClick={() => setNepalPayOrderOpen(true)}
+              >
+                Pay with NEPALPAY QR
+              </Button>
+            )}
             <Button
               disabled={payOrderLoading || !payOrderMethodId}
               onClick={async () => {
@@ -6150,18 +6161,40 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             isTscApplicable: false,
                           }
                         ];
-                    const rawItemsSubtotal = resolvedItems.reduce((sum, item) => sum + Number(item.total || 0), 0)
-                    const grossPositiveSubtotal = resolvedItems.reduce((sum, item) => sum + Math.max(0, Number(item.total || 0)), 0)
-                    const itemsSubtotal = Math.max(0, Math.round(rawItemsSubtotal * 100) / 100)
-                    const rawTsc = resolvedItems.reduce((sum, item) => sum + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
+                    const orderPlanLabel = (() => {
+                      const planName = order.packagePrice?.packagePlanDetails?.planName || order.packagePrice?.packageName || customer.subscribedPkg?.packagePlanDetails?.planName || customer.subscribedPkg?.packageName || ""
+                      const duration = order.packagePrice?.packageDuration || customer.subscribedPkg?.packageDuration || ""
+                      return [planName, duration].filter(Boolean).join(" - ")
+                    })()
+                    const formatDisplayItemName = (rawName: string, refId?: string) => {
+                      const clean = String(rawName || "").trim()
+                      if (orderPlanLabel && (/^internet$/i.test(clean) || (String(refId || "").toUpperCase() === "INT-INT" && !clean.includes("(")))) {
+                        return `${clean} (${orderPlanLabel})`
+                      }
+                      return clean
+                    }
+                    const discountItems = resolvedItems.filter((item) => String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0)
+                    const displayItems = resolvedItems
+                      .filter((item) => !(String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0))
+                      .map((item, idx) => ({
+                        ...item,
+                        sn: idx + 1,
+                        itemName: formatDisplayItemName(item.itemName, item.referenceId)
+                      }))
+                    const grossPositiveSubtotal = Math.round(displayItems.reduce((sum, item) => sum + Math.max(0, Number(item.total || 0)), 0) * 100) / 100
+                    const totalDiscountAmount = Math.round(discountItems.reduce((sum, item) => sum + Math.abs(Number(item.total || 0)), 0) * 100) / 100
+                    const itemsSubtotal = Math.max(0, Math.round((grossPositiveSubtotal - totalDiscountAmount) * 100) / 100)
+                    const rawTsc = displayItems.reduce((sum, item) => sum + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
                     const itemsTsc = itemsSubtotal <= 0
                       ? 0
                       : (grossPositiveSubtotal > 0 && itemsSubtotal < grossPositiveSubtotal
                           ? Math.round(rawTsc * (itemsSubtotal / grossPositiveSubtotal) * 100) / 100
-                          : rawTsc)
-                    const rawTaxableAmount = resolvedItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0) : sum, 0)
-                    const taxableAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, rawTaxableAmount)
-                    const vatAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, taxableAmount) * 0.13
+                          : Math.round(rawTsc * 100) / 100)
+                    const grossTaxableItems = displayItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) : sum, 0)
+                    const taxableAmount = itemsSubtotal <= 0
+                      ? 0
+                      : Math.max(0, Math.round((grossTaxableItems - totalDiscountAmount + itemsTsc) * 100) / 100)
+                    const vatAmount = itemsSubtotal <= 0 ? 0 : Math.round(Math.max(0, taxableAmount) * 0.13 * 100) / 100
                     const computedTotalAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, Math.round((itemsSubtotal + itemsTsc + vatAmount) * 100) / 100)
                     const isCancelledOrder = Boolean(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED")
                     const hasTotalMismatch = !isCancelledOrder && !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
@@ -6302,7 +6335,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           </div>
                           <div className="text-right">
                             <div className="font-bold text-lg">{formatPrice(order.totalAmount)}</div>
-                            <div className="text-sm text-muted-foreground">{resolvedItems.length} items</div>
+                            <div className="text-sm text-muted-foreground">{displayItems.length} items</div>
                           </div>
                         </div>
 
@@ -6321,7 +6354,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                 </tr>
                               </thead>
                               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                                {resolvedItems.map((item) => (
+                                {displayItems.map((item) => (
                                   <tr key={item.sn} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
                                     <td className="py-2.5 px-3 text-center font-mono text-xs">{item.sn}</td>
                                     <td className="py-2.5 px-3 font-medium text-foreground">{item.itemName}</td>
@@ -6334,9 +6367,15 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               </tbody>
                             </table>
                           </div>
-                          {resolvedItems.length > 0 && !order.isTrialOrder && (
+                          {displayItems.length > 0 && !order.isTrialOrder && (
                             <div className="ml-auto mt-3 grid max-w-sm grid-cols-2 gap-x-5 gap-y-1 border-t pt-3 text-sm">
-                              <span className="text-muted-foreground">Subtotal</span><span className="text-right font-mono">{formatPrice(itemsSubtotal)}</span>
+                              <span className="text-muted-foreground">Subtotal</span><span className="text-right font-mono">{formatPrice(grossPositiveSubtotal)}</span>
+                              {totalDiscountAmount > 0 && (
+                                <>
+                                  <span className="text-emerald-600 dark:text-emerald-400">Discount</span>
+                                  <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(totalDiscountAmount)}</span>
+                                </>
+                              )}
                               <span className="text-muted-foreground">TSC ({billingTscPercentage}%)</span><span className="text-right font-mono">{formatPrice(itemsTsc)}</span>
                               <span className="text-muted-foreground">Taxable Amount</span><span className="text-right font-mono">{formatPrice(taxableAmount)}</span>
                               <span className="text-muted-foreground">VAT (13%)</span><span className="text-right font-mono">{formatPrice(vatAmount)}</span>

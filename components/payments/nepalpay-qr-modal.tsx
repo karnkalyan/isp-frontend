@@ -40,6 +40,31 @@ interface GeneratedQrData {
   status: string;
 }
 
+export function useNepalPayEnabled(): boolean {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    apiRequest<{ success: boolean; data?: { enabled?: boolean; configured?: boolean } }>(
+      "/nepalpay/status",
+      { method: "GET", suppressToast: true }
+    )
+      .then((res) => {
+        if (mounted) {
+          setEnabled(Boolean(res?.success && res?.data?.enabled && res?.data?.configured));
+        }
+      })
+      .catch(() => {
+        if (mounted) setEnabled(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  return enabled;
+}
+
 export function NepalPayQrModal({
   open,
   onOpenChange,
