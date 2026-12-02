@@ -73,12 +73,12 @@ export function NotificationEventsSettings() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [rulesRes, logsRes] = await Promise.all([
+      const [rulesRes, logsRes] = await Promise.allSettled([
         apiRequest<{ success: boolean; data?: EventRule[] }>("/settings/notification-events"),
-        apiRequest<{ success: boolean; data?: NotificationLog[] }>("/settings/notification-events/logs"),
+        apiRequest<{ success: boolean; data?: NotificationLog[] }>("/settings/notification-events/logs", { suppressToast: true }),
       ]);
-      setRules(rulesRes?.data || []);
-      setLogs(logsRes?.data || []);
+      if (rulesRes.status === "fulfilled") setRules(rulesRes.value?.data || []);
+      if (logsRes.status === "fulfilled") setLogs(logsRes.value?.data || []);
     } finally {
       setLoading(false);
     }
