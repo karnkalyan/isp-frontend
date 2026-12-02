@@ -1768,6 +1768,7 @@ export function AddCustomerForm() {
   const [nettvData, setNettvData] = useState<any>(null)
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string>>(new Set(["RADIUS"]))
   const [allowedProvisionServices, setAllowedProvisionServices] = useState<Set<string>>(new Set(["RADIUS", "NETTV", "ACCOUNTING"]))
+  const defaultProvisionLoadedRef = useRef(false)
 
   useEffect(() => {
     Promise.allSettled([
@@ -1786,6 +1787,7 @@ export function AddCustomerForm() {
       }
 
       const activeSvcCodes = new Set<string>()
+      let defaultAccountingCode = ""
       if (svcRes.status === "fulfilled") {
         const rawList = Array.isArray(svcRes.value)
           ? svcRes.value
@@ -1795,7 +1797,14 @@ export function AddCustomerForm() {
         for (const item of rawList) {
           const isActive = item?.isActive !== false && item?.isDeleted !== true
           const code = String(item?.service?.code || item?.code || "").toUpperCase()
-          if (isActive && code) activeSvcCodes.add(code)
+          if (isActive && code) {
+            activeSvcCodes.add(code)
+            if (["TSHUL", "NEPURIX", "KHATA"].includes(code)) {
+              if (item?.config?.isDefault === true || !defaultAccountingCode) {
+                defaultAccountingCode = code
+              }
+            }
+          }
         }
       }
       if (activeSvcCodes.size > 0) setEnabledIspServices(activeSvcCodes)
@@ -1805,17 +1814,20 @@ export function AddCustomerForm() {
           const parsed = JSON.parse(settingsRes.value.defaultProvisionServices)
           const allowed = new Set<string>(Array.isArray(parsed?.allowedServices) ? parsed.allowedServices.map((s: string) => s.toUpperCase()) : [])
           const defaults = new Set<string>(Array.isArray(parsed?.defaultSelectedServices) ? parsed.defaultSelectedServices.map((s: string) => s.toUpperCase()) : [])
-          if (allowed.size > 0) setAllowedProvisionServices(allowed)
+          defaultProvisionLoadedRef.current = true
+          setAllowedProvisionServices(allowed)
           const initialSelected = new Set<string>()
           for (const d of defaults) {
             if (d === "RADIUS" && activeSvcCodes.has("RADIUS") && allowed.has("RADIUS")) initialSelected.add("RADIUS")
             if (d === "NETTV" && activeSvcCodes.has("NETTV") && allowed.has("NETTV")) initialSelected.add("NETTV")
             if (d === "ACCOUNTING" && allowed.has("ACCOUNTING")) {
-              if (activeSvcCodes.has("TSHUL")) initialSelected.add("TSHUL")
+              if (defaultAccountingCode) initialSelected.add(defaultAccountingCode)
+              else if (activeSvcCodes.has("TSHUL")) initialSelected.add("TSHUL")
+              else if (activeSvcCodes.has("NEPURIX")) initialSelected.add("NEPURIX")
               else if (activeSvcCodes.has("KHATA")) initialSelected.add("KHATA")
             }
           }
-          if (initialSelected.size > 0) setSelectedAddonServices(initialSelected)
+          setSelectedAddonServices(initialSelected)
         } catch {}
       }
     })
@@ -1956,7 +1968,7 @@ export function AddCustomerForm() {
         setOlts(Array.isArray(oltsData?.data) ? oltsData.data : [])
         setSplitters(Array.isArray(splittersData?.data) ? splittersData.data : [])
         const activeServices = Array.isArray(servicesData?.data) ? servicesData.data : []
-        const accountingOptions = activeServices.filter((item: any) => ["TSHUL", "NEPURIX"].includes(item.service?.code))
+        const accountingOptions = activeServices.filter((item: any) => item?.isActive !== false && item?.isDeleted !== true && ["TSHUL", "NEPURIX", "KHATA"].includes(String(item.service?.code || "").toUpperCase()))
         const selectedAccounting = accountingOptions.find((item: any) => item.config?.isDefault === true) || accountingOptions[0]
         if (selectedAccounting) {
           const code = selectedAccounting.service.code
@@ -1965,8 +1977,10 @@ export function AddCustomerForm() {
             name: selectedAccounting.service.name || code,
             requiresPan: selectedAccounting.config?.is_pan_necessary ?? selectedAccounting.config?.requiresPan ?? selectedAccounting.config?.panRequired ?? code === "TSHUL",
           })
-          setSelectedAddonServices(new Set([code, "RADIUS"]))
-        } else {
+          if (!defaultProvisionLoadedRef.current) {
+            setSelectedAddonServices(new Set([code, "RADIUS"]))
+          }
+        } else if (!defaultProvisionLoadedRef.current) {
           setSelectedAddonServices(new Set(["RADIUS"]))
         }
       } catch (error) {
@@ -3543,7 +3557,7 @@ export function AddCustomerForm() {
             <div className="space-y-2">
               <Label className="text-base">Add‑on Services (optional)</Label>
               <div className="flex flex-col gap-2">
-                {allowedProvisionServices.has("ACCOUNTING") && (enabledIspServices.has(accountingService.code) || enabledIspServices.has("TSHUL") || enabledIspServices.has("KHATA")) && (
+                {allowedProvisionServices.has("ACCOUNTING") && (enabledIspServices.has(accountingService.code) || enabledIspServices.has("TSHUL") || enabledIspServices.has("NEPURIX") || enabledIspServices.has("KHATA")) && (
                   <div className="flex items-center space-x-2">
                     <Checkbox
                       id="tshul"

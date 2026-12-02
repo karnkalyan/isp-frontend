@@ -31,9 +31,9 @@ const SERVICE_DEFS: { key: ProvisionServiceKey; label: string; description: stri
   },
   {
     key: "ACCOUNTING",
-    label: "Accounting Billing (Tshul / Khata)",
-    description: "Sync customer ledger and invoices with configured accounting service",
-    matchCodes: ["TSHUL", "KHATA", "ACCOUNTING"],
+    label: "Accounting Billing (Tshul / Nepurix / Khata)",
+    description: "Sync customer ledger and invoices with configured accounting service (Tshul, Nepurix, or Khata)",
+    matchCodes: ["TSHUL", "NEPURIX", "KHATA", "ACCOUNTING"],
   },
 ]
 
@@ -146,7 +146,8 @@ export function DefaultProvisionServicesSettings() {
     >
       <div className="space-y-4">
         {SERVICE_DEFS.map((svc) => {
-          const isIspEnabled = svc.matchCodes.some((c) => enabledIspCodes.has(c))
+          const matchedEnabled = svc.matchCodes.filter((c) => enabledIspCodes.has(c))
+          const isIspEnabled = matchedEnabled.length > 0
           const isAllowed = config.allowedServices.includes(svc.key)
           const isDefault = config.defaultSelectedServices.includes(svc.key)
 
@@ -157,7 +158,9 @@ export function DefaultProvisionServicesSettings() {
                   <ShieldCheck className="h-4 w-4 text-primary" />
                   <span className="font-medium">{svc.label}</span>
                   <Badge variant={isIspEnabled ? "default" : "secondary"}>
-                    {isIspEnabled ? "Service Enabled" : "Service Disabled"}
+                    {isIspEnabled
+                      ? (svc.key === "ACCOUNTING" ? `Service Enabled (${matchedEnabled.join(", ")})` : "Service Enabled")
+                      : "Service Disabled"}
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">{svc.description}</p>
