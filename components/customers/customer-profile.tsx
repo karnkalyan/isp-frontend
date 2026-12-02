@@ -12,6 +12,7 @@ import { CustomerTickets } from "@/components/customers/customer-tickets"
 import { Progress } from "@/components/ui/progress"
 import { toast } from "react-hot-toast"
 import { CreateCustomInvoiceModal } from "@/components/finance/create-custom-invoice-modal"
+import { NepalPayQrModal } from "@/components/payments/nepalpay-qr-modal"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import {
   User,
@@ -1568,6 +1569,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [renewReceipt, setRenewReceipt] = useState("")
   const [renewInvoiceType, setRenewInvoiceType] = useState<"cash" | "credit">("cash")
   const [renewPaymentMethodId, setRenewPaymentMethodId] = useState("")
+  const [nepalPayRenewOpen, setNepalPayRenewOpen] = useState(false)
+  const [nepalPayOrderOpen, setNepalPayOrderOpen] = useState(false)
   const [payOrderTarget, setPayOrderTarget] = useState<any | null>(null)
   const [adjustOrderTarget, setAdjustOrderTarget] = useState<any | null>(null)
   const [adjustItemName, setAdjustItemName] = useState("")
@@ -4286,8 +4289,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </div>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setRenewPackageOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+              disabled={!renewPackageId}
+              onClick={() => setNepalPayRenewOpen(true)}
+            >
+              Pay with NEPALPAY QR
+            </Button>
             <Button onClick={handleRenewPackage} disabled={renewLoading || !renewPackageId}>
               {renewLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Renew Package
@@ -4295,6 +4307,23 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <NepalPayQrModal
+        open={nepalPayRenewOpen}
+        onOpenChange={setNepalPayRenewOpen}
+        customerId={customerId}
+        packageId={renewPackageId}
+        allowManualConfirm
+        description={(() => {
+          const pkg = packages.find(item => String(item.id) === renewPackageId)
+          return pkg ? `${pkg.packagePlanDetails?.planName || pkg.packageName || "Package"} (${pkg.packageDuration || ""})` : undefined
+        })()}
+        onSuccess={async () => {
+          setRenewPackageOpen(false)
+          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+          if (updatedCustomer) setCustomer(updatedCustomer)
+        }}
+      />
 
       <Dialog open={Boolean(payOrderTarget)} onOpenChange={(open) => { if (!open) setPayOrderTarget(null) }}>
         <DialogContent className="sm:max-w-md">
@@ -4325,8 +4354,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               />
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setPayOrderTarget(null)}>Cancel</Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+              disabled={!payOrderTarget}
+              onClick={() => setNepalPayOrderOpen(true)}
+            >
+              Pay with NEPALPAY QR
+            </Button>
             <Button
               disabled={payOrderLoading || !payOrderMethodId}
               onClick={async () => {
@@ -4358,6 +4396,21 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <NepalPayQrModal
+        open={nepalPayOrderOpen}
+        onOpenChange={setNepalPayOrderOpen}
+        customerId={customerId}
+        orderId={payOrderTarget?.id}
+        amount={Number(payOrderTarget?.totalAmount || 0)}
+        allowManualConfirm
+        description={payOrderTarget ? `Invoice #${payOrderTarget.invoiceId || payOrderTarget.id}` : undefined}
+        onSuccess={async () => {
+          setPayOrderTarget(null)
+          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+          if (updatedCustomer) setCustomer(updatedCustomer)
+        }}
+      />
 
       {/* Adjust Invoice Items & Discount Modal */}
       <Dialog

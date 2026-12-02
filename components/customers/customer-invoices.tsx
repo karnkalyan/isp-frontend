@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { CardContainer } from "@/components/ui/card-container";
+import { NepalPayQrModal } from "@/components/payments/nepalpay-qr-modal";
 import { apiRequest } from "@/lib/api";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -44,6 +45,7 @@ interface CustomerInvoicesProps {
 
 export function CustomerInvoices({ customer, onRefresh }: CustomerInvoicesProps) {
   const [payOrderOpen, setPayOrderOpen] = useState(false);
+  const [nepalPayOpen, setNepalPayOpen] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [invoiceId, setInvoiceId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -258,8 +260,17 @@ export function CustomerInvoices({ customer, onRefresh }: CustomerInvoicesProps)
               </p>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => setPayOrderOpen(false)}>Cancel</Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-red-600/50 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+              disabled={!selectedOrder}
+              onClick={() => setNepalPayOpen(true)}
+            >
+              Pay with NEPALPAY QR
+            </Button>
             <Button onClick={handlePay} disabled={loading}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Submit Payment
@@ -267,6 +278,20 @@ export function CustomerInvoices({ customer, onRefresh }: CustomerInvoicesProps)
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <NepalPayQrModal
+        open={nepalPayOpen}
+        onOpenChange={setNepalPayOpen}
+        customerId={customer?.id}
+        orderId={selectedOrder?.id}
+        amount={Number(selectedOrder?.totalAmount || 0)}
+        allowManualConfirm
+        description={selectedOrder ? `Invoice #${selectedOrder.invoiceId || selectedOrder.id}` : undefined}
+        onSuccess={() => {
+          setPayOrderOpen(false);
+          onRefresh();
+        }}
+      />
 
       {/* Adjustment Dialog */}
       <Dialog open={adjustmentOpen} onOpenChange={setAdjustmentOpen}>

@@ -380,6 +380,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Approve Payouts", perms: ["finance_approve_payouts"] },
       { label: "Delete Payouts", perms: ["finance_delete_payouts"] },
       { label: "Show Balance In Header", perms: ["finance_show_balance_header"] },
+      { label: "Show Remaining SMS Credit In Header", perms: ["sms_show_credit_header"] },
       { label: "Request Approvals", perms: ["finance_request_approvals"] },
     ],
   },

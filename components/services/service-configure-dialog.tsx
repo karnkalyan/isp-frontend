@@ -158,13 +158,27 @@ const defaultServiceTemplates: Record<string, { baseUrl: string; apiVersion: str
         }, null, 2)
     },
     SPARROWSMS: {
-        baseUrl: "http://api.sparrowsms.com/v2",
+        baseUrl: "https://api.sparrowsms.com/v2",
         apiVersion: "v2",
         config: JSON.stringify({
             timeout: 30000,
             defaultCredentials: {
                 auth_token: "",
                 sender_id: ""
+            }
+        }, null, 2)
+    },
+    NEPALPAY_QR: {
+        baseUrl: "",
+        apiVersion: "v1",
+        config: JSON.stringify({
+            timeout: 15000,
+            defaultCredentials: {
+                merchant_id: "",
+                merchant_name: "",
+                terminal_id: "TERM01",
+                merchant_category_code: "4814",
+                merchant_city: "Kathmandu"
             }
         }, null, 2)
     }

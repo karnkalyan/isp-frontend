@@ -16,6 +16,7 @@ import { TicketsDropdown } from "@/components/layout/tickets-dropdown";
 import { InquiryDialog } from "@/components/layout/inquery";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { NavbarWalletBadge } from "@/components/layout/navbar-wallet-badge";
+import { NavbarSmsCreditBadge } from "@/components/layout/navbar-sms-credit-badge";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/api";
 import { getDefaultVoipProvider } from "@/lib/voip";
@@ -257,6 +258,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
 
           <div className="flex items-center gap-2 ml-auto">
             {!isCustomer && <NavbarWalletBadge />}
+            {!isCustomer && <NavbarSmsCreditBadge />}
             {!isCustomer && !isGlobalRole && (
               <BranchSwitcher className="hidden lg:flex" />
             )}
