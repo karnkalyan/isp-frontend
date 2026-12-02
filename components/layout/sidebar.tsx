@@ -334,6 +334,7 @@ const menuCategories: MenuCategory[] = [
           { title: "Nepurix Accounting", href: "/nepurix", permission: "nav_services_nepurix" },
           { title: "Radius Service", href: "/radius", permission: "nav_services_radius" },
           { title: "eSewa Transactions", href: "/services/esewa", permission: "nav_services_esewa" },
+          { title: "NEPALPAY QR Transactions", href: "/services/nepalpay", permission: "nav_services_esewa" },
           { title: "Aakash SMS Setup", href: "/services/aakashsms", permission: "nav_services_aakashsms" },
           { title: "Yeastar PBX", href: "/yeaster", permission: "nav_yeastar" },
           { title: "Asterisk PBX", href: "/asterisk", permission: "nav_asterisk" },
@@ -411,8 +412,10 @@ const menuCategories: MenuCategory[] = [
         permission: ["nav_settings_system", "nav_settings_package", "nav_settings_import"],
         submenu: [
           { title: "System Settings", href: "/master-settings", permission: "nav_settings_system" },
+          { title: "SMS & Email Events", href: "/settings/notification-events", permission: "nav_settings_system" },
           { title: "Package Settings", href: "/dashboard/settings", permission: "nav_settings_package" },
           { title: "Data Import Hub", href: "/import", permission: "nav_settings_import" },
+          { title: "Temp Collection Import", href: "/import/temp-collection", permission: "nav_settings_import" },
         ],
       },
       {
