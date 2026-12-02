@@ -4120,7 +4120,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 <SelectTrigger><SelectValue placeholder="Select package" /></SelectTrigger>
                 <SelectContent>
                   {packages
-                    .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && pkg.packagePlanDetails?.onlyRenewal !== false)
+                    .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && (pkg.packagePlanDetails as any)?.allowRenew !== false)
                     .filter((pkg, index, list) => list.findIndex(item => item.planId === pkg.planId) === index)
                     .map(pkg => (
                       <SelectItem key={pkg.planId} value={String(pkg.planId)}>{pkg.packagePlanDetails?.planName || pkg.packageName}</SelectItem>
@@ -4134,7 +4134,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 <SelectTrigger><SelectValue placeholder="Select period" /></SelectTrigger>
                 <SelectContent>
                   {packages
-                    .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && pkg.packagePlanDetails?.onlyRenewal !== false)
+                    .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && (pkg.packagePlanDetails as any)?.allowRenew !== false)
                     .filter(pkg => String(pkg.planId) === renewPlanId)
                     .map(pkg => (
                       <SelectItem key={pkg.id} value={String(pkg.id)}>{pkg.packageDuration || "1 Month"}</SelectItem>

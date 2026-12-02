@@ -276,6 +276,7 @@ export function InternetPlansSettings() {
         fupPenaltyPlanId: Number(r.fupPenaltyPlanId ?? 0),
         isFupPackage: Boolean(r.isFupPackage),
         onlyRenewal: Boolean(r.onlyRenewal),
+        allowRenew: r.allowRenew !== false,
         applyFramedPool: Boolean(r.applyFramedPool),
         framedPoolValue: r.framedPoolValue || "",
         customRadiusAttributes: Array.isArray(r.customRadiusAttributes) ? r.customRadiusAttributes : [],
@@ -563,8 +564,8 @@ export function InternetPlansSettings() {
       }
       if (classicFupFilter === "yes" && !plan.isFupPackage && !plan.fupApply) return false
       if (classicFupFilter === "no" && (plan.isFupPackage || plan.fupApply)) return false
-      if (classicRenewFilter === "yes" && !plan.onlyRenewal) return false
-      if (classicRenewFilter === "no" && plan.onlyRenewal) return false
+      if (classicRenewFilter === "yes" && (plan as any).allowRenew === false) return false
+      if (classicRenewFilter === "no" && (plan as any).allowRenew !== false) return false
       if (classicStatusFilter === "active" && plan.isActive === false) return false
       if (classicStatusFilter === "inactive" && plan.isActive !== false) return false
       if (classicPkgTypeFilter !== "all" && (plan.packageType || "").toUpperCase() !== classicPkgTypeFilter) return false
@@ -1639,21 +1640,22 @@ export function InternetPlansSettings() {
                               <button
                                 type="button"
                                 onClick={async () => {
+                                  const currentAllow = (plan as any).allowRenew !== false
                                   try {
                                     await apiRequest(`/pkgplan/${plan.id}`, {
                                       method: "PUT",
-                                      body: JSON.stringify({ onlyRenewal: !plan.onlyRenewal }),
+                                      body: JSON.stringify({ allowRenew: !currentAllow }),
                                     })
-                                    toast.success(`Allow Renew set to ${!plan.onlyRenewal ? "Yes" : "No"}`)
-                                    fetchPlans()
+                                    toast.success(`Allow Renew set to ${!currentAllow ? "Yes" : "No"}`)
+                                    pkgplans()
                                   } catch (err: any) {
                                     toast.error(err?.message || "Failed to update Allow Renew")
                                   }
                                 }}
                                 title="Click to toggle Allow Renew"
-                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${plan.onlyRenewal ? "bg-emerald-500" : "bg-red-500"}`}
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold text-white cursor-pointer hover:opacity-85 transition ${(plan as any).allowRenew !== false ? "bg-emerald-500" : "bg-red-500"}`}
                               >
-                                {plan.onlyRenewal ? "Yes" : "No"}
+                                {(plan as any).allowRenew !== false ? "Yes" : "No"}
                               </button>
                             </TableCell>
                           )}
@@ -1675,7 +1677,7 @@ export function InternetPlansSettings() {
                                       body: JSON.stringify({ isActive: !isActive }),
                                     })
                                     toast.success(`Plan marked ${!isActive ? "Active" : "Inactive"}`)
-                                    fetchPlans()
+                                    pkgplans()
                                   } catch (err: any) {
                                     toast.error(err?.message || "Failed to update plan status")
                                   }
