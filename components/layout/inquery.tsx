@@ -608,8 +608,13 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
   }
 
   const fetchContactInfo = async (phoneNumber: string) => {
-    const lookupKey = phoneNumber.replace(/\D/g, "")
-    if (!lookupKey) return
+    const rawDigits = String(phoneNumber || "").replace(/\D/g, "")
+    const lookupKey = rawDigits.replace(/^00977/, "").replace(/^977/, "")
+    if (lookupKey.length < 7) {
+      setCustomerInfo(null)
+      setLeadInfo(null)
+      return
+    }
 
     const cached = contactLookupRef.current[lookupKey]
     if (cached) {
@@ -630,10 +635,11 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       try {
         const customerResponse = await apiRequest<Customer>("/customer/by-phone", {
           method: "POST",
-          body: JSON.stringify({ phoneNumber })
+          body: JSON.stringify({ phoneNumber }),
+          suppressToast: true
         })
         
-        if (customerResponse) {
+        if (customerResponse && (customerResponse as any).id) {
           nextCustomer = customerResponse
         }
       } catch (customerError: any) {
@@ -641,7 +647,9 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       }
 
       try {
-        const leadsResponse = await apiRequest<{ data: Lead[] }>(`/lead?search=${encodeURIComponent(phoneNumber)}`)
+        const leadsResponse = await apiRequest<{ data: Lead[] }>(`/lead?search=${encodeURIComponent(lookupKey)}`, {
+          suppressToast: true
+        })
         
         if (leadsResponse?.data && Array.isArray(leadsResponse.data) && leadsResponse.data.length > 0) {
           nextLead = leadsResponse.data[0]
