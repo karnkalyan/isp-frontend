@@ -15,6 +15,7 @@ import { toast } from "react-hot-toast"
 import { CreateCustomInvoiceModal } from "@/components/finance/create-custom-invoice-modal"
 import { NepalPayQrModal, useNepalPayEnabled } from "@/components/payments/nepalpay-qr-modal"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { useUsernameAvailability, getUsernameStatusClassName } from "@/hooks/use-username-availability"
 import {
   User,
   Mail,
@@ -1705,6 +1706,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [radiusPasswordUser, setRadiusPasswordUser] = useState<{ id: number; username: string } | null>(null)
   const [newRadiusPassword, setNewRadiusPassword] = useState("")
   const [radiusPasswordSubmitting, setRadiusPasswordSubmitting] = useState(false)
+  const {
+    statuses: usernameStatuses,
+    checkUsername: checkUsernameAvailability,
+    clearStatus: clearUsernameStatus,
+  } = useUsernameAvailability()
 
   const getFallbackPortalEmail = useCallback((cust: Customer | null) => {
     if (!cust) return ""
@@ -2862,6 +2868,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       toast.error("Please enter a portal username or email address");
       return;
     }
+    if (usernameStatuses.portal?.checking) {
+      toast.error("Checking portal username availability, please wait");
+      return;
+    }
+    if (usernameStatuses.portal?.available === false) {
+      toast.error(usernameStatuses.portal.message || "Username already exists");
+      return;
+    }
     setPortalPasswordSubmitting(true);
     try {
       await apiRequest(`/customer/${customerId}/portal-password`, {
@@ -3119,6 +3133,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       toast.error("Please fill all required fields")
       return
     }
+    if (usernameStatuses.changeUsername?.checking) {
+      toast.error("Checking username availability, please wait")
+      return
+    }
+    if (usernameStatuses.changeUsername?.available === false) {
+      toast.error(usernameStatuses.changeUsername.message || "Username already exists")
+      return
+    }
 
     try {
       setActionLoading(true)
@@ -3361,8 +3383,16 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   }
 
   const handleReprovisionRadiusSubmit = async () => {
-    if (!reprovisionPkgId || !reprovisionUsername || !reprovisionPassword) {
+    if (!reprovisionPkgId || !reprovisionUsername.trim() || !reprovisionPassword) {
       toast.error("Package, username, and password are required")
+      return
+    }
+    if (usernameStatuses.reprovision?.checking) {
+      toast.error("Checking username availability, please wait")
+      return
+    }
+    if (usernameStatuses.reprovision?.available === false) {
+      toast.error(usernameStatuses.reprovision.message || "Username already exists")
       return
     }
     try {
@@ -3371,7 +3401,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         method: "POST",
         body: JSON.stringify({
           subscribedPkgId: Number(reprovisionPkgId),
-          username: reprovisionUsername,
+          username: reprovisionUsername.trim(),
           password: reprovisionPassword
         })
       })
@@ -3954,9 +3984,30 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               <Input
                 id="reprovisionUsername"
                 value={reprovisionUsername}
-                onChange={(e) => setReprovisionUsername(e.target.value)}
+                onFocus={(e) =>
+                  checkUsernameAvailability("reprovision", e.target.value, {
+                    type: "radius",
+                    excludeCustomerId: customerId,
+                    emptyMessage: "Enter username to check availability",
+                    immediate: true,
+                  })
+                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  setReprovisionUsername(val)
+                  checkUsernameAvailability("reprovision", val, {
+                    type: "radius",
+                    excludeCustomerId: customerId,
+                    emptyMessage: "Enter username to check availability",
+                  })
+                }}
                 placeholder="Username"
               />
+              {usernameStatuses.reprovision?.message && (
+                <span className={`block text-xs mt-1 ${getUsernameStatusClassName(usernameStatuses.reprovision)}`}>
+                  {usernameStatuses.reprovision.message}
+                </span>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="reprovisionPassword">Radius Password *</Label>
@@ -3971,7 +4022,15 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </div>
           <DialogFooter>
             <Button variant="outline" type="button" onClick={() => setReprovisionRadiusOpen(false)}>Cancel</Button>
-            <Button type="button" onClick={handleReprovisionRadiusSubmit} disabled={serviceActionLoading === "radius"}>
+            <Button
+              type="button"
+              onClick={handleReprovisionRadiusSubmit}
+              disabled={
+                serviceActionLoading === "radius" ||
+                usernameStatuses.reprovision?.checking ||
+                usernameStatuses.reprovision?.available === false
+              }
+            >
               {serviceActionLoading === "radius" && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Reprovision & Push
             </Button>
@@ -3979,7 +4038,13 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         </DialogContent>
       </Dialog>
 
-      <Dialog open={changeUsernameOpen} onOpenChange={setChangeUsernameOpen}>
+      <Dialog
+        open={changeUsernameOpen}
+        onOpenChange={(open) => {
+          setChangeUsernameOpen(open)
+          if (!open) clearUsernameStatus("changeUsername")
+        }}
+      >
         <DialogContent className="w-[95vw] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Change Radius Username</DialogTitle>
@@ -3988,7 +4053,20 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label htmlFor="connection-user">Connection User</Label>
-              <Select value={selectedConnectionUser} onValueChange={setSelectedConnectionUser}>
+              <Select
+                value={selectedConnectionUser}
+                onValueChange={(val) => {
+                  setSelectedConnectionUser(val)
+                  if (newUsername.trim()) {
+                    checkUsernameAvailability("changeUsername", newUsername, {
+                      type: "radius",
+                      excludeCustomerId: customerId,
+                      excludeConnectionUserId: val,
+                      immediate: true,
+                    })
+                  }
+                }}
+              >
                 <SelectTrigger>
                   <SelectValue placeholder="Select connection user" />
                 </SelectTrigger>
@@ -4001,12 +4079,47 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             </div>
             <div className="space-y-2">
               <Label htmlFor="new-username">New Username</Label>
-              <Input id="new-username" value={newUsername} onChange={(e) => setNewUsername(e.target.value)} placeholder="Enter new username" />
+              <Input
+                id="new-username"
+                value={newUsername}
+                onFocus={(e) =>
+                  checkUsernameAvailability("changeUsername", e.target.value, {
+                    type: "radius",
+                    excludeCustomerId: customerId,
+                    excludeConnectionUserId: selectedConnectionUser,
+                    emptyMessage: "Enter username to check availability",
+                    immediate: true,
+                  })
+                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  setNewUsername(val)
+                  checkUsernameAvailability("changeUsername", val, {
+                    type: "radius",
+                    excludeCustomerId: customerId,
+                    excludeConnectionUserId: selectedConnectionUser,
+                    emptyMessage: "Enter username to check availability",
+                  })
+                }}
+                placeholder="Enter new username"
+              />
+              {usernameStatuses.changeUsername?.message && (
+                <span className={`block text-xs mt-1 ${getUsernameStatusClassName(usernameStatuses.changeUsername)}`}>
+                  {usernameStatuses.changeUsername.message}
+                </span>
+              )}
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setChangeUsernameOpen(false)}>Cancel</Button>
-            <Button onClick={handleChangeUsername} disabled={actionLoading}>
+            <Button
+              onClick={handleChangeUsername}
+              disabled={
+                actionLoading ||
+                usernameStatuses.changeUsername?.checking ||
+                usernameStatuses.changeUsername?.available === false
+              }
+            >
               {actionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Update Radius Username
             </Button>
@@ -4928,9 +5041,30 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 type="text"
                 autoCapitalize="none"
                 value={newPortalEmail}
-                onChange={(e) => setNewPortalEmail(e.target.value)}
+                onFocus={(e) =>
+                  checkUsernameAvailability("portal", e.target.value, {
+                    type: "portal",
+                    excludeCustomerId: customerId,
+                    emptyMessage: "Enter username or email to check availability",
+                    immediate: true,
+                  })
+                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  setNewPortalEmail(val)
+                  checkUsernameAvailability("portal", val, {
+                    type: "portal",
+                    excludeCustomerId: customerId,
+                    emptyMessage: "Enter username or email to check availability",
+                  })
+                }}
                 placeholder="username or email@example.com"
               />
+              {usernameStatuses.portal?.message && (
+                <span className={`block text-xs mt-1 ${getUsernameStatusClassName(usernameStatuses.portal)}`}>
+                  {usernameStatuses.portal.message}
+                </span>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="new-portal-password">Password</Label>
@@ -4945,7 +5079,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPortalPasswordOpen(false)}>Cancel</Button>
-            <Button onClick={handleChangePortalPassword} disabled={portalPasswordSubmitting}>
+            <Button
+              onClick={handleChangePortalPassword}
+              disabled={
+                portalPasswordSubmitting ||
+                usernameStatuses.portal?.checking ||
+                usernameStatuses.portal?.available === false
+              }
+            >
               {portalPasswordSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {customer?.portalUser ? "Save Changes" : "Create Account"}
             </Button>
