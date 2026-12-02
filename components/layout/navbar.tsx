@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Menu, Search, X, Headset } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
@@ -36,6 +36,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
   const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk" | null>(null);
+  const activeAsteriskCallIdsRef = useRef<Set<string>>(new Set());
   const { user } = useAuth();
   const { on } = useWebSocket();
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
@@ -91,19 +92,20 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       }
     };
 
-    const checkActiveCalls = async (configured = voipConfigured, provider = voipProvider) => {
+    const checkActiveCalls = async (configured: boolean, provider: "yeastar" | "asterisk" | null) => {
       if (!configured || !provider || !assignedExtension) {
+        activeAsteriskCallIdsRef.current.clear();
         setActiveCallsCount(0);
         return;
       }
       try {
         const endpoint = provider === "asterisk" ? "/asterisk/calls/my-extension" : "/yeaster/calls/my-extension";
         const response = await apiRequest<any>(endpoint, { method: "GET", suppressToast: true }).catch(() => null);
-        const count = (response?.data?.calllist || []).reduce(
-          (total: number, item: any) => total + (item.numbercalls?.length || 0),
-          0
-        );
-        if (alive) setActiveCallsCount(count);
+        const callIds = (response?.data?.calllist || []).flatMap((item: any) =>
+          (item.numbercalls || []).map((c: any) => String(c.callid || ""))
+        ).filter(Boolean);
+        activeAsteriskCallIdsRef.current = new Set(callIds);
+        if (alive) setActiveCallsCount(callIds.length);
       } catch (error) {
         console.error("Failed to fetch active calls:", error);
         if (alive) setActiveCallsCount(0);
@@ -132,23 +134,31 @@ export function Navbar({ onMenuClick }: NavbarProps) {
         member.outbound?.memberstatus,
       ].filter(Boolean));
       const ended = eventType === "newcdr" || statuses.some((status: string) => String(status).toUpperCase() === "BYE");
-      setActiveCallsCount(prev => ended ? Math.max(0, prev - 1) : Math.max(1, prev));
+      const callId = String(event?.data?.callid || "");
+      if (callId) {
+        if (ended) activeAsteriskCallIdsRef.current.delete(callId);
+        else activeAsteriskCallIdsRef.current.add(callId);
+        setActiveCallsCount(activeAsteriskCallIdsRef.current.size);
+      } else {
+        setActiveCallsCount(prev => ended ? Math.max(0, prev - 1) : Math.max(1, prev));
+      }
       setVoipProvider("yeastar");
       setVoipConfigured(true);
-      setInquiryDialogOpen(true);
-      checkActiveCalls(true, "yeastar");
+      if (!ended) setInquiryDialogOpen(true);
     };
 
     const matchesAsteriskExtension = (payload: any) => {
       if (!assignedExtension) return false;
       const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim();
       const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim();
+      const ext = String(payload?.extension || "").trim();
       const channel = String(payload?.channel || payload?.Channel || "").trim();
       const channel2 = String(payload?.channel2 || payload?.Channel2 || "").trim();
       const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([@:-]|$)`);
       return (
         caller === assignedExtension ||
         called === assignedExtension ||
+        ext === assignedExtension ||
         extRegex.test(channel) ||
         extRegex.test(channel2)
       );
@@ -156,13 +166,22 @@ export function Navbar({ onMenuClick }: NavbarProps) {
 
     const handleAsteriskCallEvent = (event: any, ended = false) => {
       const payload = event?.data || event || {};
-      if (!matchesAsteriskExtension(payload)) return;
+      const callId = String(payload?.uniqueid || payload?.callid || payload?.channel || "").trim();
 
+      if (ended) {
+        const hadCall = callId && activeAsteriskCallIdsRef.current.has(callId);
+        if (!hadCall && !matchesAsteriskExtension(payload)) return;
+        if (callId) activeAsteriskCallIdsRef.current.delete(callId);
+        setActiveCallsCount(activeAsteriskCallIdsRef.current.size);
+        return;
+      }
+
+      if (!matchesAsteriskExtension(payload)) return;
+      if (callId) activeAsteriskCallIdsRef.current.add(callId);
       setVoipProvider("asterisk");
       setVoipConfigured(true);
-      setActiveCallsCount(prev => ended ? Math.max(0, prev - 1) : Math.max(1, prev));
+      setActiveCallsCount(Math.max(1, activeAsteriskCallIdsRef.current.size));
       setInquiryDialogOpen(true);
-      checkActiveCalls(true, "asterisk");
     };
 
     const unsubscribeStatus = on("yeastar.call.status", handleCallEvent);
@@ -170,14 +189,6 @@ export function Navbar({ onMenuClick }: NavbarProps) {
     const unsubscribeAstStart = on("asterisk.call.start", (e: any) => handleAsteriskCallEvent(e, false));
     const unsubscribeAstAnswer = on("asterisk.call.answered", (e: any) => handleAsteriskCallEvent(e, false));
     const unsubscribeAstEnd = on("asterisk.call.end", (e: any) => handleAsteriskCallEvent(e, true));
-    const unsubscribeAstGeneric = on("asterisk.event", (e: any) => {
-      const evName = String(e?.eventType || e?.Event || "").toLowerCase();
-      if (["newchannel", "newstate", "bridgeenter", "bridge"].includes(evName)) {
-        handleAsteriskCallEvent(e, false);
-      } else if (evName === "hangup") {
-        handleAsteriskCallEvent(e, true);
-      }
-    });
 
     return () => {
       alive = false;
@@ -186,9 +197,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       unsubscribeAstStart();
       unsubscribeAstAnswer();
       unsubscribeAstEnd();
-      unsubscribeAstGeneric();
     };
-  }, [on, assignedExtension, voipConfigured, voipProvider, isCustomer, user]);
+  }, [on, assignedExtension, isCustomer, user?.id]);
 
   const handleOpenChange = (open: boolean) => {
     setSearchModalOpen(open);

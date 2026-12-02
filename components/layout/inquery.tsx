@@ -272,7 +272,10 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
   useEffect(() => {
     if (open) {
-      fetchCallData()
+      // Skip HTTP GET if WebSocket just pushed real-time call state; otherwise hydrate once on manual open
+      if (Date.now() >= realtimeHoldUntilRef.current) {
+        fetchCallData()
+      }
       fetchExtensionList()
     } else {
       setCallData(null)
@@ -303,47 +306,46 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
       onOpenChange(true)
       mergeRealtimeCallEvent(event)
-      window.setTimeout(() => fetchCallData(true), 1500)
     }
 
-    const handleAsteriskCallEvent = (event: any) => {
-      const payload = event?.data || event
-      const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || '').trim()
-      const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || '').trim()
-      const channel = String(payload?.channel || payload?.Channel || '').trim()
-      const channel2 = String(payload?.channel2 || payload?.Channel2 || '').trim()
+    const handleAsteriskCallEvent = (event: any, ended = false) => {
+      const payload = event?.data || event || {}
+      const callId = String(payload?.uniqueid || payload?.callid || payload?.channel || "").trim()
+      const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim()
+      const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim()
+      const ext = String(payload?.extension || "").trim()
+      const channel = String(payload?.channel || payload?.Channel || "").trim()
+      const channel2 = String(payload?.channel2 || payload?.Channel2 || "").trim()
 
       if (!assignedExtension) return
       const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([@:-]|$)`)
+      const alreadyTracked = Boolean(
+        callId && callDataRef.current?.data?.calllist?.some(item =>
+          item.numbercalls?.some(c => c.callid === callId || c.members?.some(m => m.ext?.channelid === channel || m.inbound?.channelid === channel || m.outbound?.channelid === channel))
+        )
+      )
       const isForMe =
         caller === assignedExtension ||
         called === assignedExtension ||
+        ext === assignedExtension ||
         extRegex.test(channel) ||
         extRegex.test(channel2)
-      if (!isForMe) return
+
+      if (!isForMe && !(ended && alreadyTracked)) return
 
       setActivePBX("asterisk")
-      onOpenChange(true)
-      window.setTimeout(() => fetchCallData(true), 1200)
+      if (!ended) onOpenChange(true)
+      mergeRealtimeAsteriskEvent(payload, ended)
     }
 
     const unsubscribeStatus = on("yeastar.call.status", handleCallEvent)
     const unsubscribeEvent = on("yeastar.event", handleCallEvent)
     const unsubscribeCdr = on("yeastar.newcdr", handleCallEvent)
 
-    // Asterisk event listeners
-    const unsubscribeAstCall = on("asterisk.call.start", handleAsteriskCallEvent)
-    const unsubscribeAstAnswer = on("asterisk.call.answered", handleAsteriskCallEvent)
-    const unsubscribeAstEnd = on("asterisk.call.end", (event: any) => {
-      handleAsteriskCallEvent(event)
-      window.setTimeout(() => fetchCallData(true), 800)
-    })
-    const unsubscribeAstGeneric = on("asterisk.event", (event: any) => {
-      const evName = String(event?.eventType || event?.Event || '').toLowerCase()
-      if (['newchannel', 'newstate', 'hangup', 'bridge'].includes(evName)) {
-        handleAsteriskCallEvent(event)
-      }
-    })
+    // Real-time Asterisk updates directly via WebSocket (no polling loop)
+    const unsubscribeAstCall = on("asterisk.call.start", (e: any) => handleAsteriskCallEvent(e, false))
+    const unsubscribeAstAnswer = on("asterisk.call.answered", (e: any) => handleAsteriskCallEvent(e, false))
+    const unsubscribeAstEnd = on("asterisk.call.end", (e: any) => handleAsteriskCallEvent(e, true))
 
     return () => {
       unsubscribeStatus()
@@ -352,9 +354,123 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       unsubscribeAstCall()
       unsubscribeAstAnswer()
       unsubscribeAstEnd()
-      unsubscribeAstGeneric()
     }
   }, [on, onOpenChange, assignedExtension])
+
+  function mergeRealtimeAsteriskEvent(payload: any, ended = false) {
+    const callId = String(payload?.uniqueid || payload?.callid || payload?.channel || "").trim()
+    const channel = String(payload?.channel || payload?.Channel || "").trim()
+    if (!callId && !channel) return
+
+    realtimeHoldUntilRef.current = Date.now() + 3000
+
+    const callerStr = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim()
+    const calledStr = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim()
+    const dirStr = String(payload?.direction || "").toLowerCase()
+    const statusStr = String(payload?.status || "").toLowerCase()
+    const memberStatus = ended ? "BYE" : (statusStr === "up" || statusStr === "connected" || statusStr === "answer" ? "ANSWER" : "RING")
+
+    const isInbound =
+      dirStr === "inbound" ||
+      calledStr === assignedExtension ||
+      (callerStr !== assignedExtension && Boolean(assignedExtension))
+    const isOutbound = !isInbound && callerStr === assignedExtension && Boolean(calledStr) && calledStr !== "-"
+    const remoteParty = isInbound
+      ? (callerStr && callerStr !== assignedExtension && callerStr !== "-" ? callerStr : "Unknown")
+      : (calledStr && calledStr !== "-" ? calledStr : "Unknown")
+
+    let resolvedLookupNumber = remoteParty !== "Unknown" ? remoteParty : ""
+
+    setCallData(prev => {
+      const current = prev || {
+        success: true,
+        data: { status: "Success", calllist: [] }
+      }
+
+      const existingCall = current.data.calllist
+        .flatMap(item => item.numbercalls || [])
+        .find(c =>
+          (callId && c.callid === callId) ||
+          (channel && c.members?.some(m => m.ext?.channelid === channel || m.inbound?.channelid === channel || m.outbound?.channelid === channel))
+        )
+
+      const existingRemote =
+        existingCall?.members?.find(m => m.inbound)?.inbound?.from ||
+        existingCall?.members?.find(m => m.outbound)?.outbound?.to ||
+        ""
+      const finalRemote = remoteParty !== "Unknown" ? remoteParty : (existingRemote || "Unknown")
+      if (finalRemote !== "Unknown") resolvedLookupNumber = finalRemote
+
+      const calllist = current.data.calllist
+        .map(item => ({
+          ...item,
+          numbercalls: item.numbercalls.filter(call =>
+            !(
+              (callId && call.callid === callId) ||
+              (channel && call.members?.some(m => m.ext?.channelid === channel || m.inbound?.channelid === channel || m.outbound?.channelid === channel))
+            )
+          )
+        }))
+        .filter(item => item.numbercalls.length > 0)
+
+      if (!ended && (!callId || !transferredCalls.has(callId))) {
+        const finalCallId = existingCall?.callid || callId || channel
+        const finalChannel = channel || existingCall?.members?.[0]?.ext?.channelid || ""
+        const members: CallMember[] = [
+          {
+            ext: {
+              number: assignedExtension,
+              channelid: finalChannel,
+              memberstatus: memberStatus
+            }
+          },
+          isOutbound
+            ? {
+                outbound: {
+                  from: assignedExtension,
+                  to: finalRemote,
+                  trunkname: "Asterisk",
+                  channelid: finalChannel,
+                  memberstatus: memberStatus,
+                  callpath: assignedExtension
+                }
+              }
+            : {
+                inbound: {
+                  from: finalRemote,
+                  to: assignedExtension,
+                  trunkname: "Asterisk",
+                  channelid: finalChannel,
+                  memberstatus: memberStatus,
+                  callpath: assignedExtension
+                }
+              }
+        ]
+
+        const realtimeCall: NumberCall = { callid: finalCallId, members, note: existingCall?.note || "" }
+        const targetIndex = calllist.findIndex(item => String(item.number) === assignedExtension)
+        if (targetIndex >= 0) {
+          calllist[targetIndex] = {
+            ...calllist[targetIndex],
+            numbercalls: [realtimeCall, ...calllist[targetIndex].numbercalls]
+          }
+        } else {
+          calllist.unshift({ number: assignedExtension, numbercalls: [realtimeCall] })
+        }
+      }
+
+      onCallsCountChange?.(calllist.reduce((acc, item) => acc + item.numbercalls.length, 0))
+      return {
+        ...current,
+        data: { ...current.data, status: ended && calllist.length === 0 ? "Idle" : "Success", calllist }
+      }
+    })
+
+    if (!ended && resolvedLookupNumber) {
+      setSelectedFromNumber(resolvedLookupNumber)
+      fetchContactInfo(resolvedLookupNumber)
+    }
+  }
 
   function getEventMembers(event: any): CallMember[] {
     const payload = event?.data || event
