@@ -44,7 +44,6 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const isCustomer = normalizedRole === "customer";
   const isGlobalRole = normalizedRole === "administrator" || normalizedRole.startsWith("global ");
   const assignedExtension = String(user?.yeastarExt || user?.extId || "").trim();
-  const canMonitorAll = !assignedExtension || isGlobalRole;
 
   useEffect(() => {
     setMounted(true);
@@ -94,7 +93,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
     };
 
     const checkActiveCalls = async (configured: boolean, provider: "yeastar" | "asterisk" | null) => {
-      if (!configured || !provider || (provider !== "asterisk" && !assignedExtension)) {
+      if (!configured || !provider || !assignedExtension) {
         activeAsteriskCallIdsRef.current.clear();
         setActiveCallsCount(0);
         return;
@@ -102,7 +101,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       try {
         const endpoint =
           provider === "asterisk"
-            ? (canMonitorAll ? "/asterisk/calls/my-extension?all=true" : "/asterisk/calls/my-extension")
+            ? "/asterisk/calls/my-extension"
             : "/yeaster/calls/my-extension";
         const response = await apiRequest<any>(endpoint, { method: "GET", suppressToast: true }).catch(() => null);
         const callIds = (response?.data?.calllist || []).flatMap((item: any) =>
@@ -152,29 +151,20 @@ export function Navbar({ onMenuClick }: NavbarProps) {
     };
 
     const matchesAsteriskExtension = (payload: any) => {
+      if (!assignedExtension) return false;
       const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim();
       const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim();
       const ext = String(payload?.extension || "").trim();
       const channel = String(payload?.channel || payload?.Channel || "").trim();
       const channel2 = String(payload?.channel2 || payload?.Channel2 || "").trim();
-      const dir = String(payload?.direction || "").toLowerCase();
-      const status = String(payload?.status || "").toLowerCase();
-      if (assignedExtension) {
-        const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([@:-]|$)`);
-        if (
-          caller === assignedExtension ||
-          called === assignedExtension ||
-          ext === assignedExtension ||
-          extRegex.test(channel) ||
-          extRegex.test(channel2)
-        ) {
-          return true;
-        }
-      }
-      if (canMonitorAll && (dir === "inbound" || status === "queued" || Boolean(payload?.queue) || !assignedExtension)) {
-        return true;
-      }
-      return false;
+      const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([@:-]|$)`);
+      return (
+        caller === assignedExtension ||
+        called === assignedExtension ||
+        ext === assignedExtension ||
+        extRegex.test(channel) ||
+        extRegex.test(channel2)
+      );
     };
 
     const handleAsteriskCallEvent = (event: any, ended = false) => {

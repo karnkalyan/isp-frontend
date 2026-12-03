@@ -175,11 +175,7 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
   const contactLookupInFlightRef = useRef<Set<string>>(new Set())
   const { on } = useWebSocket()
   const { user } = useAuth()
-  const roleName = typeof user?.role === "string" ? user.role : user?.role?.name
-  const normalizedRole = String(roleName || "").toLowerCase()
-  const isGlobalRole = normalizedRole === "administrator" || normalizedRole.startsWith("global ")
   const assignedExtension = String(user?.yeastarExt || user?.extId || "").trim()
-  const canMonitorAll = !assignedExtension || isGlobalRole
   
   const router = useRouter()
 
@@ -323,9 +319,8 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       const dir = String(payload?.direction || "").toLowerCase()
       const status = String(payload?.status || "").toLowerCase()
 
-      const extRegex = assignedExtension
-        ? new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([@:-]|$)`)
-        : null
+      if (!assignedExtension) return
+      const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([@:-]|$)`)
       const alreadyTracked = Boolean(
         (callId || channel) && callDataRef.current?.data?.calllist?.some(item =>
           item.numbercalls?.some(c =>
@@ -334,19 +329,12 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
           )
         )
       )
-      const isSupervisorInbound =
-        canMonitorAll &&
-        (dir === "inbound" || status === "queued" || Boolean(payload?.queue) || !assignedExtension)
-      const isForMe = Boolean(
-        (assignedExtension && (
-          caller === assignedExtension ||
-          called === assignedExtension ||
-          ext === assignedExtension ||
-          extRegex?.test(channel) ||
-          extRegex?.test(channel2)
-        )) ||
-        isSupervisorInbound
-      )
+      const isForMe =
+        caller === assignedExtension ||
+        called === assignedExtension ||
+        ext === assignedExtension ||
+        extRegex.test(channel) ||
+        extRegex.test(channel2)
 
       if (!isForMe && !(ended && alreadyTracked)) return
 
@@ -627,13 +615,14 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
       // Call only the configured/enabled PBX
       if (foundPBX === "asterisk") {
-        try {
-          const astEndpoint = canMonitorAll ? "/asterisk/calls/my-extension?all=true" : "/asterisk/calls/my-extension"
-          data = await apiRequest<InquiryResponse>(astEndpoint, {
-            method: "GET",
-            suppressToast: true,
-          })
-        } catch (e) {}
+        if (assignedExtension) {
+          try {
+            data = await apiRequest<InquiryResponse>("/asterisk/calls/my-extension", {
+              method: "GET",
+              suppressToast: true,
+            })
+          } catch (e) {}
+        }
       } else {
         try {
           data = await apiRequest<InquiryResponse>("/yeaster/calls/my-extension", {
