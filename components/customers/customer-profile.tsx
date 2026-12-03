@@ -456,6 +456,10 @@ interface Customer {
   street?: string
   district?: string
   state?: string
+  address?: string | null
+  fullAddress?: string | null
+  rxPower?: number | null
+  txPower?: number | null
   devices: Array<{
     id: number
     deviceType: string
@@ -1020,7 +1024,15 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
-  const canEnableDiscount = isAdminUser || hasPermission("finance_enable_discount_in_invoice") || hasPermission("billing_update")
+  const canEnableDiscount =
+    isAdminUser ||
+    hasPermission("finance_enable_discount_in_invoice") ||
+    hasPermission("finance_discount_up_to_50") ||
+    hasPermission("finance_discount_up_to_60") ||
+    hasPermission("finance_discount_up_to_70") ||
+    hasPermission("finance_discount_up_to_80") ||
+    hasPermission("finance_discount_up_to_90") ||
+    hasPermission("finance_discount_100_no_invoice")
   const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
@@ -1044,6 +1056,11 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   const canDisconnectSession = isAdminUser || hasPermission("radius_disconnect")
   const canDeleteCustomer = isAdminUser || hasPermission("customer_delete")
   const canEditLead = isAdminUser || hasPermission("customer_edit_lead")
+  const canEditCustomerDetails =
+    canEditProfile ||
+    isAdminUser ||
+    hasPermission("customer_update") ||
+    hasPermission("customer_change_branch")
 
   // Customer Profile Tab permissions
   const canSeeTabOverview = isAdminUser || hasPermission("tab_customer_overview")
@@ -1459,7 +1476,15 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
-  const canEnableDiscount = isAdminUser || hasPermission("finance_enable_discount_in_invoice") || hasPermission("billing_update")
+  const canEnableDiscount =
+    isAdminUser ||
+    hasPermission("finance_enable_discount_in_invoice") ||
+    hasPermission("finance_discount_up_to_50") ||
+    hasPermission("finance_discount_up_to_60") ||
+    hasPermission("finance_discount_up_to_70") ||
+    hasPermission("finance_discount_up_to_80") ||
+    hasPermission("finance_discount_up_to_90") ||
+    hasPermission("finance_discount_100_no_invoice")
   const maxAllowedDiscountPct = useMemo(() => {
     if (isAdminUser) return 100
     if (hasPermission("finance_discount_100_no_invoice")) return 100
@@ -1468,9 +1493,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     if (hasPermission("finance_discount_up_to_70")) return 70
     if (hasPermission("finance_discount_up_to_60")) return 60
     if (hasPermission("finance_discount_up_to_50")) return 50
-    if (canEnableDiscount) return 49.99
+    if (hasPermission("finance_enable_discount_in_invoice")) return 49.99
     return 0
-  }, [isAdminUser, hasPermission, canEnableDiscount])
+  }, [isAdminUser, hasPermission])
   const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
@@ -1495,6 +1520,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canDisconnectSession = isAdminUser || hasPermission("radius_disconnect")
   const canDeleteCustomer = isAdminUser || hasPermission("customer_delete")
   const canEditLead = isAdminUser || hasPermission("customer_edit_lead")
+  const canEditCustomerDetails =
+    canEditProfile ||
+    isAdminUser ||
+    hasPermission("customer_update") ||
+    hasPermission("customer_change_branch")
 
   // Customer Profile Tab permissions
   const canSeeTabOverview = isAdminUser || hasPermission("tab_customer_overview")
@@ -1667,6 +1697,27 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [identityIdNumber, setIdentityIdNumber] = useState("")
   const [identityPanNumber, setIdentityPanNumber] = useState("")
   const [identitySaving, setIdentitySaving] = useState(false)
+  const [editCustomerOpen, setEditCustomerOpen] = useState(false)
+  const [editCustomerSaving, setEditCustomerSaving] = useState(false)
+  const [profileBranchesList, setProfileBranchesList] = useState<Array<{ id: number; name: string; code?: string; parentId?: number | null }>>([])
+  const [editCustomerForm, setEditCustomerForm] = useState({
+    firstName: "",
+    middleName: "",
+    lastName: "",
+    email: "",
+    phoneNumber: "",
+    secondaryPhone: "",
+    address: "",
+    street: "",
+    city: "",
+    district: "",
+    state: "",
+    zipCode: "",
+    idNumber: "",
+    panNumber: "",
+    branchId: "",
+    subBranchId: "",
+  })
 
   useEffect(() => {
     apiRequest<any>("/services/isp", { suppressToast: true }).then((response) => {
@@ -3361,6 +3412,91 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     }
   }
 
+  const openEditCustomerDialog = async () => {
+    if (!customer) return
+    const orgId = String(
+      (customer as any).subBranch?.parent?.id ||
+      (customer as any).subBranch?.parentId ||
+      (customer as any).branch?.parent?.id ||
+      (customer as any).branch?.parentId ||
+      customer.branchId ||
+      ""
+    )
+    const subId = String(
+      customer.subBranchId ||
+      ((customer as any).branch?.parentId ? customer.branchId : "") ||
+      ""
+    )
+    setEditCustomerForm({
+      firstName: customer.firstName || "",
+      middleName: customer.middleName || "",
+      lastName: customer.lastName || "",
+      email: customer.email || "",
+      phoneNumber: customer.phoneNumber || "",
+      secondaryPhone: customer.secondaryPhone || "",
+      address: customer.fullAddress || customer.address || "",
+      street: customer.street || "",
+      city: (customer as any).city || "",
+      district: customer.district || "",
+      state: customer.state || "",
+      zipCode: (customer as any).zipCode || "",
+      idNumber: customer.idNumber || "",
+      panNumber: customer.panNo || "",
+      branchId: orgId,
+      subBranchId: subId,
+    })
+    setEditCustomerOpen(true)
+    if (profileBranchesList.length === 0) {
+      try {
+        const res = await apiRequest<any>("/branch", { suppressToast: true })
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : [])
+        setProfileBranchesList(list)
+      } catch {
+        toast.error("Failed to load organizations and branches")
+      }
+    }
+  }
+
+  const handleEditCustomerSave = async () => {
+    if (!customer) return
+    if (editCustomerForm.panNumber.trim() && !/^\d{9}$/.test(editCustomerForm.panNumber.trim())) {
+      toast.error("PAN number must contain exactly 9 digits")
+      return
+    }
+    try {
+      setEditCustomerSaving(true)
+      await apiRequest(`/customer/${customerId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: editCustomerForm.firstName.trim(),
+          middleName: editCustomerForm.middleName.trim(),
+          lastName: editCustomerForm.lastName.trim(),
+          email: editCustomerForm.email.trim(),
+          phoneNumber: editCustomerForm.phoneNumber.trim(),
+          secondaryPhone: editCustomerForm.secondaryPhone.trim(),
+          address: editCustomerForm.address.trim() || undefined,
+          street: editCustomerForm.street.trim(),
+          city: editCustomerForm.city.trim(),
+          district: editCustomerForm.district.trim(),
+          state: editCustomerForm.state.trim(),
+          zipCode: editCustomerForm.zipCode.trim(),
+          idNumber: editCustomerForm.idNumber.trim() || undefined,
+          panNumber: editCustomerForm.panNumber.trim(),
+          branchId: editCustomerForm.branchId ? Number(editCustomerForm.branchId) : null,
+          subBranchId: editCustomerForm.subBranchId ? Number(editCustomerForm.subBranchId) : null,
+        }),
+      })
+      toast.success("Customer details updated successfully")
+      setEditCustomerOpen(false)
+      await fetchCustomerData()
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update customer details")
+    } finally {
+      setEditCustomerSaving(false)
+    }
+  }
+
   const handleDocumentUpload = async () => {
     if (!documentFile) {
       toast.error("Select a document to upload")
@@ -3946,6 +4082,125 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         </DialogContent>
       </Dialog>
 
+      <Dialog open={editCustomerOpen} onOpenChange={setEditCustomerOpen}>
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Customer Details</DialogTitle>
+            <DialogDescription>Update customer contact details, address, identity, and organization/branch assignment.</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-3">
+            <div className="space-y-1.5">
+              <Label>Organization</Label>
+              <Select
+                value={editCustomerForm.branchId || "none"}
+                onValueChange={(value) =>
+                  setEditCustomerForm((prev) => ({
+                    ...prev,
+                    branchId: value === "none" ? "" : value,
+                    subBranchId: "",
+                  }))
+                }
+              >
+                <SelectTrigger><SelectValue placeholder="Select organization" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Unassigned</SelectItem>
+                  {profileBranchesList
+                    .filter((b) => !b.parentId)
+                    .map((org) => (
+                      <SelectItem key={String(org.id)} value={String(org.id)}>
+                        {org.name}{org.code ? ` (${org.code})` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Branch / Sub-branch</Label>
+              <Select
+                value={editCustomerForm.subBranchId || "none"}
+                onValueChange={(value) =>
+                  setEditCustomerForm((prev) => ({
+                    ...prev,
+                    subBranchId: value === "none" ? "" : value,
+                  }))
+                }
+              >
+                <SelectTrigger><SelectValue placeholder="Select branch (optional)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None / Direct under Organization</SelectItem>
+                  {profileBranchesList
+                    .filter((b) => Boolean(b.parentId) && (!editCustomerForm.branchId || String(b.parentId) === editCustomerForm.branchId))
+                    .map((br) => (
+                      <SelectItem key={String(br.id)} value={String(br.id)}>
+                        {br.name}{br.code ? ` (${br.code})` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>First Name</Label>
+              <Input value={editCustomerForm.firstName} onChange={(e) => setEditCustomerForm((p) => ({ ...p, firstName: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Middle Name</Label>
+              <Input value={editCustomerForm.middleName} onChange={(e) => setEditCustomerForm((p) => ({ ...p, middleName: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Last Name</Label>
+              <Input value={editCustomerForm.lastName} onChange={(e) => setEditCustomerForm((p) => ({ ...p, lastName: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Email</Label>
+              <Input value={editCustomerForm.email} onChange={(e) => setEditCustomerForm((p) => ({ ...p, email: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Phone Number</Label>
+              <Input value={editCustomerForm.phoneNumber} onChange={(e) => setEditCustomerForm((p) => ({ ...p, phoneNumber: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Secondary Phone</Label>
+              <Input value={editCustomerForm.secondaryPhone} onChange={(e) => setEditCustomerForm((p) => ({ ...p, secondaryPhone: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Full Address</Label>
+              <Input value={editCustomerForm.address} onChange={(e) => setEditCustomerForm((p) => ({ ...p, address: e.target.value }))} placeholder="House no, Tole, Street, City" />
+            </div>
+            <div className="space-y-1.5">
+              <Label>Street / Tole</Label>
+              <Input value={editCustomerForm.street} onChange={(e) => setEditCustomerForm((p) => ({ ...p, street: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>City / Municipality</Label>
+              <Input value={editCustomerForm.city} onChange={(e) => setEditCustomerForm((p) => ({ ...p, city: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>District</Label>
+              <Input value={editCustomerForm.district} onChange={(e) => setEditCustomerForm((p) => ({ ...p, district: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>State / Province</Label>
+              <Input value={editCustomerForm.state} onChange={(e) => setEditCustomerForm((p) => ({ ...p, state: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>ID Number</Label>
+              <Input value={editCustomerForm.idNumber} onChange={(e) => setEditCustomerForm((p) => ({ ...p, idNumber: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>PAN Number</Label>
+              <Input inputMode="numeric" maxLength={9} value={editCustomerForm.panNumber} onChange={(e) => setEditCustomerForm((p) => ({ ...p, panNumber: e.target.value.replace(/\D/g, "") }))} placeholder="9-digit PAN" />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setEditCustomerOpen(false)}>Cancel</Button>
+            <Button type="button" onClick={handleEditCustomerSave} disabled={editCustomerSaving}>
+              {editCustomerSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Changes
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={documentUploadOpen} onOpenChange={setDocumentUploadOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md">
           <DialogHeader><DialogTitle>Upload Customer Document</DialogTitle><DialogDescription>Upload an image, PDF, Word document, or other supported customer record.</DialogDescription></DialogHeader>
@@ -4314,52 +4569,56 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 </>
               )
             })()}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="renew-discount">
-                  Discount {maxAllowedDiscountPct > 0 ? `(Up to ${Math.floor(maxAllowedDiscountPct)}%)` : ""}
-                </Label>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={renewDiscountType === "flat" ? "default" : "outline"}
-                    className="h-6 px-2 text-xs"
-                    onClick={() => setRenewDiscountType("flat")}
-                  >
-                    Flat (NPR)
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={renewDiscountType === "percentage" ? "default" : "outline"}
-                    className="h-6 px-2 text-xs"
-                    onClick={() => setRenewDiscountType("percentage")}
-                  >
-                    %
-                  </Button>
+            {canEnableDiscount && (
+              <>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="renew-discount">
+                      Discount {maxAllowedDiscountPct > 0 ? `(Up to ${Math.floor(maxAllowedDiscountPct)}%)` : ""}
+                    </Label>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={renewDiscountType === "flat" ? "default" : "outline"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => setRenewDiscountType("flat")}
+                      >
+                        Flat (NPR)
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={renewDiscountType === "percentage" ? "default" : "outline"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => setRenewDiscountType("percentage")}
+                      >
+                        %
+                      </Button>
+                    </div>
+                  </div>
+                  <Input
+                    id="renew-discount"
+                    type="number"
+                    min="0"
+                    max={renewDiscountType === "percentage" ? String(Math.floor(maxAllowedDiscountPct)) : undefined}
+                    step={renewDiscountType === "percentage" ? "0.1" : "1"}
+                    value={renewDiscountValue}
+                    onChange={event => setRenewDiscountValue(event.target.value)}
+                    placeholder={renewDiscountType === "percentage" ? "e.g. 10 (for 10%)" : "e.g. 500"}
+                  />
                 </div>
-              </div>
-              <Input
-                id="renew-discount"
-                type="number"
-                min="0"
-                max={renewDiscountType === "percentage" ? "100" : undefined}
-                step={renewDiscountType === "percentage" ? "0.1" : "1"}
-                value={renewDiscountValue}
-                onChange={event => setRenewDiscountValue(event.target.value)}
-                placeholder={renewDiscountType === "percentage" ? "e.g. 10 (for 10%)" : "e.g. 500"}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="renew-discount-reason">Discount Reason (Optional)</Label>
-              <Input
-                id="renew-discount-reason"
-                value={renewDiscountReason}
-                onChange={event => setRenewDiscountReason(event.target.value)}
-                placeholder="e.g. Special offer / Loyal customer"
-              />
-            </div>
+                <div className="space-y-2">
+                  <Label htmlFor="renew-discount-reason">Discount Reason (Optional)</Label>
+                  <Input
+                    id="renew-discount-reason"
+                    value={renewDiscountReason}
+                    onChange={event => setRenewDiscountReason(event.target.value)}
+                    placeholder="e.g. Special offer / Loyal customer"
+                  />
+                </div>
+              </>
+            )}
             <div className="rounded-lg border bg-muted/40 p-3">
               <div className="text-sm text-muted-foreground">Total Price</div>
               {(() => {
@@ -5319,6 +5578,16 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             Delete Customer
           </Button>
         )}
+        {canEditCustomerDetails && (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-9 border-blue-300 hover:bg-blue-50 hover:text-blue-800 dark:hover:bg-blue-950/20"
+            onClick={openEditCustomerDialog}
+          >
+            <Pencil className="mr-2 h-4 w-4 text-blue-500" /> Edit Customer
+          </Button>
+        )}
         {canEditLead && customer?.leadId && (
           <Button
             size="sm"
@@ -5390,6 +5659,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       <button type="button" className={`font-medium hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.secondaryPhone)}>{customer.secondaryPhone}</button>
                     </div>
                   )}
+                  <div className="flex justify-between gap-4 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <span className="text-muted-foreground shrink-0">Address:</span>
+                    <span className="font-medium text-right">
+                      {customer.fullAddress || customer.address || [customer.street, (customer as any).city, customer.district, customer.state].filter(Boolean).join(", ") || "N/A"}
+                    </span>
+                  </div>
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                     <span className="text-muted-foreground">Account Status:</span>
                     <span className="font-medium">{getStatusBadge(customer.status)}</span>
@@ -5604,6 +5879,18 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     <Badge className={String(customer.ontRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
                       {String(customer.ontRealtimeStatus || 'N/A').toUpperCase()}
                     </Badge>
+                  </div>
+                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                    <span className="text-muted-foreground">Optical Power (RX / TX):</span>
+                    <span className="font-mono text-sm font-medium">
+                      {customer.rxPower !== null && customer.rxPower !== undefined
+                        ? `RX ${Number(customer.rxPower).toFixed(2)} dBm`
+                        : "RX N/A"}
+                      {" / "}
+                      {customer.txPower !== null && customer.txPower !== undefined
+                        ? `TX ${Number(customer.txPower).toFixed(2)} dBm`
+                        : "TX N/A"}
+                    </span>
                   </div>
                   <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                     <span className="text-muted-foreground">Radius Link:</span>

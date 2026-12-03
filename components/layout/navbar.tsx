@@ -43,7 +43,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const normalizedRole = String(roleName || "").toLowerCase();
   const isCustomer = normalizedRole === "customer";
   const isGlobalRole = normalizedRole === "administrator" || normalizedRole.startsWith("global ");
-  const assignedExtension = String(user?.yeastarExt || user?.extId || "1004").trim() || "1004";
+  const assignedExtension = String(user?.yeastarExt || user?.extId || "").trim();
+  const canMonitorAll = !assignedExtension || isGlobalRole;
 
   useEffect(() => {
     setMounted(true);
@@ -93,7 +94,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
     };
 
     const checkActiveCalls = async (configured: boolean, provider: "yeastar" | "asterisk" | null) => {
-      if (!configured || !provider || !assignedExtension) {
+      if (!configured || !provider || (provider !== "asterisk" && !assignedExtension)) {
         activeAsteriskCallIdsRef.current.clear();
         setActiveCallsCount(0);
         return;
@@ -101,7 +102,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       try {
         const endpoint =
           provider === "asterisk"
-            ? (assignedExtension === "1004" ? "/asterisk/calls/my-extension?all=true" : "/asterisk/calls/my-extension")
+            ? (canMonitorAll ? "/asterisk/calls/my-extension?all=true" : "/asterisk/calls/my-extension")
             : "/yeaster/calls/my-extension";
         const response = await apiRequest<any>(endpoint, { method: "GET", suppressToast: true }).catch(() => null);
         const callIds = (response?.data?.calllist || []).flatMap((item: any) =>
@@ -151,7 +152,6 @@ export function Navbar({ onMenuClick }: NavbarProps) {
     };
 
     const matchesAsteriskExtension = (payload: any) => {
-      if (!assignedExtension) return false;
       const caller = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim();
       const called = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim();
       const ext = String(payload?.extension || "").trim();
@@ -159,17 +159,19 @@ export function Navbar({ onMenuClick }: NavbarProps) {
       const channel2 = String(payload?.channel2 || payload?.Channel2 || "").trim();
       const dir = String(payload?.direction || "").toLowerCase();
       const status = String(payload?.status || "").toLowerCase();
-      const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([@:-]|$)`);
-      if (
-        caller === assignedExtension ||
-        called === assignedExtension ||
-        ext === assignedExtension ||
-        extRegex.test(channel) ||
-        extRegex.test(channel2)
-      ) {
-        return true;
+      if (assignedExtension) {
+        const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([@:-]|$)`);
+        if (
+          caller === assignedExtension ||
+          called === assignedExtension ||
+          ext === assignedExtension ||
+          extRegex.test(channel) ||
+          extRegex.test(channel2)
+        ) {
+          return true;
+        }
       }
-      if (assignedExtension === "1004" && (dir === "inbound" || status === "queued" || Boolean(payload?.queue))) {
+      if (canMonitorAll && (dir === "inbound" || status === "queued" || Boolean(payload?.queue) || !assignedExtension)) {
         return true;
       }
       return false;

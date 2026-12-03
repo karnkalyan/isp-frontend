@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw } from "lucide-react"
+import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw, MapPin, Building2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
@@ -159,13 +159,26 @@ interface Customer {
   street?: string
   district?: string
   state?: string
+  address?: string | null
+  fullAddress?: string | null
+  rxPower?: number | null
+  txPower?: number | null
+  organizationName?: string | null
+  branchName?: string | null
+  subBranchId?: number | null
   branch?: {
     id: number
     name: string
+    code?: string
+    parentId?: number | null
+    parent?: { id: number; name: string; code?: string } | null
   } | null
   subBranch?: {
     id: number
     name: string
+    code?: string
+    parentId?: number | null
+    parent?: { id: number; name: string; code?: string } | null
   } | null
   convertedAt?: string
   isFree?: boolean
@@ -189,7 +202,14 @@ export interface CustomersListProps {
 }
 
 export function CustomersList({ filters, onResetFilters }: CustomersListProps = {}) {
-  const { user } = useAuth()
+  const { user, hasPermission } = useAuth()
+  const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
+  const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const canChangeBranch =
+    isAdminUser ||
+    hasPermission("customer_edit_profile") ||
+    hasPermission("customer_update") ||
+    hasPermission("customer_change_branch")
   const [selectedCustomers, setSelectedCustomers] = useState<string[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
@@ -221,6 +241,65 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
   const [smsCustomer, setSmsCustomer] = useState<Customer | null>(null)
   const [smsMessage, setSmsMessage] = useState("")
   const [sendingSms, setSendingSms] = useState(false)
+  const [branchesList, setBranchesList] = useState<Array<{ id: number; name: string; code?: string; parentId?: number | null }>>([])
+  const [orgBranchCustomer, setOrgBranchCustomer] = useState<Customer | null>(null)
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("")
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("")
+  const [savingOrgBranch, setSavingOrgBranch] = useState(false)
+
+  const openOrgBranchDialog = async (customer: Customer) => {
+    setOrgBranchCustomer(customer)
+    const initialOrgId = String(
+      customer.subBranch?.parent?.id ||
+      customer.subBranch?.parentId ||
+      customer.branch?.parent?.id ||
+      customer.branch?.parentId ||
+      customer.branchId ||
+      ""
+    )
+    const initialSubBranchId = String(
+      customer.subBranchId ||
+      (customer.branch?.parentId ? customer.branchId : "") ||
+      ""
+    )
+    setSelectedOrgId(initialOrgId)
+    setSelectedBranchId(initialSubBranchId)
+
+    if (branchesList.length === 0) {
+      try {
+        const res = await apiRequest<any>("/branch", { suppressToast: true })
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : [])
+        setBranchesList(list)
+      } catch {
+        toast.error("Failed to load organizations and branches")
+      }
+    }
+  }
+
+  const handleSaveOrgBranch = async () => {
+    if (!orgBranchCustomer) return
+    if (!selectedOrgId) {
+      toast.error("Please select an organization")
+      return
+    }
+    try {
+      setSavingOrgBranch(true)
+      await apiRequest(`/customer/${orgBranchCustomer.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          branchId: Number(selectedOrgId),
+          subBranchId: selectedBranchId ? Number(selectedBranchId) : null
+        })
+      })
+      toast.success("Organization and branch updated successfully")
+      setOrgBranchCustomer(null)
+      await fetchCustomers()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update organization and branch")
+    } finally {
+      setSavingOrgBranch(false)
+    }
+  }
 
   const handleOutboundCall = async (phoneNumber?: string) => {
     if (!voipEnabled) {
@@ -781,7 +860,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                     </th>
                     <th className="h-12 px-4 text-left align-middle font-medium">Customer</th>
                     <th className="h-12 px-4 text-left align-middle font-medium">Radius Username</th>
-                    <th className="h-12 px-4 text-left align-middle font-medium">Branch / Sub-branch</th>
+                    <th className="h-12 px-4 text-left align-middle font-medium">Organization / Branch</th>
                     <th className="h-12 px-4 text-left align-middle font-medium">Plan</th>
                     <th className="h-12 px-4 text-left align-middle font-medium">Status</th>
                     <th className="h-12 px-4 text-left align-middle font-medium">Connection</th>
@@ -850,6 +929,14 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                   {customer.secondaryPhone}
                                 </button>
                               )}
+                              {(customer.fullAddress || customer.address || customer.street || customer.district || customer.state) && (
+                                <div className="flex items-start gap-1 text-xs text-muted-foreground mt-0.5 max-w-[230px]">
+                                  <MapPin className="h-3 w-3 shrink-0 mt-0.5" />
+                                  <span className="truncate" title={customer.fullAddress || customer.address || [customer.street, customer.district, customer.state].filter(Boolean).join(", ")}>
+                                    {customer.fullAddress || customer.address || [customer.street, customer.district, customer.state].filter(Boolean).join(", ")}
+                                  </span>
+                                </div>
+                              )}
                               <div className="text-[10px] text-muted-foreground mt-1 font-semibold">
                                 Registered: {formatDate(customer.convertedAt || customer.createdAt)}
                               </div>
@@ -860,10 +947,12 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                           {customer.connectionUsers?.[0]?.username || 'N/A'}
                         </td>
                         <td className="p-4 align-middle">
-                          <div className="text-sm font-medium">{customer.branch?.name || 'N/A'}</div>
-                          {customer.subBranch?.name && (
+                          <div className="text-sm font-medium">
+                            {customer.organizationName || customer.subBranch?.parent?.name || customer.branch?.parent?.name || customer.branch?.name || 'N/A'}
+                          </div>
+                          {(customer.subBranch?.name || (customer.branch?.parent?.name && customer.branch?.name)) && (
                             <div className="text-xs text-muted-foreground">
-                              Sub-branch: {customer.subBranch.name}
+                              Branch: {customer.subBranch?.name || customer.branch?.name}
                             </div>
                           )}
                         </td>
@@ -937,6 +1026,30 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                 </Badge>
                               )}
                             </div>
+                            {(customer.rxPower !== null && customer.rxPower !== undefined) || (customer.txPower !== null && customer.txPower !== undefined) ? (
+                              <div className="flex items-center gap-2 text-[11px] font-mono">
+                                {customer.rxPower !== null && customer.rxPower !== undefined && (
+                                  <span
+                                    className={
+                                      Number(customer.rxPower) < -27
+                                        ? "text-red-500 font-semibold"
+                                        : Number(customer.rxPower) < -24
+                                        ? "text-amber-500 font-semibold"
+                                        : "text-emerald-600 dark:text-emerald-400 font-semibold"
+                                    }
+                                  >
+                                    RX: {Number(customer.rxPower).toFixed(2)} dBm
+                                  </span>
+                                )}
+                                {customer.txPower !== null && customer.txPower !== undefined && (
+                                  <span className="text-sky-600 dark:text-sky-400 font-semibold">
+                                    TX: {Number(customer.txPower).toFixed(2)} dBm
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="text-[10px] text-muted-foreground">RX/TX: N/A</div>
+                            )}
                             {/* VLAN details: show actual VLAN IDs with names if available */}
                             {serviceDetail?.vlanDetails && serviceDetail.vlanDetails.length > 0 ? (
                               <div className="text-xs text-muted-foreground space-y-0.5 mt-1">
@@ -954,22 +1067,42 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                           </div>
                         </td>
                         <td className="p-4 align-middle">
-                          {customer.customerSubscriptions?.[0]?.planEnd ? (
-                            <div className="flex flex-col gap-1">
-                              <span className="font-medium text-xs">
-                                {formatDate(customer.customerSubscriptions[0].planEnd)}
-                              </span>
-                              {new Date(customer.customerSubscriptions[0].planEnd).getTime() < Date.now() ? (
-                                <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20 text-[10px] w-fit px-1.5 py-0">
-                                  Expired
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20 text-[10px] w-fit px-1.5 py-0">
-                                  Active
-                                </Badge>
-                              )}
-                            </div>
-                          ) : (
+                          {customer.customerSubscriptions?.[0]?.planEnd ? (() => {
+                            const planEndMs = new Date(customer.customerSubscriptions[0].planEnd).getTime()
+                            const diffDays = Math.ceil((planEndMs - Date.now()) / (1000 * 60 * 60 * 24))
+                            const isExpired = planEndMs < Date.now()
+                            return (
+                              <div className="flex flex-col gap-1">
+                                <span className="font-medium text-xs">
+                                  {formatDate(customer.customerSubscriptions[0].planEnd)}
+                                </span>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  {isExpired ? (
+                                    <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20 text-[10px] w-fit px-1.5 py-0">
+                                      Expired ({Math.abs(diffDays)}d ago)
+                                    </Badge>
+                                  ) : (
+                                    <>
+                                      <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20 text-[10px] w-fit px-1.5 py-0">
+                                        Active
+                                      </Badge>
+                                      <span
+                                        className={`text-[11px] font-semibold ${
+                                          diffDays <= 3
+                                            ? "text-red-500"
+                                            : diffDays <= 7
+                                            ? "text-amber-500"
+                                            : "text-emerald-600 dark:text-emerald-400"
+                                        }`}
+                                      >
+                                        {diffDays} {diffDays === 1 ? "day" : "days"} left
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })() : (
                             <span className="text-xs text-muted-foreground">N/A</span>
                           )}
                         </td>
@@ -995,6 +1128,11 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                               <DropdownMenuItem onClick={() => openSmsDialog(customer)}>
                                 <MessageSquare className="mr-2 h-4 w-4" /> Send SMS
                               </DropdownMenuItem>
+                              {canChangeBranch && (
+                                <DropdownMenuItem onClick={() => openOrgBranchDialog(customer)}>
+                                  <Building2 className="mr-2 h-4 w-4" /> Change Org / Branch
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator />
                               {String(customer.status || "").toLowerCase() === "trial" ? (
                                 <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'active')}>
@@ -1161,6 +1299,70 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
             <Button onClick={sendManualSms} disabled={sendingSms}>
               <Send className="mr-2 h-4 w-4" />
               {sendingSms ? "Sending..." : "Send SMS"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(orgBranchCustomer)} onOpenChange={(open) => !open && setOrgBranchCustomer(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Organization &amp; Branch</DialogTitle>
+            <DialogDescription>
+              Update organization and branch assignment for {orgBranchCustomer ? getCustomerFullName(orgBranchCustomer) : "customer"}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Organization *</Label>
+              <Select
+                value={selectedOrgId}
+                onValueChange={(value) => {
+                  setSelectedOrgId(value)
+                  setSelectedBranchId("")
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select organization" />
+                </SelectTrigger>
+                <SelectContent>
+                  {branchesList
+                    .filter((b) => !b.parentId)
+                    .map((org) => (
+                      <SelectItem key={String(org.id)} value={String(org.id)}>
+                        {org.name}{org.code ? ` (${org.code})` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Branch / Sub-branch (Optional)</Label>
+              <Select
+                value={selectedBranchId || "none"}
+                onValueChange={(value) => setSelectedBranchId(value === "none" ? "" : value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select branch (optional)" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None / Direct under Organization</SelectItem>
+                  {branchesList
+                    .filter((b) => Boolean(b.parentId) && (!selectedOrgId || String(b.parentId) === selectedOrgId))
+                    .map((branch) => (
+                      <SelectItem key={String(branch.id)} value={String(branch.id)}>
+                        {branch.name}{branch.code ? ` (${branch.code})` : ""}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOrgBranchCustomer(null)}>Cancel</Button>
+            <Button onClick={handleSaveOrgBranch} disabled={savingOrgBranch}>
+              {savingOrgBranch && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Save Changes
             </Button>
           </DialogFooter>
         </DialogContent>

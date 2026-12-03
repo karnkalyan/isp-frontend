@@ -676,9 +676,13 @@ export function OLTDetailed() {
   const [oltFilter, setOltFilter] = useState<string>("all")
 
 
-  // SSH Testing states
+  // SSH & SNMP Testing states
   const [testingSSH, setTestingSSH] = useState<Record<string, boolean>>({})
   const [sshTestResults, setSshTestResults] = useState<Record<string, any>>({})
+  const [testingSNMP, setTestingSNMP] = useState<Record<string, boolean>>({})
+  const [snmpTestResults, setSnmpTestResults] = useState<Record<string, any>>({})
+  const [syncingSNMP, setSyncingSNMP] = useState<Record<string, boolean>>({})
+  const [showSNMPInfoDialog, setShowSNMPInfoDialog] = useState(false)
 
   // Dialog states
   const [showAddDialog, setShowAddDialog] = useState(false)
@@ -1644,6 +1648,79 @@ export function OLTDetailed() {
       toast.error(error.message || "Failed to test connection")
     } finally {
       setTestingSSH(prev => ({ ...prev, [olt.id]: false }))
+    }
+  }
+
+  // Test SNMP connection & fetch system/interface details
+  const testSNMPConnection = async (olt: OLT) => {
+    try {
+      setTestingSNMP(prev => ({ ...prev, [olt.id]: true }))
+      const response = await apiRequest<{
+        success: boolean
+        protocol?: string
+        data?: any
+        error?: string
+      }>(`/olt/${olt.id}/test-snmp`, { method: "POST" })
+
+      if (response.success && response.data) {
+        setSnmpTestResults(prev => ({ ...prev, [olt.id]: response.data }))
+        setOlts(prev =>
+          prev.map(item =>
+            item.id === olt.id
+              ? {
+                  ...item,
+                  status: "online",
+                  firmwareVersion: response.data.sysDescr ? String(response.data.sysDescr).slice(0, 190) : item.firmwareVersion,
+                }
+              : item
+          )
+        )
+        setSelectedOLT(prev =>
+          prev && prev.id === olt.id
+            ? {
+                ...prev,
+                status: "online",
+                firmwareVersion: response.data.sysDescr ? String(response.data.sysDescr).slice(0, 190) : prev.firmwareVersion,
+              }
+            : prev
+        )
+        toast.success("SNMP details fetched successfully")
+        setShowSNMPInfoDialog(true)
+      } else {
+        toast.error(response.error || "SNMP connection failed")
+      }
+    } catch (error: any) {
+      console.error("Failed to test SNMP:", error)
+      toast.error(error?.message || "Failed to fetch SNMP details")
+    } finally {
+      setTestingSNMP(prev => ({ ...prev, [olt.id]: false }))
+    }
+  }
+
+  // Sync ONTs via SNMP
+  const syncONTsViaSNMP = async (oltId: string) => {
+    try {
+      setSyncingSNMP(prev => ({ ...prev, [oltId]: true }))
+      const response = await apiRequest<{
+        success: boolean
+        message?: string
+        discoveredCount?: number
+        syncedCount?: number
+        error?: string
+      }>(`/olt/${oltId}/onts/sync-snmp`, { method: "POST" })
+
+      if (response.success) {
+        toast.success(response.message || `Synced ${response.syncedCount ?? response.discoveredCount ?? 0} ONT(s) via SNMP`)
+        await fetchONTs(oltId, ontPagination.page, ontSearch, ontStatusFilter)
+        await fetchOLTs(oltPagination.page)
+      } else {
+        toast.error(response.error || "Failed to sync ONTs via SNMP")
+      }
+    } catch (error: any) {
+      console.error("Failed to sync ONTs via SNMP:", error)
+      toast.error(error?.message || "Failed to sync ONTs via SNMP")
+    } finally {
+      setSyncingSNMP(prev => ({ ...prev, [oltId]: false }))
     }
   }
 
@@ -3818,6 +3895,22 @@ export function OLTDetailed() {
                         )}
                         Sync All Details
                       </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => syncONTsViaSNMP(selectedOLT.id)}
+                        disabled={syncingSNMP[selectedOLT.id]}
+                        title="Discover and sync ONTs & optical levels via SNMP"
+                        className="bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 hover:text-purple-700 border-purple-500/20"
+                      >
+                        {syncingSNMP[selectedOLT.id] ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Network className="h-4 w-4 mr-2" />
+                        )}
+                        Sync via SNMP
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -3953,6 +4046,22 @@ export function OLTDetailed() {
                           <Database className="h-4 w-4 mr-2" />
                         )}
                         Sync All Details
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => syncONTsViaSNMP(selectedOLT.id)}
+                        disabled={syncingSNMP[selectedOLT.id]}
+                        title="Discover and sync ONTs & optical levels via SNMP"
+                        className="bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 hover:text-purple-700 border-purple-500/20"
+                      >
+                        {syncingSNMP[selectedOLT.id] ? (
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                          <Network className="h-4 w-4 mr-2" />
+                        )}
+                        Sync via SNMP
                       </Button>
                     </div>
                   ) : (
@@ -4964,7 +5073,20 @@ export function OLTDetailed() {
                       onClick={() => openUpdateDialog("snmp", selectedOLT)}
                     >
                       <Network className="h-4 w-4 mr-2" />
-                      SNMP
+                      SNMP Config
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => testSNMPConnection(selectedOLT)}
+                      disabled={testingSNMP[selectedOLT.id]}
+                    >
+                      {testingSNMP[selectedOLT.id] ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Activity className="h-4 w-4 mr-2" />
+                      )}
+                      Fetch SNMP Details
                     </Button>
                     <Button
                       variant="outline"
@@ -5224,6 +5346,34 @@ export function OLTDetailed() {
                                 {selectedOLT.management?.snmpVersion || 'v2c'}
                               </Badge>
                             </div>
+                          </div>
+                          <div className="flex flex-wrap gap-2 mt-4">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => testSNMPConnection(selectedOLT)}
+                              disabled={testingSNMP[selectedOLT.id]}
+                            >
+                              {testingSNMP[selectedOLT.id] ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Activity className="h-4 w-4 mr-2" />
+                              )}
+                              Test &amp; Fetch SNMP Details
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => syncONTsViaSNMP(selectedOLT.id)}
+                              disabled={syncingSNMP[selectedOLT.id]}
+                            >
+                              {syncingSNMP[selectedOLT.id] ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Network className="h-4 w-4 mr-2" />
+                              )}
+                              Sync ONTs via SNMP
+                            </Button>
                           </div>
                         </div>
 
@@ -5511,6 +5661,22 @@ export function OLTDetailed() {
                                 <Database className="h-4 w-4 mr-2" />
                               )}
                               Sync All Details
+                            </Button>
+
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => syncONTsViaSNMP(selectedOLT.id)}
+                              disabled={syncingSNMP[selectedOLT.id]}
+                              title="Discover and sync ONTs & optical levels via SNMP"
+                              className="bg-purple-500/10 text-purple-600 hover:bg-purple-500/20 hover:text-purple-700 border-purple-500/20"
+                            >
+                              {syncingSNMP[selectedOLT.id] ? (
+                                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              ) : (
+                                <Network className="h-4 w-4 mr-2" />
+                              )}
+                              Sync via SNMP
                             </Button>
                           </div>
                         </div>
@@ -9921,6 +10087,76 @@ Updated: ${formatDate(selectedSplitter.updatedAt)}
             }}>
               Add OLT
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showSNMPInfoDialog} onOpenChange={setShowSNMPInfoDialog}>
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>SNMP System Details - {selectedOLT?.name}</DialogTitle>
+            <DialogDescription>
+              Live MIB-II system and interface information retrieved via SNMP ({selectedOLT?.ipAddress}).
+            </DialogDescription>
+          </DialogHeader>
+          {selectedOLT && snmpTestResults[selectedOLT.id] ? (
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div className="p-2.5 rounded-md border">
+                  <div className="text-xs text-muted-foreground">System Name</div>
+                  <div className="font-medium">{snmpTestResults[selectedOLT.id].sysName || "N/A"}</div>
+                </div>
+                <div className="p-2.5 rounded-md border">
+                  <div className="text-xs text-muted-foreground">Uptime</div>
+                  <div className="font-medium">{snmpTestResults[selectedOLT.id].uptime || "N/A"}</div>
+                </div>
+                <div className="p-2.5 rounded-md border sm:col-span-2">
+                  <div className="text-xs text-muted-foreground">System Description</div>
+                  <div className="font-mono text-xs break-words">{snmpTestResults[selectedOLT.id].sysDescr || "N/A"}</div>
+                </div>
+                <div className="p-2.5 rounded-md border">
+                  <div className="text-xs text-muted-foreground">Location / Contact</div>
+                  <div className="font-medium">{snmpTestResults[selectedOLT.id].sysLocation || snmpTestResults[selectedOLT.id].sysContact || "N/A"}</div>
+                </div>
+                <div className="p-2.5 rounded-md border">
+                  <div className="text-xs text-muted-foreground">Interfaces Discovered</div>
+                  <div className="font-medium">
+                    {snmpTestResults[selectedOLT.id].ifNumber ?? snmpTestResults[selectedOLT.id].interfaces?.length ?? 0}
+                  </div>
+                </div>
+              </div>
+              {Array.isArray(snmpTestResults[selectedOLT.id].interfaces) && snmpTestResults[selectedOLT.id].interfaces.length > 0 && (
+                <div className="border rounded-md max-h-60 overflow-y-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-muted sticky top-0">
+                      <tr>
+                        <th className="p-2 text-left">Index</th>
+                        <th className="p-2 text-left">Interface</th>
+                        <th className="p-2 text-left">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {snmpTestResults[selectedOLT.id].interfaces.map((iface: any) => (
+                        <tr key={String(iface.index)} className="border-t">
+                          <td className="p-2 font-mono">{iface.index}</td>
+                          <td className="p-2">{iface.name || iface.descr}</td>
+                          <td className="p-2">
+                            <Badge variant="outline" className={iface.status === "up" ? "text-green-600 border-green-500/30" : "text-red-500 border-red-500/30"}>
+                              {String(iface.status || "unknown").toUpperCase()}
+                            </Badge>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="py-4 text-sm text-muted-foreground">No SNMP data captured yet.</div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowSNMPInfoDialog(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

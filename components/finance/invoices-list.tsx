@@ -414,6 +414,32 @@ export function InvoicesList() {
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
   const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
+  const canEnableDiscount =
+    isAdminUser ||
+    hasPermission("finance_enable_discount_in_invoice") ||
+    hasPermission("finance_discount_up_to_50") ||
+    hasPermission("finance_discount_up_to_60") ||
+    hasPermission("finance_discount_up_to_70") ||
+    hasPermission("finance_discount_up_to_80") ||
+    hasPermission("finance_discount_up_to_90") ||
+    hasPermission("finance_discount_100_no_invoice")
+  const maxAllowedDiscountPct = isAdminUser
+    ? 100
+    : hasPermission("finance_discount_100_no_invoice")
+    ? 100
+    : hasPermission("finance_discount_up_to_90")
+    ? 90
+    : hasPermission("finance_discount_up_to_80")
+    ? 80
+    : hasPermission("finance_discount_up_to_70")
+    ? 70
+    : hasPermission("finance_discount_up_to_60")
+    ? 60
+    : hasPermission("finance_discount_up_to_50")
+    ? 50
+    : hasPermission("finance_enable_discount_in_invoice")
+    ? 49.99
+    : 0
 
   const [loading, setLoading] = useState(true)
   const [invoices, setInvoices] = useState<any[]>([])
@@ -660,6 +686,10 @@ export function InvoicesList() {
 
   const handleApplyDiscount = async () => {
     if (!discountingInvoice) return
+    if (!canEnableDiscount || maxAllowedDiscountPct <= 0) {
+      toast.error("Your role does not have permission to apply discounts")
+      return
+    }
     const val = parseFloat(discountValue)
     if (isNaN(val) || val <= 0) {
       toast.error("Please enter a valid positive discount value")
@@ -667,6 +697,10 @@ export function InvoicesList() {
     }
     if (discountType === "percentage" && val > 100) {
       toast.error("Percentage discount cannot exceed 100%")
+      return
+    }
+    if (discountType === "percentage" && val > maxAllowedDiscountPct) {
+      toast.error(`Discount exceeds your allowed limit (${Math.floor(maxAllowedDiscountPct)}%)`)
       return
     }
 
@@ -706,6 +740,10 @@ export function InvoicesList() {
     const priceNum = parseFloat(newItemPrice)
     if (isNaN(priceNum)) {
       toast.error("Price must be a number")
+      return
+    }
+    if (priceNum < 0 && !canEnableDiscount) {
+      toast.error("Your role does not have permission to apply discounts")
       return
     }
     try {
@@ -944,19 +982,21 @@ export function InvoicesList() {
                         {invoice.status !== "paid" && invoice.status !== "cancelled" && !invoice.isCancelled && (
                           <>
                             <DropdownMenuSeparator className="bg-border" />
-                            <DropdownMenuItem 
-                              className="text-amber-600 focus:text-amber-600 dark:focus:bg-amber-950 cursor-pointer flex items-center gap-2" 
-                              onClick={() => {
-                                setDiscountingInvoice(invoice)
-                                setDiscountType("percentage")
-                                setDiscountValue("")
-                                setDiscountReason("")
-                                setDiscountTargetItemId("all")
-                              }}
-                            >
-                              <Percent className="h-4 w-4" />
-                              Discount
-                            </DropdownMenuItem>
+                            {canEnableDiscount && (
+                              <DropdownMenuItem 
+                                className="text-amber-600 focus:text-amber-600 dark:focus:bg-amber-950 cursor-pointer flex items-center gap-2" 
+                                onClick={() => {
+                                  setDiscountingInvoice(invoice)
+                                  setDiscountType("percentage")
+                                  setDiscountValue("")
+                                  setDiscountReason("")
+                                  setDiscountTargetItemId("all")
+                                }}
+                              >
+                                <Percent className="h-4 w-4" />
+                                Discount
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem 
                               className="text-blue-600 focus:text-blue-600 dark:focus:bg-blue-950 cursor-pointer flex items-center gap-2" 
                               onClick={() => setAdjustingInvoice(invoice)}

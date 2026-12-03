@@ -66,6 +66,15 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
 
     const canSetExpiryDate = isGlobalAdmin || hasPermission("sub_set_expiry_date")
     const canExtendSubscription = isGlobalAdmin || hasPermission("sub_extend_subscription")
+    const canEnableDiscount =
+        isGlobalAdmin ||
+        hasPermission("finance_enable_discount_in_invoice") ||
+        hasPermission("finance_discount_up_to_50") ||
+        hasPermission("finance_discount_up_to_60") ||
+        hasPermission("finance_discount_up_to_70") ||
+        hasPermission("finance_discount_up_to_80") ||
+        hasPermission("finance_discount_up_to_90") ||
+        hasPermission("finance_discount_100_no_invoice")
 
     React.useEffect(() => {
         if (latestSub?.isTrial) {
@@ -430,6 +439,11 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                                     const name = (document.getElementById('adjItemName') as HTMLInputElement).value
                                                     const price = (document.getElementById('adjItemPrice') as HTMLInputElement).value
                                                     if(!name || !price) return
+                                                    const parsed = parseFloat(price)
+                                                    if (parsed < 0 && !canEnableDiscount) {
+                                                        toast({ title: "Permission Denied", description: "Your role does not have permission to apply discounts.", variant: "destructive" })
+                                                        return
+                                                    }
                                                     try {
                                                         await apiRequest("/billing/adjustments/add", {
                                                             method: "POST",
