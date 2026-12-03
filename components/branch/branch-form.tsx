@@ -38,7 +38,8 @@ import {
     ShieldCheck,
     Layers,
     CornerDownRight,
-    SlidersHorizontal
+    SlidersHorizontal,
+    Package
 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -77,12 +78,24 @@ type Branch = {
     updatedAt: string
     parent?: { id: string | number, name: string } | null
     parentId?: number | string | null
+    assignedPlans?: Array<{
+        id: number
+        planName: string
+        planCode: string
+        downSpeed: number
+        upSpeed: number
+        packageType?: string | null
+        isActive?: boolean
+        allowRenew?: boolean
+    }>
     _count?: {
         users: number
         customers: number
         leads: number
         olts: number
         onts: number
+        plans?: number
+        subBranches?: number
     }
 }
 
@@ -123,10 +136,28 @@ export default function BranchForm() {
 
     // Search and Filter states
     const [searchQuery, setSearchQuery] = useState("")
+    const [branchFilterId, setBranchFilterId] = useState<string>("all")
     const [levelFilter, setLevelFilter] = useState<"all" | "organization" | "branch" | "subbranch">("all")
     const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all")
     const [currentPage, setCurrentPage] = useState(1)
-    const [pageSize, setPageSize] = useState(10)
+    const [pageSize, setPageSize] = useState<number | "all">(10)
+
+    // Assigned Plans modal states
+    const [allPlans, setAllPlans] = useState<Array<{
+        id: number
+        planName: string
+        planCode: string
+        downSpeed: number
+        upSpeed: number
+        packageType?: string | null
+        isActive?: boolean
+        allowRenew?: boolean
+    }>>([])
+    const [plansBranch, setPlansBranch] = useState<Branch | null>(null)
+    const [selectedPlanIds, setSelectedPlanIds] = useState<number[]>([])
+    const [plansSearch, setPlansSearch] = useState("")
+    const [includeSubBranchesPlans, setIncludeSubBranchesPlans] = useState(false)
+    const [savingPlans, setSavingPlans] = useState(false)
 
     const [overallStats, setOverallStats] = useState({
         totalBranches: 0,
@@ -465,6 +496,43 @@ export default function BranchForm() {
         await Promise.all([fetchBranches(), fetchOverallStats()])
     }
 
+    const openPlansModal = async (branch: Branch) => {
+        setPlansBranch(branch)
+        setSelectedPlanIds((branch.assignedPlans || []).map(p => Number(p.id)))
+        setPlansSearch("")
+        setIncludeSubBranchesPlans(false)
+        if (allPlans.length === 0) {
+            try {
+                const res = await apiRequest<any>("/package-plan")
+                const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : [])
+                setAllPlans(list)
+            } catch {
+                toast.error("Failed to load internet plans")
+            }
+        }
+    }
+
+    const handleSaveBranchPlans = async () => {
+        if (!plansBranch) return
+        try {
+            setSavingPlans(true)
+            await apiRequest(`/branches/${plansBranch.id}/plans`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    planIds: selectedPlanIds,
+                    includeSubBranches: includeSubBranchesPlans
+                })
+            })
+            toast.success(`Assigned plans updated for ${plansBranch.name}`)
+            setPlansBranch(null)
+            await fetchBranches()
+        } catch (err: any) {
+            toast.error(err?.message || "Failed to update assigned plans")
+        } finally {
+            setSavingPlans(false)
+        }
+    }
+
     // ==========================================
     // HIERARCHICAL TREE BUILDING & FILTER LOGIC
     // ==========================================
@@ -492,6 +560,19 @@ export default function BranchForm() {
 
         const nodesMap = new Map<string, TreeNode>()
 
+        // Precompute selected subtree IDs when filtering by Organization / Branch
+        const selectedSubtreeIds = new Set<string>()
+        if (branchFilterId !== "all") {
+            const queue = [String(branchFilterId)]
+            while (queue.length > 0) {
+                const cur = queue.shift()!
+                if (selectedSubtreeIds.has(cur)) continue
+                selectedSubtreeIds.add(cur)
+                const ch = childrenMap.get(cur) || []
+                ch.forEach(c => queue.push(String(c.id)))
+            }
+        }
+
         const createNode = (b: Branch, depth: number): TreeNode => {
             const directChildren = childrenMap.get(String(b.id)) || []
             const childNodes = directChildren.map(child => createNode(child, depth + 1))
@@ -512,6 +593,7 @@ export default function BranchForm() {
             }
 
             let matches = true
+            if (branchFilterId !== "all" && !selectedSubtreeIds.has(String(b.id))) matches = false
             if (levelFilter === "organization" && level !== "organization") matches = false
             if (levelFilter === "branch" && level !== "branch") matches = false
             if (levelFilter === "subbranch" && level !== "subbranch") matches = false
@@ -529,7 +611,10 @@ export default function BranchForm() {
                 const matchPhone = (b.phoneNumber || "").toLowerCase().includes(q)
                 const matchEmail = (b.email || "").toLowerCase().includes(q)
                 const matchParent = (b.parent?.name || "").toLowerCase().includes(q)
-                if (!(matchName || matchCode || matchCity || matchState || matchAddress || matchContact || matchPhone || matchEmail || matchParent)) {
+                const matchPlans = (b.assignedPlans || []).some(
+                    p => (p.planName || "").toLowerCase().includes(q) || (p.planCode || "").toLowerCase().includes(q)
+                )
+                if (!(matchName || matchCode || matchCity || matchState || matchAddress || matchContact || matchPhone || matchEmail || matchParent || matchPlans)) {
                     matches = false
                 }
             }
@@ -560,19 +645,35 @@ export default function BranchForm() {
             totalBranchCount: branchCount,
             totalSubCount: subCount
         }
-    }, [branches, searchQuery, levelFilter, statusFilter])
+    }, [branches, searchQuery, branchFilterId, levelFilter, statusFilter])
+
+    const hierarchicalBranchOptions = useMemo(() => {
+        const opts: Array<{ id: string; label: string }> = []
+        const walk = (nodes: TreeNode[], depth: number) => {
+            nodes.forEach((n) => {
+                const prefix = depth === 0 ? "" : `${"— ".repeat(depth)}↳ `
+                opts.push({
+                    id: String(n.branch.id),
+                    label: `${prefix}${n.branch.name}${n.branch.code ? ` (${n.branch.code})` : ""}`
+                })
+                if (n.children.length > 0) walk(n.children, depth + 1)
+            })
+        }
+        walk(treeRoots, 0)
+        return opts
+    }, [treeRoots])
 
     useEffect(() => {
-        if (searchQuery.trim() || levelFilter !== "all" || statusFilter !== "all") {
+        if (searchQuery.trim() || branchFilterId !== "all" || levelFilter !== "all" || statusFilter !== "all") {
             const toExpand = new Set<string>()
             allTreeNodesMap.forEach((node, id) => {
-                if (node.hasMatchingDescendant) {
+                if (node.hasMatchingDescendant || (branchFilterId !== "all" && String(id) === branchFilterId && node.children.length > 0)) {
                     toExpand.add(id)
                 }
             })
             setExpandedIds(prev => new Set([...prev, ...toExpand]))
         }
-    }, [searchQuery, levelFilter, statusFilter, allTreeNodesMap])
+    }, [searchQuery, branchFilterId, levelFilter, statusFilter, allTreeNodesMap])
 
     const toggleExpand = (id: string, e?: React.MouseEvent) => {
         if (e) e.stopPropagation()
@@ -600,11 +701,11 @@ export default function BranchForm() {
     }
 
     const visibleTreeRoots = useMemo(() => {
-        if (!searchQuery.trim() && levelFilter === "all" && statusFilter === "all") {
+        if (!searchQuery.trim() && branchFilterId === "all" && levelFilter === "all" && statusFilter === "all") {
             return treeRoots
         }
         return treeRoots.filter(r => r.matchesFilter || r.hasMatchingDescendant)
-    }, [treeRoots, searchQuery, levelFilter, statusFilter])
+    }, [treeRoots, searchQuery, branchFilterId, levelFilter, statusFilter])
 
     const flatMatchingNodes = useMemo(() => {
         const list: TreeNode[] = []
@@ -615,7 +716,8 @@ export default function BranchForm() {
     }, [allTreeNodesMap])
 
     const totalItemsCount = viewMode === "tree" ? visibleTreeRoots.length : flatMatchingNodes.length
-    const totalPages = Math.max(1, Math.ceil(totalItemsCount / pageSize))
+    const effectivePageSize = pageSize === "all" ? Math.max(1, totalItemsCount) : pageSize
+    const totalPages = pageSize === "all" ? 1 : Math.max(1, Math.ceil(totalItemsCount / effectivePageSize))
 
     useEffect(() => {
         if (currentPage > totalPages) setCurrentPage(1)
@@ -623,17 +725,19 @@ export default function BranchForm() {
 
     const visibleRowsToRender = useMemo(() => {
         if (viewMode === "flat") {
+            if (pageSize === "all") return flatMatchingNodes
             const start = (currentPage - 1) * pageSize
             return flatMatchingNodes.slice(start, start + pageSize)
         }
 
-        const start = (currentPage - 1) * pageSize
-        const paginatedRoots = visibleTreeRoots.slice(start, start + pageSize)
+        const paginatedRoots = pageSize === "all"
+            ? visibleTreeRoots
+            : visibleTreeRoots.slice((currentPage - 1) * pageSize, (currentPage - 1) * pageSize + pageSize)
 
         const rows: TreeNode[] = []
         const traverse = (node: TreeNode) => {
             const shouldInclude = node.matchesFilter || node.hasMatchingDescendant
-            if (!shouldInclude && (searchQuery.trim() || levelFilter !== "all" || statusFilter !== "all")) {
+            if (!shouldInclude && (searchQuery.trim() || branchFilterId !== "all" || levelFilter !== "all" || statusFilter !== "all")) {
                 return
             }
 
@@ -646,10 +750,166 @@ export default function BranchForm() {
 
         paginatedRoots.forEach(root => traverse(root))
         return rows
-    }, [viewMode, visibleTreeRoots, flatMatchingNodes, expandedIds, currentPage, pageSize, searchQuery, levelFilter, statusFilter])
+    }, [viewMode, visibleTreeRoots, flatMatchingNodes, expandedIds, currentPage, pageSize, searchQuery, branchFilterId, levelFilter, statusFilter])
 
     return (
         <div className="space-y-6">
+            <Dialog open={Boolean(plansBranch)} onOpenChange={(open) => { if (!open && !savingPlans) setPlansBranch(null) }}>
+                <DialogContent className="max-w-3xl max-h-[88vh] flex flex-col">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <Package className="h-4 w-4 text-indigo-600" />
+                            Assigned Internet Plans — {plansBranch?.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Inspect and manage internet plans assigned to {plansBranch?.name} ({plansBranch?.code}) and inside its child branches.
+                        </DialogDescription>
+                    </DialogHeader>
+                    {plansBranch && (() => {
+                        const q = plansSearch.trim().toLowerCase()
+                        const childBranches = branches.filter(b => String(b.parentId || b.parent?.id || "") === String(plansBranch.id))
+                        const filteredAllPlans = allPlans.filter(p =>
+                            !q ||
+                            (p.planName || "").toLowerCase().includes(q) ||
+                            (p.planCode || "").toLowerCase().includes(q)
+                        )
+
+                        return (
+                            <div className="space-y-4 overflow-y-auto pr-1 py-1">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="relative flex-1 min-w-[200px]">
+                                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                        <Input
+                                            value={plansSearch}
+                                            onChange={(e) => setPlansSearch(e.target.value)}
+                                            placeholder="Search plan name or code..."
+                                            className="h-8 pl-8 text-xs"
+                                        />
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-8 text-xs"
+                                            onClick={() => setSelectedPlanIds(allPlans.map(p => Number(p.id)))}
+                                        >
+                                            Select All ({allPlans.length})
+                                        </Button>
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-8 text-xs"
+                                            onClick={() => setSelectedPlanIds([])}
+                                        >
+                                            Clear
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                <div className="border rounded-lg p-3 space-y-2 max-h-[38vh] overflow-y-auto">
+                                    <div className="text-xs font-semibold text-muted-foreground mb-1">
+                                        Direct Plan Assignments ({selectedPlanIds.length} selected)
+                                    </div>
+                                    {filteredAllPlans.length === 0 ? (
+                                        <p className="text-xs text-muted-foreground py-3 text-center">No plans match your search.</p>
+                                    ) : (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            {filteredAllPlans.map(plan => {
+                                                const pId = Number(plan.id)
+                                                const checked = selectedPlanIds.includes(pId)
+                                                return (
+                                                    <label
+                                                        key={pId}
+                                                        className={`flex items-center justify-between gap-2 rounded-md border p-2 cursor-pointer text-xs transition-colors ${
+                                                            checked ? "bg-indigo-500/10 border-indigo-500/40" : "hover:bg-muted/50"
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center gap-2 min-w-0">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={checked}
+                                                                onChange={() => {
+                                                                    setSelectedPlanIds(prev =>
+                                                                        prev.includes(pId) ? prev.filter(id => id !== pId) : [...prev, pId]
+                                                                    )
+                                                                }}
+                                                                className="rounded border-gray-300"
+                                                            />
+                                                            <div className="min-w-0">
+                                                                <div className="font-semibold truncate">{plan.planName}</div>
+                                                                <div className="text-[11px] text-muted-foreground font-mono">{plan.planCode} • {plan.downSpeed}/{plan.upSpeed} Mbps</div>
+                                                            </div>
+                                                        </div>
+                                                        <Badge variant="outline" className="text-[10px] shrink-0">
+                                                            {plan.isActive !== false ? "Active" : "Inactive"}
+                                                        </Badge>
+                                                    </label>
+                                                )
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {childBranches.length > 0 && (
+                                    <div className="border rounded-lg p-3 space-y-2 bg-muted/20">
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <div className="text-xs font-semibold">
+                                                Plans Inside Child Branches ({childBranches.length})
+                                            </div>
+                                            <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={includeSubBranchesPlans}
+                                                    onChange={(e) => setIncludeSubBranchesPlans(e.target.checked)}
+                                                    className="rounded border-gray-300"
+                                                />
+                                                <span>Also apply selected plans to all sub-branches</span>
+                                            </label>
+                                        </div>
+                                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                                            {childBranches.map(cb => {
+                                                const childPlans = cb.assignedPlans || []
+                                                return (
+                                                    <div key={cb.id} className="rounded border bg-background p-2 text-xs">
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="font-semibold">↳ {cb.name} ({cb.code})</span>
+                                                            <Badge variant="secondary" className="text-[10px]">
+                                                                {childPlans.length} {childPlans.length === 1 ? "plan" : "plans"}
+                                                            </Badge>
+                                                        </div>
+                                                        {childPlans.length > 0 ? (
+                                                            <div className="flex flex-wrap gap-1 mt-1.5">
+                                                                {childPlans.map(cp => (
+                                                                    <Badge key={cp.id} variant="outline" className="text-[10px] font-normal">
+                                                                        {cp.planName}
+                                                                    </Badge>
+                                                                ))}
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-[11px] text-muted-foreground mt-1">No specific plans assigned.</p>
+                                                        )}
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )
+                    })()}
+                    <DialogFooter className="gap-2 pt-2">
+                        <Button variant="outline" disabled={savingPlans} onClick={() => setPlansBranch(null)}>
+                            Cancel
+                        </Button>
+                        <Button onClick={handleSaveBranchPlans} disabled={savingPlans}>
+                            {savingPlans ? "Saving..." : "Save Assigned Plans"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <ConfirmDialog />
 
             {(isAdding || editingId) && (
@@ -936,6 +1196,18 @@ export default function BranchForm() {
                                             <Button
                                                 variant="outline"
                                                 size="sm"
+                                                onClick={() => {
+                                                    setPageSize("all")
+                                                    expandAll()
+                                                }}
+                                                className="h-9 text-xs px-2.5 dark:bg-[#1e293b] dark:border-[#334155]"
+                                                title="Show and expand all organizations & branches"
+                                            >
+                                                Show All
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
                                                 onClick={expandAll}
                                                 className="h-9 text-xs px-2.5 dark:bg-[#1e293b] dark:border-[#334155]"
                                                 title="Expand all branches & sub-branches"
@@ -953,6 +1225,20 @@ export default function BranchForm() {
                                             </Button>
                                         </div>
                                     )}
+
+                                    <Select value={branchFilterId} onValueChange={(val) => { setBranchFilterId(val); setCurrentPage(1) }}>
+                                        <SelectTrigger className="w-[210px] h-9 text-xs dark:bg-[#1e293b] dark:border-[#334155]">
+                                            <SelectValue placeholder="Check Inside Organization / Branch" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All Organizations &amp; Branches</SelectItem>
+                                            {hierarchicalBranchOptions.map((opt) => (
+                                                <SelectItem key={opt.id} value={opt.id}>
+                                                    {opt.label}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
 
                                     <Select value={levelFilter} onValueChange={(val: any) => setLevelFilter(val)}>
                                         <SelectTrigger className="w-[170px] h-9 text-xs dark:bg-[#1e293b] dark:border-[#334155]">
@@ -977,8 +1263,14 @@ export default function BranchForm() {
                                         </SelectContent>
                                     </Select>
 
-                                    <Select value={String(pageSize)} onValueChange={(val) => setPageSize(Number(val))}>
-                                        <SelectTrigger className="w-[105px] h-9 text-xs dark:bg-[#1e293b] dark:border-[#334155]">
+                                    <Select
+                                        value={String(pageSize)}
+                                        onValueChange={(val) => {
+                                            setPageSize(val === "all" ? "all" : Number(val))
+                                            setCurrentPage(1)
+                                        }}
+                                    >
+                                        <SelectTrigger className="w-[115px] h-9 text-xs dark:bg-[#1e293b] dark:border-[#334155]">
                                             <SelectValue placeholder="10 / page" />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -986,6 +1278,7 @@ export default function BranchForm() {
                                             <SelectItem value="25">25 / page</SelectItem>
                                             <SelectItem value="50">50 / page</SelectItem>
                                             <SelectItem value="100">100 / page</SelectItem>
+                                            <SelectItem value="all">Show All</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
@@ -1166,6 +1459,18 @@ export default function BranchForm() {
                                                                         OLT: {branch._count?.olts}
                                                                     </Badge>
                                                                 )}
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation()
+                                                                        openPlansModal(branch)
+                                                                    }}
+                                                                    className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20 transition-colors cursor-pointer"
+                                                                    title="View & manage assigned internet plans"
+                                                                >
+                                                                    <Package className="h-3 w-3" />
+                                                                    Plans: {branch.assignedPlans?.length ?? branch._count?.plans ?? 0}
+                                                                </button>
                                                             </div>
                                                         </TableCell>
                                                         <TableCell>
@@ -1187,6 +1492,15 @@ export default function BranchForm() {
                                                         </TableCell>
                                                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                                             <div className="flex justify-end gap-1">
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    onClick={() => openPlansModal(branch)}
+                                                                    className="h-7 w-7 text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-500/20"
+                                                                    title="Assigned Internet Plans"
+                                                                >
+                                                                    <Package className="h-3.5 w-3.5" />
+                                                                </Button>
                                                                 <Button
                                                                     variant="ghost"
                                                                     size="icon"
@@ -1280,17 +1594,17 @@ export default function BranchForm() {
                                     <div>
                                         {viewMode === "tree" ? (
                                             <>
-                                                Showing <span className="font-semibold text-foreground">{(currentPage - 1) * pageSize + 1}</span> to{" "}
+                                                Showing <span className="font-semibold text-foreground">{(currentPage - 1) * effectivePageSize + 1}</span> to{" "}
                                                 <span className="font-semibold text-foreground">
-                                                    {Math.min(currentPage * pageSize, totalItemsCount)}
+                                                    {Math.min(currentPage * effectivePageSize, totalItemsCount)}
                                                 </span>{" "}
                                                 of <span className="font-semibold text-foreground">{totalItemsCount}</span> root organizations (with expandable sub-branches)
                                             </>
                                         ) : (
                                             <>
-                                                Showing <span className="font-semibold text-foreground">{(currentPage - 1) * pageSize + 1}</span> to{" "}
+                                                Showing <span className="font-semibold text-foreground">{(currentPage - 1) * effectivePageSize + 1}</span> to{" "}
                                                 <span className="font-semibold text-foreground">
-                                                    {Math.min(currentPage * pageSize, totalItemsCount)}
+                                                    {Math.min(currentPage * effectivePageSize, totalItemsCount)}
                                                 </span>{" "}
                                                 of <span className="font-semibold text-foreground">{totalItemsCount}</span> branches
                                             </>
