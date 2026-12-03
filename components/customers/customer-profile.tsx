@@ -3054,6 +3054,24 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
   useEffect(() => {
     if (!renewPackageOpen) return
+    if (!canChangePackage && packages.length > 0 && customer) {
+      const current = packages.find(pkg => String(pkg.id) === String(customer.subscribedPkgId))
+      const rawUpgradePlanIds = (current as any)?.packagePlanDetails?.upgradePlanIds
+      const upgradePlanIds: number[] = Array.isArray(rawUpgradePlanIds)
+        ? rawUpgradePlanIds.map(Number).filter((id: number) => id > 0 && id !== current?.planId)
+        : []
+      const upgradedCandidates = customer.isRechargeable && upgradePlanIds.length > 0
+        ? packages.filter(pkg => upgradePlanIds.includes(Number(pkg.planId)))
+        : []
+      const durNorm = String(current?.packageDuration || "").trim().toLowerCase()
+      const renewTarget = upgradedCandidates.length > 0
+        ? (upgradedCandidates.find(pkg => String(pkg.packageDuration || "").trim().toLowerCase() === durNorm) || upgradedCandidates[0])
+        : current
+      if (renewTarget) {
+        setRenewPlanId(String(renewTarget.planId))
+        setRenewPackageId(String(renewTarget.id))
+      }
+    }
     Promise.all([
       apiRequest<any[]>("/billing/fiscal-years"),
       apiRequest<any[]>("/billing/payment-methods?enabled=true")
@@ -3293,6 +3311,18 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     const pkg = packages.find(item => String(item.id) === renewPackageId && String(item.planId) === renewPlanId)
     if (!pkg) return toast.error("Select a plan and period")
     if (!renewFiscalYearId) return toast.error("No active fiscal year is available")
+
+    if (!canChangePackage && customer) {
+      const current = packages.find(item => String(item.id) === String(customer.subscribedPkgId)) || customer.subscribedPkg
+      const currentPlanId = Number((current as any)?.planId || 0)
+      const rawUpgradePlanIds = (current as any)?.packagePlanDetails?.upgradePlanIds
+      const allowedUpgradeIds: number[] = customer.isRechargeable && Array.isArray(rawUpgradePlanIds)
+        ? rawUpgradePlanIds.map(Number).filter((id: number) => id > 0)
+        : []
+      if (currentPlanId > 0 && Number(pkg.planId) !== currentPlanId && !allowedUpgradeIds.includes(Number(pkg.planId))) {
+        return toast.error("Your role does not have permission to change internet plans during renewal.")
+      }
+    }
 
     const baseAmount = customer?.isFree ? 0 : customer?.isRechargeable
       ? (pkg.renewAmountWithTax ?? pkg.price)
@@ -4484,17 +4514,31 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           <div className="grid gap-4 py-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label>Package</Label>
-              <Select value={renewPlanId} onValueChange={value => { setRenewPlanId(value); setRenewPackageId("") }}>
+              <Select
+                value={renewPlanId}
+                onValueChange={value => {
+                  if (!canChangePackage) return
+                  setRenewPlanId(value)
+                  setRenewPackageId("")
+                }}
+                disabled={!canChangePackage}
+              >
                 <SelectTrigger><SelectValue placeholder="Select package" /></SelectTrigger>
                 <SelectContent>
                   {packages
                     .filter(pkg => pkg.isActive !== false && pkg.packagePlanDetails?.isActive !== false && (pkg.packagePlanDetails as any)?.allowRenew !== false)
+                    .filter(pkg => canChangePackage || !renewPlanId || String(pkg.planId) === renewPlanId)
                     .filter((pkg, index, list) => list.findIndex(item => item.planId === pkg.planId) === index)
                     .map(pkg => (
                       <SelectItem key={pkg.planId} value={String(pkg.planId)}>{pkg.packagePlanDetails?.planName || pkg.packageName}</SelectItem>
                     ))}
                 </SelectContent>
               </Select>
+              {!canChangePackage && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                  Plan change is disabled for your role.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label>Period</Label>
