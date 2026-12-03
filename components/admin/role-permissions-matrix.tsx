@@ -321,6 +321,8 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Disconnect Session", perms: ["radius_disconnect"] },
       { label: "Delete Customer", perms: ["customer_delete"], danger: true },
       { label: "Edit Lead Details", perms: ["customer_edit_lead"] },
+      { label: "Send SMS", perms: ["customer_send_sms"] },
+      { label: "Change to Trial", perms: ["customer_change_to_trial"] },
     ],
   },
   {

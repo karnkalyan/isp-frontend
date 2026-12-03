@@ -204,12 +204,14 @@ export interface CustomersListProps {
 export function CustomersList({ filters, onResetFilters }: CustomersListProps = {}) {
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
-  const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const isAdminUser = ["administrator", "admin", "isp_admin", "isp admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
   const canChangeBranch =
     isAdminUser ||
     hasPermission("customer_edit_profile") ||
     hasPermission("customer_update") ||
     hasPermission("customer_change_branch")
+  const canSendSms = isAdminUser || hasPermission("customer_send_sms")
+  const canChangeToTrial = isAdminUser || hasPermission("customer_change_to_trial")
   const [selectedCustomers, setSelectedCustomers] = useState<string[]>([])
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(true)
@@ -1125,9 +1127,11 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                <DropdownMenuItem onClick={() => handleCheckConnection(customerId)}>
                                 <Wifi className="mr-2 h-4 w-4" /> Check Connection
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => openSmsDialog(customer)}>
-                                <MessageSquare className="mr-2 h-4 w-4" /> Send SMS
-                              </DropdownMenuItem>
+                              {canSendSms && (
+                                <DropdownMenuItem onClick={() => openSmsDialog(customer)}>
+                                  <MessageSquare className="mr-2 h-4 w-4" /> Send SMS
+                                </DropdownMenuItem>
+                              )}
                               {canChangeBranch && (
                                 <DropdownMenuItem onClick={() => openOrgBranchDialog(customer)}>
                                   <Building2 className="mr-2 h-4 w-4" /> Change Org / Branch
@@ -1138,11 +1142,11 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                 <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'active')}>
                                   <CheckCircle className="mr-2 h-4 w-4 text-green-500" /> Change to Active
                                 </DropdownMenuItem>
-                              ) : (
+                              ) : canChangeToTrial ? (
                                 <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'trial')}>
                                   <Clock className="mr-2 h-4 w-4 text-blue-500" /> Change to Trial
                                 </DropdownMenuItem>
-                              )}
+                              ) : null}
                               <DropdownMenuSub>
                                 <DropdownMenuSubTrigger>
                                   <User className="mr-2 h-4 w-4" /> Change Status
@@ -1151,9 +1155,11 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                   <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'active')}>
                                     Active
                                   </DropdownMenuItem>
-                                  <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'trial')}>
-                                    Trial
-                                  </DropdownMenuItem>
+                                  {canChangeToTrial && (
+                                    <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'trial')}>
+                                      Trial
+                                    </DropdownMenuItem>
+                                  )}
                                   <DropdownMenuItem onClick={() => handleStatusChange(customerId, 'inactive')}>
                                     Inactive
                                   </DropdownMenuItem>

@@ -450,7 +450,10 @@ export function ActiveLeads({
     onStatusChange
 }: ActiveLeadsProps) {
     const router = useRouter()
-    const { user } = useAuth()
+    const { user, hasPermission } = useAuth()
+    const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
+    const isAdminUser = ["administrator", "admin", "isp_admin", "isp admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower)
+    const canSendSms = isAdminUser || hasPermission("customer_send_sms")
     const [leads, setLeads] = useState<Lead[]>([])
     const [loading, setLoading] = useState(false)
     const [searchQuery, setSearchQuery] = useState("")
@@ -2260,7 +2263,7 @@ export function ActiveLeads({
                                                         }} className="h-8 w-8 hover:bg-green-100" title="Convert to Customer">
                                                             <UserPlus className="h-4 w-4 text-green-600" />
                                                         </Button>
-                                                        {smsProviders.length > 0 && (
+                                                        {smsProviders.length > 0 && canSendSms && (
                                                             <Button variant="ghost" size="icon" onClick={() => openSmsDialog(lead)} className="h-8 w-8 hover:bg-blue-100" title="Send SMS">
                                                                 <Send className="h-4 w-4 text-blue-600" />
                                                             </Button>
