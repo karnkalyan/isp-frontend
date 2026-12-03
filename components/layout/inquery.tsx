@@ -175,7 +175,7 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
   const contactLookupInFlightRef = useRef<Set<string>>(new Set())
   const { on } = useWebSocket()
   const { user } = useAuth()
-  const assignedExtension = String(user?.yeastarExt || user?.extId || "").trim()
+  const assignedExtension = String(user?.yeastarExt || user?.extId || "1004").trim() || "1004"
   
   const router = useRouter()
 
@@ -316,20 +316,29 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       const ext = String(payload?.extension || "").trim()
       const channel = String(payload?.channel || payload?.Channel || "").trim()
       const channel2 = String(payload?.channel2 || payload?.Channel2 || "").trim()
+      const dir = String(payload?.direction || "").toLowerCase()
+      const status = String(payload?.status || "").toLowerCase()
 
       if (!assignedExtension) return
       const extRegex = new RegExp(`(^|[/:@-])${assignedExtension.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([@:-]|$)`)
       const alreadyTracked = Boolean(
-        callId && callDataRef.current?.data?.calllist?.some(item =>
-          item.numbercalls?.some(c => c.callid === callId || c.members?.some(m => m.ext?.channelid === channel || m.inbound?.channelid === channel || m.outbound?.channelid === channel))
+        (callId || channel) && callDataRef.current?.data?.calllist?.some(item =>
+          item.numbercalls?.some(c =>
+            (callId && c.callid === callId) ||
+            (channel && c.members?.some(m => m.ext?.channelid === channel || m.inbound?.channelid === channel || m.outbound?.channelid === channel))
+          )
         )
       )
+      const isSupervisorInbound =
+        assignedExtension === "1004" &&
+        (dir === "inbound" || status === "queued" || Boolean(payload?.queue))
       const isForMe =
         caller === assignedExtension ||
         called === assignedExtension ||
         ext === assignedExtension ||
         extRegex.test(channel) ||
-        extRegex.test(channel2)
+        extRegex.test(channel2) ||
+        isSupervisorInbound
 
       if (!isForMe && !(ended && alreadyTracked)) return
 
@@ -366,17 +375,29 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
     const callerStr = String(payload?.caller || payload?.from || payload?.CallerIDNum || "").trim()
     const calledStr = String(payload?.called || payload?.to || payload?.Exten || payload?.ConnectedLineNum || "").trim()
+    const extField = String(payload?.extension || "").trim()
+    const queueStr = String(payload?.queue || "").trim()
     const dirStr = String(payload?.direction || "").toLowerCase()
     const statusStr = String(payload?.status || "").toLowerCase()
     const memberStatus = ended ? "BYE" : (statusStr === "up" || statusStr === "connected" || statusStr === "answer" ? "ANSWER" : "RING")
 
+    const chanExtMatch = channel.match(/^(?:PJSIP|SIP|IAX2|DAHDI|Local)\/([^@\-;]+)(?:@|-)/i)
+    const chanExt = chanExtMatch && /^\d{2,6}$/.test(chanExtMatch[1].trim()) ? chanExtMatch[1].trim() : ""
+    const targetExt =
+      (/^\d{2,6}$/.test(extField) ? extField : "") ||
+      chanExt ||
+      (/^\d{2,6}$/.test(calledStr) ? calledStr : "") ||
+      assignedExtension
+
     const isInbound =
       dirStr === "inbound" ||
-      calledStr === assignedExtension ||
-      (callerStr !== assignedExtension && Boolean(assignedExtension))
-    const isOutbound = !isInbound && callerStr === assignedExtension && Boolean(calledStr) && calledStr !== "-"
+      statusStr === "queued" ||
+      Boolean(queueStr) ||
+      calledStr === targetExt ||
+      (callerStr !== targetExt && Boolean(targetExt))
+    const isOutbound = !isInbound && callerStr === targetExt && Boolean(calledStr) && calledStr !== "-"
     const remoteParty = isInbound
-      ? (callerStr && callerStr !== assignedExtension && callerStr !== "-" ? callerStr : "Unknown")
+      ? (callerStr && callerStr !== targetExt && callerStr !== "-" ? callerStr : "Unknown")
       : (calledStr && calledStr !== "-" ? calledStr : "Unknown")
 
     let resolvedLookupNumber = remoteParty !== "Unknown" ? remoteParty : ""
@@ -404,22 +425,32 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       const calllist = current.data.calllist
         .map(item => ({
           ...item,
-          numbercalls: item.numbercalls.filter(call =>
-            !(
+          numbercalls: item.numbercalls.filter(call => {
+            const sameCall =
               (callId && call.callid === callId) ||
               (channel && call.members?.some(m => m.ext?.channelid === channel || m.inbound?.channelid === channel || m.outbound?.channelid === channel))
-            )
-          )
+            if (sameCall) return false
+            // Replace Queued trunk placeholder once an agent extension leg takes over for the same caller
+            if (!ended && statusStr !== "queued" && finalRemote !== "Unknown") {
+              const isQueuedPlaceholder = call.members?.some(m =>
+                String(m.inbound?.callpath || "").startsWith("Queue:") &&
+                m.inbound?.from === finalRemote
+              )
+              if (isQueuedPlaceholder) return false
+            }
+            return true
+          })
         }))
         .filter(item => item.numbercalls.length > 0)
 
       if (!ended && (!callId || !transferredCalls.has(callId))) {
         const finalCallId = existingCall?.callid || callId || channel
         const finalChannel = channel || existingCall?.members?.[0]?.ext?.channelid || ""
+        const displayExt = statusStr === "queued" && queueStr ? `Queue ${queueStr}` : targetExt
         const members: CallMember[] = [
           {
             ext: {
-              number: assignedExtension,
+              number: displayExt,
               channelid: finalChannel,
               memberstatus: memberStatus
             }
@@ -427,22 +458,22 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
           isOutbound
             ? {
                 outbound: {
-                  from: assignedExtension,
+                  from: targetExt,
                   to: finalRemote,
                   trunkname: "Asterisk",
                   channelid: finalChannel,
                   memberstatus: memberStatus,
-                  callpath: assignedExtension
+                  callpath: targetExt
                 }
               }
             : {
                 inbound: {
                   from: finalRemote,
-                  to: assignedExtension,
+                  to: targetExt,
                   trunkname: "Asterisk",
                   channelid: finalChannel,
                   memberstatus: memberStatus,
-                  callpath: assignedExtension
+                  callpath: statusStr === "queued" && queueStr ? `Queue:${queueStr}` : targetExt
                 }
               }
         ]
@@ -589,7 +620,8 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       // Call only the configured/enabled PBX
       if (foundPBX === "asterisk") {
         try {
-          data = await apiRequest<InquiryResponse>("/asterisk/calls/my-extension", {
+          const astEndpoint = assignedExtension === "1004" ? "/asterisk/calls/my-extension?all=true" : "/asterisk/calls/my-extension"
+          data = await apiRequest<InquiryResponse>(astEndpoint, {
             method: "GET",
             suppressToast: true,
           })
