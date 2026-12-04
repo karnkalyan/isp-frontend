@@ -1,12 +1,13 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { CardContainer } from "@/components/ui/card-container"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
 import { apiRequest } from "@/lib/api"
 import { toast } from "@/hooks/use-toast"
 import {
@@ -21,6 +22,9 @@ import {
   ChevronDown,
   ChevronUp,
   EyeOff,
+  Building,
+  Mail,
+  UserCheck,
 } from "lucide-react"
 import {
   Dialog,
@@ -43,6 +47,11 @@ import { SearchableSelect } from "@/components/ui/searchable-select"
 
 interface CustomerTicketsProps {
   customerId: number
+  customerName?: string | null
+  customerUniqueId?: string | null
+  branchId?: number | null
+  subBranchId?: number | null
+  branchName?: string | null
 }
 
 interface Ticket {
@@ -67,7 +76,14 @@ interface TicketComment {
   user: { id: number; name: string; email: string }
 }
 
-export function CustomerTickets({ customerId }: CustomerTicketsProps) {
+export function CustomerTickets({
+  customerId,
+  customerName,
+  customerUniqueId,
+  branchId,
+  subBranchId,
+  branchName,
+}: CustomerTicketsProps) {
   const { hasPermission } = useAuth()
   const [tickets, setTickets] = useState<Ticket[]>([])
   const [loading, setLoading] = useState(true)
@@ -77,7 +93,7 @@ export function CustomerTickets({ customerId }: CustomerTicketsProps) {
   const [submitting, setSubmitting] = useState(false)
   const [showCommentsEnabled, setShowCommentsEnabled] = useState<boolean | null>(null)
 
-  // Create form
+  // Create form (aligned with main Tickets page, with current customer pre-selected)
   const [newTitle, setNewTitle] = useState("")
   const [newDescription, setNewDescription] = useState("")
   const [newPriority, setNewPriority] = useState("MEDIUM")
@@ -85,11 +101,51 @@ export function CustomerTickets({ customerId }: CustomerTicketsProps) {
   const [ticketTypes, setTicketTypes] = useState<any[]>([])
   const [ticketTypeId, setTicketTypeId] = useState("")
   const [complaintCategory, setComplaintCategory] = useState("")
+  const [departments, setDepartments] = useState<any[]>([])
+  const [departmentId, setDepartmentId] = useState("")
+  const [branches, setBranches] = useState<any[]>([])
+  const [targetBranchId, setTargetBranchId] = useState<string>("none")
+  const [assignableUsers, setAssignableUsers] = useState<any[]>([])
+  const [assignedToId, setAssignedToId] = useState<string>("none")
+  const [notifyEmail, setNotifyEmail] = useState(true)
+
+  const effectiveCustomerBranchId = subBranchId || branchId || null
+
   const complaintCategoryOptions = Array.from(new Set(ticketTypes.map(type => String(type.description || type.name?.split(" / ")[0] || "Other"))))
     .map(category => ({ value: category, label: category }))
   const complaintSubtypeOptions = ticketTypes
     .filter(type => String(type.description || type.name?.split(" / ")[0] || "Other") === complaintCategory)
     .map(type => ({ value: String(type.id), label: String(type.name || "Other").split(" / ").pop() || "Other" }))
+
+  const filteredAssignableUsers = useMemo(() => {
+    const activeBranchId = targetBranchId !== "none" ? Number(targetBranchId) : effectiveCustomerBranchId
+    return assignableUsers.filter((u: any) => {
+      const roleName = String(u.role?.name || "").toLowerCase()
+      if (roleName === "customer") return false
+      if (!activeBranchId) return true
+      const isGlobalRole =
+        roleName === "administrator" ||
+        roleName === "admin" ||
+        roleName === "super admin" ||
+        roleName === "isp_admin" ||
+        roleName.startsWith("global ")
+      if (isGlobalRole) return true
+      return (
+        u.branchId === activeBranchId ||
+        u.branch?.id === activeBranchId ||
+        u.userBranches?.some((ub: any) => (ub.branch?.id ?? ub.branchId) === activeBranchId)
+      )
+    })
+  }, [assignableUsers, targetBranchId, effectiveCustomerBranchId])
+
+  const handleAssigneeSelection = (value: string | string[]) => {
+    const next = Array.isArray(value) ? value[0] || "none" : value
+    setAssignedToId(next)
+    if (next === "none") return
+    const assignee = assignableUsers.find((u: any) => String(u.id) === next)
+    const depId = assignee?.departmentId || assignee?.department?.id
+    if (depId) setDepartmentId(String(depId))
+  }
 
   // Fetch the global setting for ticket comment visibility
   const fetchCommentSetting = async () => {
@@ -119,7 +175,17 @@ export function CustomerTickets({ customerId }: CustomerTicketsProps) {
     fetchCommentSetting()
     if (customerId) fetchTickets()
     apiRequest<any[]>("/tickets/types?active=true").then(data => setTicketTypes(Array.isArray(data) ? data : [])).catch(() => setTicketTypes([]))
+    apiRequest<any>("/department").then(deps => setDepartments(Array.isArray(deps) ? deps : (deps?.data || []))).catch(() => setDepartments([]))
+    apiRequest<any>("/branches").then(res => setBranches(Array.isArray(res) ? res : (res?.data || []))).catch(() => setBranches([]))
+    apiRequest<any[]>("/users").then(users => setAssignableUsers(Array.isArray(users) ? users : [])).catch(() => setAssignableUsers([]))
   }, [customerId])
+
+  useEffect(() => {
+    if (showCreateDialog) {
+      setTargetBranchId(effectiveCustomerBranchId ? String(effectiveCustomerBranchId) : "none")
+      setAssignedToId("none")
+    }
+  }, [showCreateDialog, effectiveCustomerBranchId])
 
   const handleCreateTicket = async () => {
     if (!newTitle.trim()) {
@@ -132,14 +198,20 @@ export function CustomerTickets({ customerId }: CustomerTicketsProps) {
     }
     setSubmitting(true)
     try {
+      const selectedType = ticketTypes.find(t => String(t.id) === ticketTypeId)
+      const resolvedCategory = String(selectedType?.code || newCategory || complaintCategory || "").toLowerCase() || undefined
       await apiRequest("/tickets", {
         method: "POST",
         body: JSON.stringify({
           title: newTitle,
           description: newDescription,
           priority: newPriority,
-          category: newCategory,
+          category: resolvedCategory,
           ticketTypeId: Number(ticketTypeId),
+          departmentId: departmentId ? Number(departmentId) : undefined,
+          targetBranchId: targetBranchId !== "none" ? Number(targetBranchId) : undefined,
+          assignedToId: assignedToId !== "none" ? Number(assignedToId) : undefined,
+          notifyEmail,
           customerId,
         }),
       })
@@ -151,6 +223,8 @@ export function CustomerTickets({ customerId }: CustomerTicketsProps) {
       setNewCategory("")
       setTicketTypeId("")
       setComplaintCategory("")
+      setDepartmentId("")
+      setAssignedToId("none")
       fetchTickets()
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" })
@@ -247,58 +321,142 @@ export function CustomerTickets({ customerId }: CustomerTicketsProps) {
                 <Plus className="h-4 w-4" /> Create Ticket
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl md:max-w-3xl p-6">
               <DialogHeader>
-                <DialogTitle>Create Support Ticket</DialogTitle>
-                <DialogDescription>Create a new support ticket for this customer.</DialogDescription>
+                <DialogTitle className="text-xl font-bold flex items-center gap-2 text-primary">
+                  <LifeBuoy className="h-5 w-5" /> Create Support Ticket
+                </DialogTitle>
+                <DialogDescription>
+                  Create a new support ticket for{" "}
+                  <span className="font-semibold text-foreground">
+                    {customerName || `Customer #${customerId}`}
+                    {customerUniqueId ? ` (${customerUniqueId})` : ""}
+                  </span>.
+                </DialogDescription>
               </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <Label>Title *</Label>
-                  <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="Brief description of the issue" />
-                </div>
-                <div className="space-y-2">
-                  <Label>Description</Label>
-                  <Textarea value={newDescription} onChange={(e) => setNewDescription(e.target.value)} placeholder="Detailed description..." rows={3} />
-                </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="space-y-2">
-                    <Label>Priority</Label>
-                    <Select value={newPriority} onValueChange={setNewPriority}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="LOW">Low</SelectItem>
-                        <SelectItem value="MEDIUM">Medium</SelectItem>
-                        <SelectItem value="HIGH">High</SelectItem>
-                        <SelectItem value="CRITICAL">Critical</SelectItem>
-                      </SelectContent>
-                    </Select>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 py-4 max-h-[70vh] overflow-y-auto pr-1">
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Title *</Label>
+                    <Input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g. Internet Speed Issue" />
                   </div>
-                  <div className="space-y-2">
-                    <Label>Complaint Type *</Label>
-                    <SearchableSelect options={complaintCategoryOptions} value={complaintCategory} onValueChange={(value) => {
-                      const next = Array.isArray(value) ? value[0] || "" : value
-                      setComplaintCategory(next)
-                      setTicketTypeId("")
-                      setNewCategory(next)
-                    }} placeholder="Search type..." className="w-full" />
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Description</Label>
+                    <Textarea value={newDescription} onChange={(e) => setNewDescription(e.target.value)} placeholder="Detailed description..." rows={3} />
                   </div>
-                  <div className="space-y-2">
-                    <Label>Complaint Sub-Type *</Label>
-                    <SearchableSelect options={complaintSubtypeOptions} value={ticketTypeId} onValueChange={(value) => {
-                      const next = Array.isArray(value) ? value[0] || "" : value
-                      setTicketTypeId(next)
-                    }} placeholder={complaintCategory ? "Search sub-type..." : "Choose type first"} disabled={!complaintCategory} className="w-full" />
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Priority</Label>
+                      <Select value={newPriority} onValueChange={setNewPriority}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="LOW">Low</SelectItem>
+                          <SelectItem value="MEDIUM">Medium</SelectItem>
+                          <SelectItem value="HIGH">High</SelectItem>
+                          <SelectItem value="CRITICAL">Critical</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Complaint Type *</Label>
+                      <SearchableSelect options={complaintCategoryOptions} value={complaintCategory} onValueChange={(value) => {
+                        const next = Array.isArray(value) ? value[0] || "" : value
+                        setComplaintCategory(next)
+                        setTicketTypeId("")
+                        setNewCategory(next)
+                      }} placeholder="Search type..." className="w-full" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Complaint Sub-Type *</Label>
+                      <SearchableSelect options={complaintSubtypeOptions} value={ticketTypeId} onValueChange={(value) => {
+                        const next = Array.isArray(value) ? value[0] || "" : value
+                        setTicketTypeId(next)
+                      }} placeholder={complaintCategory ? "Search sub-type..." : "Choose type first"} disabled={!complaintCategory} className="w-full" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 md:border-l md:pl-5 border-slate-200 dark:border-slate-800">
+                  <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <UserCheck className="h-3.5 w-3.5 text-primary" /> Linked Customer (Default)
+                    </Label>
+                    <p className="text-sm font-semibold text-foreground">
+                      {customerName || `Customer #${customerId}`}
+                      {customerUniqueId ? ` (${customerUniqueId})` : ""}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Assignee Staff</Label>
+                    <SearchableSelect
+                      options={[
+                        { value: "none", label: "Auto / Unassigned" },
+                        ...filteredAssignableUsers.map((u: any) => ({
+                          value: String(u.id),
+                          label: u.name || u.email
+                        }))
+                      ]}
+                      value={assignedToId}
+                      onValueChange={handleAssigneeSelection}
+                      placeholder="Search staff member..."
+                      className="w-full"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Department</Label>
+                      <Select value={departmentId} onValueChange={setDepartmentId}>
+                        <SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger>
+                        <SelectContent>
+                          {departments.map(dep => (
+                            <SelectItem key={dep.id} value={String(dep.id)}>{dep.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {effectiveCustomerBranchId ? (
+                      <div className="space-y-1 rounded-lg border bg-muted/40 p-2.5">
+                        <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                          <Building className="h-3 w-3" /> Branch
+                        </Label>
+                        <p className="text-xs font-medium truncate">
+                          {branchName || branches.find(b => b.id === Number(effectiveCustomerBranchId))?.name || `Branch #${effectiveCustomerBranchId}`}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Target Branch</Label>
+                        <Select value={targetBranchId} onValueChange={setTargetBranchId}>
+                          <SelectTrigger><SelectValue placeholder="General / No branch" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">General / No branch</SelectItem>
+                            {branches.map(b => (
+                              <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
-                <Button onClick={handleCreateTicket} disabled={submitting}>
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Create Ticket
-                </Button>
-              </DialogFooter>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="customer-ticket-notify" checked={notifyEmail} onCheckedChange={(c) => setNotifyEmail(Boolean(c))} />
+                  <Label htmlFor="customer-ticket-notify" className="flex items-center gap-1 cursor-pointer font-normal text-xs text-muted-foreground">
+                    <Mail className="w-3.5 h-3.5" /> Send Notification to Customer / Assignee
+                  </Label>
+                </div>
+                <DialogFooter className="gap-2">
+                  <Button variant="outline" onClick={() => setShowCreateDialog(false)}>Cancel</Button>
+                  <Button onClick={handleCreateTicket} disabled={submitting}>
+                    {submitting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                    Create Ticket
+                  </Button>
+                </DialogFooter>
+              </div>
             </DialogContent>
           </Dialog>
           )}

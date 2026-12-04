@@ -8314,7 +8314,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         </TabsContent>
 
         <TabsContent value="support" className="space-y-4">
-          <CustomerTickets customerId={customer.id} />
+          <CustomerTickets
+            customerId={customer.id}
+            customerName={[customer.lead?.firstName, customer.lead?.middleName, customer.lead?.lastName].filter(Boolean).join(" ").trim() || customer.customerUniqueId || `Customer #${customer.id}`}
+            customerUniqueId={customer.customerUniqueId}
+            branchId={customer.branchId}
+            subBranchId={customer.subBranchId}
+            branchName={customer.subBranch?.name || customer.branch?.name || null}
+          />
         </TabsContent>
 
         <TabsContent value="audit" className="space-y-4">

@@ -64,6 +64,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -173,6 +180,7 @@ function TicketsContent() {
   // Edit State
   const [showEdit, setShowEdit] = useState(false)
   const [editingTicket, setEditingTicket] = useState<Ticket | null>(null)
+  const [editStatus, setEditStatus] = useState("OPEN")
 
   const [newTitle, setNewTitle] = useState("")
   const [newDescription, setNewDescription] = useState("")
@@ -503,6 +511,7 @@ function TicketsContent() {
 
   const handleEditOpen = (ticket: Ticket) => {
     setEditingTicket(ticket)
+    setEditStatus(ticket.status || "OPEN")
     setNewTitle(ticket.title)
     setNewDescription(ticket.description || "")
     setNewPriority(ticket.priority)
@@ -525,6 +534,7 @@ function TicketsContent() {
         body: JSON.stringify({
           title: newTitle,
           description: newDescription,
+          status: editStatus,
           priority: newPriority,
           category: newCategory || undefined,
           ticketTypeId: ticketTypeId ? Number(ticketTypeId) : undefined,
@@ -707,7 +717,7 @@ function TicketsContent() {
 
   const isRestrictedCloseRole = useMemo(() => {
     const roleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
-    return ["support", "admin", "field staff", "field_staff", "staff"].some(r => roleName.includes(r))
+    return roleName.includes("field staff") || roleName.includes("field_staff")
   }, [user])
 
   return (
@@ -964,6 +974,18 @@ function TicketsContent() {
 
               <div className="space-y-4 border-l pl-5 border-slate-100 dark:border-slate-800">
                 <div className="space-y-1">
+                  <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Status</Label>
+                  <Select value={editStatus} onValueChange={setEditStatus}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="OPEN">Open</SelectItem>
+                      <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                      <SelectItem value="RESOLVED">Resolved</SelectItem>
+                      {!isRestrictedCloseRole && <SelectItem value="CLOSED">Closed</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
                   <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Assignee Staff</Label>
                   <SearchableSelect
                     options={[
@@ -1218,60 +1240,49 @@ function TicketsContent() {
                                 </Badge>
                               </div>
                             </td>
-                            <td className="p-4 text-right relative">
-                              <div className="inline-block text-left">
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-8 w-8"
-                                  onClick={() => setOpenDropdownId(openDropdownId === t.id ? null : t.id)}
-                                >
-                                  <MoreVertical className="h-4 w-4" />
-                                </Button>
-                                
-                                {openDropdownId === t.id && (
-                                  <>
-                                    <div className="fixed inset-0 z-40" onClick={() => setOpenDropdownId(null)}></div>
-                                    <div className="absolute right-0 mt-1 w-48 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1 text-left">
-                                      <Link 
-                                        href={`/tickets/${t.id}`}
-                                        onClick={() => setOpenDropdownId(null)}
-                                        className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 font-medium text-blue-600"
-                                      >
-                                        <ExternalLink className="h-3.5 w-3.5" /> View Details
-                                      </Link>
-                                      <button 
-                                        onClick={() => { handleEditOpen(t); setOpenDropdownId(null); }} 
-                                        className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 font-medium"
-                                      >
-                                        <Edit className="h-3.5 w-3.5 text-muted-foreground" /> Edit Ticket
-                                      </button>
-                                      {t.status !== "RESOLVED" && t.status !== "CLOSED" && (
-                                        <button 
-                                          onClick={() => { handleStatusChange(t.id, "RESOLVED"); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-green-600 font-semibold flex items-center gap-1.5"
-                                        >
-                                          <Check className="h-3.5 w-3.5" /> Resolve Ticket
-                                        </button>
-                                      )}
-                                      {!isRestrictedCloseRole && t.status !== "CLOSED" && (
-                                        <button 
-                                          onClick={() => { handleStatusChange(t.id, "CLOSED"); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-650 font-semibold flex items-center gap-1.5"
-                                        >
-                                          <XCircle className="h-3.5 w-3.5" /> Close Ticket
-                                        </button>
-                                      )}
-                                      <button 
-                                        onClick={() => { handleDelete(t.id); setOpenDropdownId(null); }} 
-                                        className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-red-600 font-semibold flex items-center gap-1.5 border-t"
-                                      >
-                                        <Trash2 className="h-3.5 w-3.5" /> Delete Ticket
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
-                              </div>
+                            <td className="p-4 text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48">
+                                  <DropdownMenuItem asChild>
+                                    <Link href={`/tickets/${t.id}`} className="flex items-center gap-2 text-blue-600 font-medium cursor-pointer">
+                                      <ExternalLink className="h-3.5 w-3.5" /> View Details
+                                    </Link>
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem onClick={() => handleEditOpen(t)} className="flex items-center gap-2 cursor-pointer">
+                                    <Edit className="h-3.5 w-3.5 text-muted-foreground" /> Edit Ticket
+                                  </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
+                                  {t.status !== "OPEN" && (
+                                    <DropdownMenuItem onClick={() => handleStatusChange(t.id, "OPEN")} className="flex items-center gap-2 text-blue-600 font-medium cursor-pointer">
+                                      <RefreshCw className="h-3.5 w-3.5" /> Reopen (Open)
+                                    </DropdownMenuItem>
+                                  )}
+                                  {t.status !== "IN_PROGRESS" && (
+                                    <DropdownMenuItem onClick={() => handleStatusChange(t.id, "IN_PROGRESS")} className="flex items-center gap-2 text-amber-600 font-medium cursor-pointer">
+                                      <Clock className="h-3.5 w-3.5" /> Mark In Progress
+                                    </DropdownMenuItem>
+                                  )}
+                                  {t.status !== "RESOLVED" && (
+                                    <DropdownMenuItem onClick={() => handleStatusChange(t.id, "RESOLVED")} className="flex items-center gap-2 text-green-600 font-semibold cursor-pointer">
+                                      <Check className="h-3.5 w-3.5" /> Resolve Ticket
+                                    </DropdownMenuItem>
+                                  )}
+                                  {!isRestrictedCloseRole && t.status !== "CLOSED" && (
+                                    <DropdownMenuItem onClick={() => handleStatusChange(t.id, "CLOSED")} className="flex items-center gap-2 font-semibold cursor-pointer">
+                                      <XCircle className="h-3.5 w-3.5" /> Close Ticket
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem onClick={() => handleDelete(t.id)} className="flex items-center gap-2 text-red-600 font-semibold cursor-pointer">
+                                    <Trash2 className="h-3.5 w-3.5" /> Delete Ticket
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </td>
                           </tr>
                         )
