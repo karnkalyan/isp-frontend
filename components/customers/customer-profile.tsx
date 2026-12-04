@@ -4039,17 +4039,47 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       (latestOrder?.packagePrice?.referenceId && String(latestOrderNonTaxItems[0].referenceId || "").trim().toUpperCase() === String(latestOrder.packagePrice.referenceId).trim().toUpperCase()) ||
       (latestOrder?.packagePrice?.packageName && String(latestOrderNonTaxItems[0].itemName || "").trim().toLowerCase() === String(latestOrder.packagePrice.packageName).trim().toLowerCase())
     )
-  const billingPackageItems = latestOrderNonTaxItems.length > 0 && !isLatestOrderLegacySummary
-    ? latestOrderNonTaxItems.map((item) => ({
+  const nonRecurringRefs = new Set(
+    customer.isRechargeable
+      ? (latestOrder?.packageItems || [])
+          .filter((i: any) => i?.isRenewal === false && i?.referenceId)
+          .map((i: any) => String(i.referenceId).trim().toUpperCase())
+      : []
+  )
+  const nonRecurringNames = new Set(
+    customer.isRechargeable
+      ? (latestOrder?.packageItems || [])
+          .filter((i: any) => i?.isRenewal === false && i?.name)
+          .map((i: any) => String(i.name).trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim())
+      : []
+  )
+  const isNonRecurringChargeRow = (item: { itemName?: string | null; name?: string | null; referenceId?: string | null }) => {
+    if (!customer.isRechargeable) return false
+    const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
+    const rawName = String(item.itemName ?? item.name ?? "").trim().toLowerCase()
+    const baseName = rawName.replace(/\s*\([^)]*\)\s*$/, "").trim()
+    return (
+      (refKey && nonRecurringRefs.has(refKey)) ||
+      (baseName && nonRecurringNames.has(baseName))
+    )
+  }
+  const filteredBillingOrderItems = customer.isRechargeable
+    ? latestOrderNonTaxItems.filter((item) => !isNonRecurringChargeRow(item))
+    : latestOrderNonTaxItems
+  const filteredPackageItems = customer.isRechargeable
+    ? (latestOrder?.packageItems || []).filter((item: any) => item?.isRenewal !== false)
+    : (latestOrder?.packageItems || [])
+  const billingPackageItems = filteredBillingOrderItems.length > 0 && !isLatestOrderLegacySummary
+    ? filteredBillingOrderItems.map((item) => ({
         name: item.itemName,
         referenceId: item.referenceId || "N/A",
         amount: Number(item.itemPrice || 0),
       }))
-    : latestOrder?.packageItems?.length
-    ? latestOrder.packageItems.map((item) => ({
+    : filteredPackageItems.length
+    ? filteredPackageItems.map((item) => ({
         name: item.name || "Package item",
         referenceId: item.referenceId || "N/A",
-        amount: Number(latestOrder.totalAmount) === 0 ? 0 : Number(item.amount || 0),
+        amount: Number(latestOrder?.totalAmount || 0) === 0 ? 0 : Number(item.amount || 0),
       }))
     : []
   const latestSubscription = customer.customerSubscriptions.length > 0 ? customer.customerSubscriptions[0] : null
