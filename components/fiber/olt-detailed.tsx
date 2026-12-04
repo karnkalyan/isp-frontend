@@ -443,7 +443,7 @@ interface ONT {
     lastSync: string
   }
 }
-type Transport = "ssh" | "telnet";
+type Transport = "ssh" | "telnet" | "snmp";
 
 interface OLT {
   id: string
@@ -579,7 +579,8 @@ const VENDOR_OPTIONS = [
 
 const TRANSPORT_OPTIONS: { value: Transport; label: string }[] = [
   { value: "ssh", label: "SSH" },
-  { value: "telnet", label: "Telnet" }
+  { value: "telnet", label: "Telnet" },
+  { value: "snmp", label: "SNMP" }
 ];
 
 // Board type options
@@ -760,7 +761,7 @@ export function OLTDetailed() {
     serialNumber: "",
     firmwareVersion: "",
     status: "online" as "online" | "offline" | "maintenance",
-    transport: "ssh" as "ssh" | "telnet"
+    transport: "ssh" as "ssh" | "telnet" | "snmp"
   })
 
   const [sshForm, setSshForm] = useState({
