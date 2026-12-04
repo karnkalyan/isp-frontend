@@ -263,7 +263,7 @@ const menuCategories: MenuCategory[] = [
         title: "Disconnect Sessions",
         icon: Server,
         href: "/radius/disconnect",
-        permission: "radius_disconnect",
+        permission: "nav_disconnect_sessions",
       },
     ],
   },

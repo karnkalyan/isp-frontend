@@ -652,8 +652,8 @@ function aggregateSessions(sessions: RadiusSession[], by: AggregateBy): any[] {
     if (!grouped[key]) {
       grouped[key] = { download: 0, upload: 0, count: 0 }
     }
-    grouped[key].download += s.acctoutputoctets / (1024 * 1024) // MB
-    grouped[key].upload += s.acctinputoctets / (1024 * 1024)
+    grouped[key].download += Number(s.acctoutputoctets || 0) / (1024 * 1024) // MB
+    grouped[key].upload += Number(s.acctinputoctets || 0) / (1024 * 1024)
     grouped[key].count += 1
   })
 
@@ -680,7 +680,7 @@ function DataUsageHistory({ usernames }: DataUsageHistoryProps) {
   const [liveUpdate, setLiveUpdate] = useState(false)
   const [intervalSec, setIntervalSec] = useState<number>(60)
   const [aggregateBy, setAggregateBy] = useState<AggregateBy>("daily")
-  const [selectedMonth, setSelectedMonth] = useState<string>("")
+  const [selectedMonth, setSelectedMonth] = useState<string>("all")
   const intervalRef = useRef<NodeJS.Timeout | null>(null)
 
   useEffect(() => {
@@ -694,19 +694,10 @@ function DataUsageHistory({ usernames }: DataUsageHistoryProps) {
     setLoading(true)
     try {
       const response = await apiRequest<{ success: boolean; data: RadiusSession[] }>(
-        `/services/radius/act/${username}`
+        `/services/radius/act/${encodeURIComponent(username)}`
       )
-      if (response.success && response.data) {
+      if (response.success && Array.isArray(response.data)) {
         setSessions(response.data)
-        if (response.data.length > 0) {
-          const dates = response.data
-            .map(s => s.acctstarttime ? new Date(s.acctstarttime).toISOString().slice(0, 7) : "")
-            .filter(Boolean)
-          if (dates.length > 0) {
-            const latest = dates.sort().pop() || ""
-            setSelectedMonth(latest)
-          }
-        }
       } else {
         toast.error("Failed to fetch usage data")
       }
@@ -752,7 +743,7 @@ function DataUsageHistory({ usernames }: DataUsageHistoryProps) {
   }, [sessions])
 
   const filteredSessions = React.useMemo(() => {
-    if (!selectedMonth) return sessions
+    if (!selectedMonth || selectedMonth === "all") return sessions
     return sessions.filter(s => {
       if (!s.acctstarttime) return false
       const month = new Date(s.acctstarttime).toISOString().slice(0, 7)
@@ -760,31 +751,53 @@ function DataUsageHistory({ usernames }: DataUsageHistoryProps) {
     })
   }, [sessions, selectedMonth])
 
+  const usageTotals = React.useMemo(() => {
+    let totalDlBytes = 0
+    let totalUlBytes = 0
+    filteredSessions.forEach(s => {
+      totalDlBytes += Number(s.acctoutputoctets || 0)
+      totalUlBytes += Number(s.acctinputoctets || 0)
+    })
+    const dlGb = totalDlBytes / (1024 * 1024 * 1024)
+    const ulGb = totalUlBytes / (1024 * 1024 * 1024)
+    return {
+      sessions: filteredSessions.length,
+      downloadGB: dlGb,
+      uploadGB: ulGb,
+      totalGB: dlGb + ulGb,
+    }
+  }, [filteredSessions])
+
   // Group by date and convert to GB (ascending order)
   const groupedByDate = React.useMemo(() => {
-    const groups: { [date: string]: { totalDownload: number; totalUpload: number; sessions: RadiusSession[] } } = {}
+    const groups: { [date: string]: { sortMs: number; totalDownload: number; totalUpload: number; sessions: RadiusSession[] } } = {}
     filteredSessions.forEach(session => {
       if (!session.acctstarttime) return
-      const date = new Date(session.acctstarttime).toLocaleDateString()
+      const dObj = new Date(session.acctstarttime)
+      const date = dObj.toISOString().slice(0, 10)
       if (!groups[date]) {
-        groups[date] = { totalDownload: 0, totalUpload: 0, sessions: [] }
+        groups[date] = { sortMs: dObj.getTime(), totalDownload: 0, totalUpload: 0, sessions: [] }
       }
-      groups[date].totalDownload += session.acctoutputoctets
-      groups[date].totalUpload += session.acctinputoctets
+      groups[date].totalDownload += Number(session.acctoutputoctets || 0)
+      groups[date].totalUpload += Number(session.acctinputoctets || 0)
       groups[date].sessions.push(session)
     })
     return Object.entries(groups)
-      .map(([date, data]) => ({
-        date,
-        totalDownloadGB: data.totalDownload / (1024 * 1024 * 1024),
-        totalUploadGB: data.totalUpload / (1024 * 1024 * 1024),
-        sessionCount: data.sessions.length,
-        sampleIP: data.sessions[0]?.framedipaddress || "N/A",
-        sampleNAS: data.sessions[0]?.nasipaddress || "N/A",
-        sampleMAC: data.sessions[0]?.callingstationid || "N/A",
-        sampleCause: data.sessions[0]?.acctterminatecause || "N/A",
-      }))
-      .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()) // ascending
+      .map(([date, data]) => {
+        const latestInDay = data.sessions[0]
+        const isOnline = latestInDay && (!latestInDay.acctstoptime || latestInDay.acctstoptime === "0000-00-00 00:00:00")
+        return {
+          date,
+          totalDownloadGB: data.totalDownload / (1024 * 1024 * 1024),
+          totalUploadGB: data.totalUpload / (1024 * 1024 * 1024),
+          sessionCount: data.sessions.length,
+          sampleIP: latestInDay?.framedipaddress || "N/A",
+          sampleNAS: latestInDay?.nasipaddress || "N/A",
+          sampleMAC: latestInDay?.callingstationid || "N/A",
+          sampleCause: isOnline ? "Active (Online)" : (latestInDay?.acctterminatecause || "Closed"),
+        }
+      })
+      .sort((a, b) => b.date.localeCompare(a.date))
   }, [filteredSessions])
 
   const chartData = aggregateSessions(filteredSessions, aggregateBy)
@@ -926,10 +939,11 @@ function DataUsageHistory({ usernames }: DataUsageHistoryProps) {
           <div className="flex items-center gap-2">
             <Label htmlFor="month" className="text-sm">Month:</Label>
             <Select value={selectedMonth} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-32">
-                <SelectValue placeholder="Select month" />
+              <SelectTrigger className="w-36">
+                <SelectValue placeholder="All Months" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
                 {availableMonths.map((month) => (
                   <SelectItem key={month} value={month}>
                     {month}
@@ -940,6 +954,27 @@ function DataUsageHistory({ usernames }: DataUsageHistoryProps) {
           </div>
         )}
       </div>
+
+      {!loading && filteredSessions.length > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="rounded-lg border bg-background/80 p-3">
+            <div className="text-xs text-muted-foreground">Total Sessions</div>
+            <div className="text-lg font-bold">{usageTotals.sessions}</div>
+          </div>
+          <div className="rounded-lg border bg-background/80 p-3">
+            <div className="text-xs text-muted-foreground">Total Download</div>
+            <div className="text-lg font-bold text-blue-600 dark:text-blue-400">{usageTotals.downloadGB.toFixed(3)} GB</div>
+          </div>
+          <div className="rounded-lg border bg-background/80 p-3">
+            <div className="text-xs text-muted-foreground">Total Upload</div>
+            <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{usageTotals.uploadGB.toFixed(3)} GB</div>
+          </div>
+          <div className="rounded-lg border bg-background/80 p-3">
+            <div className="text-xs text-muted-foreground">Total Usage</div>
+            <div className="text-lg font-bold">{usageTotals.totalGB.toFixed(3)} GB</div>
+          </div>
+        </div>
+      )}
 
       {/* Chart */}
       {!loading && chartData.length > 0 && (
@@ -1053,7 +1088,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   const canReprovisionNettv = isAdminUser || hasPermission("customer_reprovision_nettv")
   const canOpenNettv = isAdminUser || hasPermission("customer_open_nettv")
   const canReprovisionAccount = isAdminUser || hasPermission("customer_reprovision_account")
-  const canDisconnectSession = isAdminUser || hasPermission("radius_disconnect")
+  const canDisconnectSession = isAdminUser || hasPermission("customer_disconnect_session")
   const canDeleteCustomer = isAdminUser || hasPermission("customer_delete")
   const canEditLead = isAdminUser || hasPermission("customer_edit_lead")
   const canEditCustomerDetails =
@@ -1517,7 +1552,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canReprovisionNettv = isAdminUser || hasPermission("customer_reprovision_nettv")
   const canOpenNettv = isAdminUser || hasPermission("customer_open_nettv")
   const canReprovisionAccount = isAdminUser || hasPermission("customer_reprovision_account")
-  const canDisconnectSession = isAdminUser || hasPermission("radius_disconnect")
+  const canDisconnectSession = isAdminUser || hasPermission("customer_disconnect_session")
   const canDeleteCustomer = isAdminUser || hasPermission("customer_delete")
   const canEditLead = isAdminUser || hasPermission("customer_edit_lead")
   const canEditCustomerDetails =
@@ -1616,6 +1651,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [editingAdjustItemPrice, setEditingAdjustItemPrice] = useState("")
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
   const [recalculatingOrderId, setRecalculatingOrderId] = useState<number | null>(null)
+  const [syncingBillingOrderId, setSyncingBillingOrderId] = useState<number | null>(null)
   const [editingDropWire, setEditingDropWire] = useState(false)
   const [dropWireInput, setDropWireInput] = useState("")
   const [savingDropWire, setSavingDropWire] = useState(false)
@@ -3351,9 +3387,24 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
     const finalAmount = Math.max(0, Math.round((baseAmount - discountAmount) * 100) / 100)
     const isZeroCharge = Boolean(customer?.isFree) || (baseAmount > 0 && finalAmount === 0)
+    const isBranchInvoiceRequired = (() => {
+      const nodes = [
+        (customer as any)?.subBranch,
+        (customer as any)?.subBranch?.parent,
+        (customer as any)?.subBranch?.parent?.parent,
+        (customer as any)?.branch,
+        (customer as any)?.branch?.parent,
+        (customer as any)?.branch?.parent?.parent,
+      ].filter(Boolean)
+      if (nodes.length === 0) return false
+      return nodes.some((n: any) => n.invoiceNumberRequired !== false || n.receiptRequired === true)
+    })()
 
     if (renewInvoiceType === "cash" && !isZeroCharge && !renewPaymentMethodId) {
       return toast.error("Select a payment method")
+    }
+    if (renewInvoiceType === "cash" && !isZeroCharge && isBranchInvoiceRequired && !renewReceipt.trim()) {
+      return toast.error("Receipt / Invoice number is required for this branch")
     }
     try {
       setRenewLoading(true)
@@ -4607,7 +4658,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="renew-receipt">Receipt / Invoice Number</Label>
+                    <Label htmlFor="renew-receipt">
+                      Receipt / Invoice Number{(() => {
+                        const nodes = [
+                          (customer as any)?.subBranch,
+                          (customer as any)?.subBranch?.parent,
+                          (customer as any)?.subBranch?.parent?.parent,
+                          (customer as any)?.branch,
+                          (customer as any)?.branch?.parent,
+                          (customer as any)?.branch?.parent?.parent,
+                        ].filter(Boolean)
+                        return nodes.some((n: any) => n.invoiceNumberRequired !== false || n.receiptRequired === true) ? " *" : ""
+                      })()}
+                    </Label>
                     <Input id="renew-receipt" value={renewReceipt} onChange={event => setRenewReceipt(event.target.value)} placeholder="Enter receipt / invoice number" />
                   </div>
                 </>
@@ -4772,11 +4835,24 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>Receipt Number (Optional)</Label>
+              <Label>
+                Invoice / Receipt Number{(() => {
+                  const nodes = [
+                    (customer as any)?.subBranch,
+                    (customer as any)?.subBranch?.parent,
+                    (customer as any)?.subBranch?.parent?.parent,
+                    (customer as any)?.branch,
+                    (customer as any)?.branch?.parent,
+                    (customer as any)?.branch?.parent?.parent,
+                  ].filter(Boolean)
+                  const reqInv = nodes.some((n: any) => n.invoiceNumberRequired !== false || n.receiptRequired === true)
+                  return reqInv && Number(payOrderTarget?.totalAmount || 0) > 0 ? " *" : " (Optional)"
+                })()}
+              </Label>
               <Input
                 value={payOrderReceipt}
                 onChange={(e) => setPayOrderReceipt(e.target.value)}
-                placeholder="Enter receipt number"
+                placeholder="Enter invoice / receipt number"
               />
             </div>
           </div>
@@ -4797,6 +4873,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               disabled={payOrderLoading || !payOrderMethodId}
               onClick={async () => {
                 if (!payOrderTarget) return
+                const nodes = [
+                  (customer as any)?.subBranch,
+                  (customer as any)?.subBranch?.parent,
+                  (customer as any)?.subBranch?.parent?.parent,
+                  (customer as any)?.branch,
+                  (customer as any)?.branch?.parent,
+                  (customer as any)?.branch?.parent?.parent,
+                ].filter(Boolean)
+                const reqInv = nodes.some((n: any) => n.invoiceNumberRequired !== false || n.receiptRequired === true)
+                if (reqInv && !customer?.isFree && Number(payOrderTarget?.totalAmount || 0) > 0 && !payOrderReceipt.trim()) {
+                  toast.error("Invoice / Receipt number is required for this branch")
+                  return
+                }
                 try {
                   setPayOrderLoading(true)
                   await apiRequest(`/billing/pay-order/${payOrderTarget.id}`, {
@@ -6779,6 +6868,32 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   )}
                                 </>
                               )}
+                              {!isCancelledOrder && order.isPaid && !order.isTrialOrder && canPayInvoice && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={syncingBillingOrderId === order.id}
+                                  className="h-6 px-2 text-xs border-teal-600 text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/30"
+                                  title="Sync customer status, package, expiration date & FreeRADIUS from this paid invoice"
+                                  onClick={async () => {
+                                    try {
+                                      setSyncingBillingOrderId(order.id)
+                                      await apiRequest(`/billing/orders/${order.id}/sync-billing`, { method: "POST" })
+                                      toast.success("Billing, package, status & expiration synced")
+                                      const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                      if (updatedCustomer) setCustomer(updatedCustomer)
+                                    } catch (err: any) {
+                                      toast.error(err?.message || "Failed to sync billing")
+                                    } finally {
+                                      setSyncingBillingOrderId(null)
+                                    }
+                                  }}
+                                >
+                                  <RefreshCw className={`h-3 w-3 mr-1 ${syncingBillingOrderId === order.id ? "animate-spin" : ""}`} />
+                                  Sync Billing
+                                </Button>
+                              )}
                               {!isCancelledOrder && canCancelInvoice && (
                                 <Button
                                   type="button"
@@ -6854,12 +6969,6 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               <span className="text-muted-foreground">Taxable Amount</span><span className="text-right font-mono">{formatPrice(taxableAmount)}</span>
                               <span className="text-muted-foreground">VAT (13%)</span><span className="text-right font-mono">{formatPrice(vatAmount)}</span>
                               <span className="font-semibold">Total Amount</span><span className="text-right font-mono font-semibold">{formatPrice(order.totalAmount)}</span>
-                              {hasTotalMismatch && (
-                                <>
-                                  <span className="text-xs text-amber-600 font-medium">Calculated Total</span>
-                                  <span className="text-right font-mono text-xs text-amber-600 font-semibold">{formatPrice(computedTotalAmount)}</span>
-                                </>
-                              )}
                             </div>
                           )}
                         </div>

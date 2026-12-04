@@ -147,7 +147,7 @@ const SIDEBAR_PERMISSION_TREE: SidebarSectionGroup[] = [
       {
         title: "Disconnect Sessions",
         items: [
-          { label: "Disconnect Sessions", perms: ["radius_disconnect"] },
+          { label: "Disconnect Sessions (Sidebar Page)", perms: ["nav_disconnect_sessions"] },
         ],
       },
     ],
@@ -318,7 +318,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Reprovision NetTV", perms: ["customer_reprovision_nettv"] },
       { label: "Open NetTV Details", perms: ["customer_open_nettv"] },
       { label: "Reprovision Account", perms: ["customer_reprovision_account"] },
-      { label: "Disconnect Session", perms: ["radius_disconnect"] },
+      { label: "Disconnect Session (Customer Profile)", perms: ["customer_disconnect_session"] },
       { label: "Delete Customer", perms: ["customer_delete"], danger: true },
       { label: "Edit Lead Details", perms: ["customer_edit_lead"] },
       { label: "Send SMS", perms: ["customer_send_sms"] },
@@ -353,6 +353,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Customer Document View", perms: ["customer_document_view"] },
       { label: "Customer Document Add/Update", perms: ["customer_document_manage"] },
       { label: "Normal Grace Period", perms: ["sub_normal_grace"] },
+      { label: "Special Grace Period (Deductible)", perms: ["sub_special_grace"] },
       { label: "Grace Top Up", perms: ["sub_grace_topup"] },
       { label: "Revert Subscription / Cancel Invoice", perms: ["sub_revert_cancel_invoice"] },
       { label: "Extend Subscription (Show Extend Button)", perms: ["sub_extend_subscription"] },

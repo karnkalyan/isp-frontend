@@ -50,9 +50,10 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     const [showExtendDialog, setShowExtendDialog] = useState(false)
     const [extendDays, setExtendDays] = useState("3")
     const [extendToDate, setExtendToDate] = useState("")
-    const [extendType, setExtendType] = useState<"grace" | "compensation" | "admin_extension" | "admin_set_expiry">("grace")
+    const [extendType, setExtendType] = useState<"grace" | "special_grace" | "compensation" | "admin_extension" | "admin_set_expiry">("grace")
     const [setExpiryMode, setSetExpiryMode] = useState<"non_deductible" | "deductible">("non_deductible")
     const [configuredGraceDays, setConfiguredGraceDays] = useState(3)
+    const [specialGraceMaxDays, setSpecialGraceMaxDays] = useState(10)
     const [graceAllowedBeforeExpiryDays, setGraceAllowedBeforeExpiryDays] = useState(0)
 
     const latestSub = customer.customerSubscriptions?.[0]
@@ -66,6 +67,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
 
     const canSetExpiryDate = isGlobalAdmin || hasPermission("sub_set_expiry_date")
     const canExtendSubscription = isGlobalAdmin || hasPermission("sub_extend_subscription")
+    const canSpecialGrace = isGlobalAdmin || hasPermission("sub_special_grace")
     const canEnableDiscount =
         isGlobalAdmin ||
         hasPermission("finance_enable_discount_in_invoice") ||
@@ -88,15 +90,20 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
         apiRequest<Record<string, string>>("/settings")
             .then(settings => {
                 setConfiguredGraceDays(Math.max(1, Number(settings?.maxStaffGraceDays || 3)))
+                setSpecialGraceMaxDays(Math.max(1, Number(settings?.specialGraceMaxDays || 10)))
                 setGraceAllowedBeforeExpiryDays(Math.max(0, Number(settings?.graceAllowedBeforeExpiryDays || 0)))
             })
             .catch(() => {
                 setConfiguredGraceDays(3)
+                setSpecialGraceMaxDays(10)
                 setGraceAllowedBeforeExpiryDays(0)
             })
     }, [])
 
-    const openExtendDialog = (type: "grace" | "compensation" | "admin_extension" | "admin_set_expiry") => {
+    const usedGraceDays = Math.max(0, Number(latestSub?.graceDaysBalance || 0))
+    const remainingSpecialGraceDays = Math.max(0, specialGraceMaxDays - usedGraceDays)
+
+    const openExtendDialog = (type: "grace" | "special_grace" | "compensation" | "admin_extension" | "admin_set_expiry") => {
         setExtendType(type)
         if (type === "admin_set_expiry") {
             setSetExpiryMode("non_deductible")
@@ -105,6 +112,10 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                 ? new Date(latestSub.planEnd).toISOString().slice(0, 10)
                 : new Date().toISOString().slice(0, 10)
             setExtendToDate(fallbackDate)
+        } else if (type === "special_grace") {
+            const defaultDays = Math.min(3, Math.max(1, remainingSpecialGraceDays || specialGraceMaxDays))
+            setExtendDays(String(defaultDays))
+            setExtendToDate("")
         } else {
             setExtendDays(type === "grace" ? String(configuredGraceDays) : "3")
             setExtendToDate("")
@@ -113,6 +124,27 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     }
 
     const handleExtend = async () => {
+        if (extendType === "special_grace") {
+            const parsedDays = Number(extendDays)
+            if (!Number.isInteger(parsedDays) || parsedDays < 1 || parsedDays > specialGraceMaxDays) {
+                toast({
+                    title: "Invalid Special Grace Days",
+                    description: `Please enter between 1 and ${specialGraceMaxDays} day(s).`,
+                    variant: "destructive"
+                })
+                return
+            }
+            if (parsedDays > remainingSpecialGraceDays) {
+                toast({
+                    title: "Special Grace Limit Reached",
+                    description: remainingSpecialGraceDays > 0
+                        ? `Only ${remainingSpecialGraceDays} additional day(s) allowed in this cycle (max ${specialGraceMaxDays} days).`
+                        : `Maximum Special Grace limit (${specialGraceMaxDays} days) already used in this cycle.`,
+                    variant: "destructive"
+                })
+                return
+            }
+        }
         setLoading(true)
         try {
             await apiRequest("/billing/extend", {
@@ -120,7 +152,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                 body: JSON.stringify({
                     customerId: customer.id,
                     days: extendType === "grace" ? configuredGraceDays : extendDays,
-                    extendToDate: extendType === "grace" ? undefined : (extendToDate || undefined),
+                    extendToDate: (extendType === "grace" || extendType === "special_grace") ? undefined : (extendToDate || undefined),
                     type: extendType,
                     extensionMode: extendType === "admin_set_expiry" ? setExpiryMode : undefined
                 })
@@ -157,7 +189,7 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
 
     const hasSubscribedPackage = Boolean(customer?.subscribedPkg?.id || customer?.subscribedPkgId || customer?.assignedPkg)
 
-    if (!latestSub && !hasSubscribedPackage && !canSetExpiryDate && !canExtendSubscription) {
+    if (!latestSub && !hasSubscribedPackage && !canSetExpiryDate && !canExtendSubscription && !canSpecialGrace) {
         return (
             <div className="flex flex-col items-center justify-center p-12 text-center border-2 border-dashed rounded-xl bg-slate-50 dark:bg-slate-900">
                 <AlertCircle className="h-12 w-12 text-slate-300 mb-4" />
@@ -206,17 +238,23 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                         )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 h-full">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 h-full">
                         <Dialog open={showExtendDialog} onOpenChange={setShowExtendDialog}>
                             <DialogContent>
                                 <DialogHeader>
                                     <DialogTitle>
-                                        {extendType === "admin_set_expiry" ? "Set Subscription Expiration Date" : "Extend Subscription"}
+                                        {extendType === "admin_set_expiry"
+                                            ? "Set Subscription Expiration Date"
+                                            : extendType === "special_grace"
+                                                ? "Special Grace Period (Deductible)"
+                                                : "Extend Subscription"}
                                     </DialogTitle>
                                     <DialogDescription>
                                         {extendType === "admin_set_expiry"
                                             ? "Enter number of days (+/-) or pick a specific expiration date from the calendar."
-                                            : "Adjust the subscription expiration date."}
+                                            : extendType === "special_grace"
+                                                ? `Grant 1 to ${specialGraceMaxDays} deductible grace day(s) (works on Trial & Prepaid accounts).`
+                                                : "Adjust the subscription expiration date."}
                                     </DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4 py-4">
@@ -236,13 +274,15 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                                 </SelectContent>
                                             </Select>
                                         ) : (
-                                            <Select value={extendType} onValueChange={(value) => setExtendType(value as typeof extendType)} disabled={extendType === "grace" || !isGlobalAdmin}>
+                                            <Select value={extendType} onValueChange={(value) => setExtendType(value as typeof extendType)} disabled={extendType === "grace" || extendType === "special_grace" || !isGlobalAdmin}>
                                                 <SelectTrigger>
                                                     <SelectValue placeholder="Select extension type" />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {extendType === "grace" ? (
                                                         <SelectItem value="grace">Grace Period (Fixed)</SelectItem>
+                                                    ) : extendType === "special_grace" ? (
+                                                        <SelectItem value="special_grace">Special Grace (Deductible)</SelectItem>
                                                     ) : (
                                                         <>
                                                             <SelectItem value="compensation">Compensation (Non-deductible)</SelectItem>
@@ -257,13 +297,15 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                                 ? setExpiryMode === "deductible"
                                                     ? "Added days will be deducted from the next renewal payment."
                                                     : "Non-deductible: Sets the expiration date without deducting days from the next renewal."
-                                                : latestSub?.isTrial
-                                                    ? "Days will be added to the trial package duration."
-                                                    : extendType === 'grace' 
-                                                        ? "Days will be deducted automatically from the next renewal payment."
-                                                        : extendType === 'admin_extension'
-                                                            ? "Admin extension is deducted from the next renewal."
-                                                            : "Compensation is added to the current expiry without any future deduction."}
+                                                : extendType === "special_grace"
+                                                    ? `Deductible Special Grace: up to ${specialGraceMaxDays} day(s) max (${remainingSpecialGraceDays} day(s) remaining in this cycle). Automatically deducted on next renewal.`
+                                                    : latestSub?.isTrial
+                                                        ? "Days will be added to the trial package duration."
+                                                        : extendType === 'grace' 
+                                                            ? "Days will be deducted automatically from the next renewal payment."
+                                                            : extendType === 'admin_extension'
+                                                                ? "Admin extension is deducted from the next renewal."
+                                                                : "Compensation is added to the current expiry without any future deduction."}
                                         </p>
                                     </div>
                                     <div className="grid grid-cols-2 gap-4">
@@ -271,6 +313,8 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                             <Label>{extendType === "admin_set_expiry" ? "Days Offset (+/-)" : "Days to Add"}</Label>
                                             <Input 
                                                 type="number" 
+                                                min={extendType === "special_grace" ? 1 : undefined}
+                                                max={extendType === "special_grace" ? Math.max(1, remainingSpecialGraceDays) : undefined}
                                                 value={extendDays} 
                                                 onChange={(e) => {
                                                     setExtendDays(e.target.value)
@@ -280,8 +324,13 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                                 readOnly={extendType === "grace"}
                                             />
                                             {extendType === "grace" && <p className="text-xs text-muted-foreground">Fixed by System Setup.</p>}
+                                            {extendType === "special_grace" && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Max allowed: {specialGraceMaxDays} days ({remainingSpecialGraceDays} remaining).
+                                                </p>
+                                            )}
                                         </div>
-                                        {extendType !== "grace" && <div className="space-y-2">
+                                        {extendType !== "grace" && extendType !== "special_grace" && <div className="space-y-2">
                                             <Label>{extendType === "admin_set_expiry" ? "Specific Expiry Date" : "Or Pick Specific Date"}</Label>
                                             <Input 
                                                 type="date" 
@@ -293,11 +342,12 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                 </div>
                                 <DialogFooter>
                                     <Button variant="outline" onClick={() => setShowExtendDialog(false)}>Cancel</Button>
-                                    <Button onClick={handleExtend} disabled={loading}>Confirm Extension</Button>
+                                    <Button onClick={handleExtend} disabled={loading || (extendType === "special_grace" && remainingSpecialGraceDays <= 0)}>Confirm Extension</Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
-                        {canShowGraceButton && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("grace")}><Clock className="h-5 w-5 text-amber-500" />Grace Period</Button>}
+                        {canShowGraceButton && !latestSub?.isTrial && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("grace")}><Clock className="h-5 w-5 text-amber-500" />Grace Period</Button>}
+                        {canSpecialGrace && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed border-orange-400" onClick={() => openExtendDialog("special_grace")}><Clock className="h-5 w-5 text-orange-600" />Special Grace</Button>}
                         {canExtendSubscription && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed" onClick={() => openExtendDialog("compensation")}><CalendarDays className="h-5 w-5 text-emerald-500" />Extend Subscription</Button>}
                         {canSetExpiryDate && <Button variant="outline" className="h-20 flex-col gap-2 border-dashed border-indigo-400" onClick={() => openExtendDialog("admin_set_expiry")}><Calendar className="h-5 w-5 text-indigo-500" />Set Expiry Date</Button>}
                     </div>

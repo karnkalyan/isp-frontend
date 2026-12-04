@@ -475,6 +475,7 @@ export function InvoicesList() {
   const [newPaymentMethodId, setNewPaymentMethodId] = useState("")
   const [dialogView, setDialogView] = useState<"invoice" | "receipt">("invoice")
   const [accountingSyncingId, setAccountingSyncingId] = useState<number | null>(null)
+  const [billingSyncingId, setBillingSyncingId] = useState<number | null>(null)
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true)
@@ -588,6 +589,20 @@ export function InvoicesList() {
       toast.error(error.message || "Failed to send invoice to accounting", { id: "accounting-sync" })
     } finally {
       setAccountingSyncingId(null)
+    }
+  }
+
+  const handleSyncBilling = async (invoice: any) => {
+    try {
+      setBillingSyncingId(invoice.id)
+      toast.loading("Syncing billing, plan, status & expiration...", { id: "billing-sync" })
+      await apiRequest(`/billing/orders/${invoice.id}/sync-billing`, { method: "POST" })
+      toast.success("Customer status, package, expiration & RADIUS synced", { id: "billing-sync" })
+      await fetchInvoices()
+    } catch (error: any) {
+      toast.error(error.message || "Failed to sync billing", { id: "billing-sync" })
+    } finally {
+      setBillingSyncingId(null)
     }
   }
 
@@ -975,6 +990,15 @@ export function InvoicesList() {
                                 onClick={() => handleSendToAccounting(invoice)}
                               >
                                 {accountingSyncingId === invoice.id ? "Sending to accounting..." : "Send to Accounting"}
+                              </DropdownMenuItem>
+                            )}
+                            {!invoice.isTrialInvoice && (
+                              <DropdownMenuItem
+                                className="cursor-pointer text-teal-600 focus:text-teal-600"
+                                disabled={billingSyncingId === invoice.id}
+                                onClick={() => handleSyncBilling(invoice)}
+                              >
+                                {billingSyncingId === invoice.id ? "Syncing billing..." : "Sync Billing & Plan"}
                               </DropdownMenuItem>
                             )}
                           </>

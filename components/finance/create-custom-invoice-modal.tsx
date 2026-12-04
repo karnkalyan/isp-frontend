@@ -195,6 +195,20 @@ export function CreateCustomInvoiceModal({
     if (invoiceType === "cash" && totalAmount > 0 && !paymentMethodId) {
       return toast.error("Select a payment mode")
     }
+    const custBranchNodes = [
+      selectedCustomerObj?.subBranch,
+      selectedCustomerObj?.subBranch?.parent,
+      selectedCustomerObj?.subBranch?.parent?.parent,
+      selectedCustomerObj?.branch,
+      selectedCustomerObj?.branch?.parent,
+      selectedCustomerObj?.branch?.parent?.parent,
+    ].filter(Boolean)
+    const custRequiresInvoiceNo = custBranchNodes.some(
+      (n: any) => n.invoiceNumberRequired !== false || n.receiptRequired === true
+    )
+    if (invoiceType === "cash" && totalAmount > 0 && custRequiresInvoiceNo && !invoiceId.trim()) {
+      return toast.error("Invoice number is required for this branch")
+    }
 
     setSubmitting(true)
     try {

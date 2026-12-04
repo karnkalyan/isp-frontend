@@ -244,12 +244,18 @@ export default function RechargePage() {
 
   const isInvoiceNumRequired =
     !isZeroCharge &&
-    Boolean(
-      selectedCustomer?.subBranch?.invoiceNumberRequired === true ||
-      selectedCustomer?.subBranch?.receiptRequired === true ||
-      selectedCustomer?.branch?.invoiceNumberRequired === true ||
-      selectedCustomer?.branch?.receiptRequired === true
-    )
+    (() => {
+      const nodes = [
+        selectedCustomer?.subBranch,
+        selectedCustomer?.subBranch?.parent,
+        selectedCustomer?.subBranch?.parent?.parent,
+        selectedCustomer?.branch,
+        selectedCustomer?.branch?.parent,
+        selectedCustomer?.branch?.parent?.parent,
+      ].filter(Boolean)
+      if (nodes.length === 0) return false
+      return nodes.some((n: any) => n.invoiceNumberRequired !== false || n.receiptRequired === true)
+    })()
 
   const handleRecharge = async (e: React.FormEvent) => {
     e.preventDefault()

@@ -39,7 +39,9 @@ import {
     Layers,
     CornerDownRight,
     SlidersHorizontal,
-    Package
+    Package,
+    MessageSquare,
+    Loader2
 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -211,8 +213,84 @@ export default function BranchForm() {
         allowCredit: true,
         deductBalanceOnCredit: true,
         allowTrialToActive: true,
+        smsEnabled: true,
     })
     const [savingControls, setSavingControls] = useState(false)
+
+    const [smsBranch, setSmsBranch] = useState<Branch | null>(null)
+    const [smsLoading, setSmsLoading] = useState(false)
+    const [smsSaving, setSmsSaving] = useState(false)
+    const [smsForm, setSmsForm] = useState<{
+        smsEnabled: boolean
+        smsUseParentProvider: boolean
+        smsProviderCode: string
+        smsApiKey: string
+        smsApiKeyConfigured: boolean
+        smsSenderId: string
+        smsUseCustomTemplates: boolean
+        smsEvents: Record<string, { enabled: boolean; label: string; template: string }>
+    }>({
+        smsEnabled: true,
+        smsUseParentProvider: true,
+        smsProviderCode: "AAKASHSMS",
+        smsApiKey: "",
+        smsApiKeyConfigured: false,
+        smsSenderId: "",
+        smsUseCustomTemplates: false,
+        smsEvents: {},
+    })
+
+    const openSmsSettingsModal = async (branch: Branch) => {
+        setSmsBranch(branch)
+        setSmsLoading(true)
+        try {
+            const data = await apiRequest<any>(`/branch/${branch.id}/sms-settings`)
+            setSmsForm({
+                smsEnabled: data?.smsEnabled !== false,
+                smsUseParentProvider: data?.smsUseParentProvider !== false,
+                smsProviderCode: data?.smsProviderCode || "AAKASHSMS",
+                smsApiKey: "",
+                smsApiKeyConfigured: Boolean(data?.smsApiKeyConfigured),
+                smsSenderId: data?.smsSenderId || "",
+                smsUseCustomTemplates: Boolean(data?.smsUseCustomTemplates),
+                smsEvents: data?.smsEvents || {},
+            })
+        } catch (err: any) {
+            toast.error(err?.message || "Failed to load branch SMS settings")
+        } finally {
+            setSmsLoading(false)
+        }
+    }
+
+    const handleSaveSmsSettings = async () => {
+        if (!smsBranch) return
+        if (!smsForm.smsUseParentProvider && !smsForm.smsApiKey.trim() && !smsForm.smsApiKeyConfigured) {
+            toast.error("Please enter the API Key / Auth Token for the branch's own SMS gateway")
+            return
+        }
+        try {
+            setSmsSaving(true)
+            await apiRequest(`/branch/${smsBranch.id}/sms-settings`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    smsEnabled: smsForm.smsEnabled,
+                    smsUseParentProvider: smsForm.smsUseParentProvider,
+                    smsProviderCode: smsForm.smsProviderCode,
+                    smsApiKey: smsForm.smsApiKey.trim() || undefined,
+                    smsSenderId: smsForm.smsSenderId.trim(),
+                    smsUseCustomTemplates: smsForm.smsUseCustomTemplates,
+                    smsEvents: smsForm.smsEvents,
+                }),
+            })
+            toast.success(`SMS settings updated for ${smsBranch.name}`)
+            setSmsBranch(null)
+            fetchBranches()
+        } catch (err: any) {
+            toast.error(err?.message || "Failed to update branch SMS settings")
+        } finally {
+            setSmsSaving(false)
+        }
+    }
 
     useEffect(() => {
         fetchBranches()
@@ -1553,12 +1631,22 @@ export default function BranchForm() {
                                                                             allowCredit: branch.allowCredit !== false,
                                                                             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
                                                                             allowTrialToActive: branch.allowTrialToActive !== false,
+                                                                            smsEnabled: branch.smsEnabled !== false,
                                                                         })
                                                                     }}
                                                                     className="h-7 w-7 text-indigo-600 hover:bg-indigo-100 dark:text-indigo-400 dark:hover:bg-indigo-500/20"
-                                                                    title="Branch Controls (Active, Invoice #, Credit, Balance, Trial)"
+                                                                    title="Branch Controls (Active, Invoice #, Credit, Balance, Trial, SMS)"
                                                                 >
                                                                     <SlidersHorizontal className="h-3.5 w-3.5" />
+                                                                </Button>
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    onClick={() => openSmsSettingsModal(branch)}
+                                                                    className="h-7 w-7 text-sky-600 hover:bg-sky-100 dark:text-sky-400 dark:hover:bg-sky-500/20"
+                                                                    title="Branch SMS Settings, Gateway & Event Templates"
+                                                                >
+                                                                    <MessageSquare className="h-3.5 w-3.5" />
                                                                 </Button>
                                                                 <Button
                                                                     variant="ghost"
@@ -1737,6 +1825,32 @@ export default function BranchForm() {
                                 className="data-[state=checked]:bg-teal-600"
                             />
                         </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Enable Branch SMS</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Allow automated &amp; manual SMS for this organization/branch. Disable to block all SMS for this branch.
+                                </p>
+                                {controlsBranch && (
+                                    <button
+                                        type="button"
+                                        className="mt-1 text-xs font-medium text-sky-600 dark:text-sky-400 hover:underline"
+                                        onClick={() => {
+                                            const b = controlsBranch
+                                            setControlsBranch(null)
+                                            openSmsSettingsModal(b)
+                                        }}
+                                    >
+                                        Configure SMS Gateway (ISP vs Own) &amp; Event Templates →
+                                    </button>
+                                )}
+                            </div>
+                            <Switch
+                                checked={controlsForm.smsEnabled}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, smsEnabled: checked }))}
+                                className="data-[state=checked]:bg-sky-600"
+                            />
+                        </div>
                     </div>
                     <DialogFooter className="gap-2">
                         <Button variant="outline" disabled={savingControls} onClick={() => setControlsBranch(null)}>
@@ -1763,6 +1877,182 @@ export default function BranchForm() {
                             }}
                         >
                             {savingControls ? "Saving..." : "Save Controls"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Branch SMS Gateway & Event Templates Dialog */}
+            <Dialog open={Boolean(smsBranch)} onOpenChange={(open) => { if (!open && !smsSaving) setSmsBranch(null) }}>
+                <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <MessageSquare className="h-4 w-4 text-sky-600" />
+                            Branch SMS Settings — {smsBranch?.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Configure SMS access, gateway credentials (ISP vs Own Gateway), and custom SMS event templates for {smsBranch?.name} ({smsBranch?.code}).
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {smsLoading ? (
+                        <div className="flex items-center justify-center py-10 text-sm text-muted-foreground">
+                            <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                            Loading branch SMS configuration...
+                        </div>
+                    ) : (
+                        <div className="space-y-4 py-2">
+                            <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                <div className="pr-3">
+                                    <h4 className="text-sm font-semibold dark:text-white">Allow SMS for This Branch / Organization</h4>
+                                    <p className="text-xs text-muted-foreground">
+                                        When disabled, no automated event SMS or manual/campaign SMS will be sent to subscribers of this branch. Branch users can never send SMS to other organizations/branches.
+                                    </p>
+                                </div>
+                                <Switch
+                                    checked={smsForm.smsEnabled}
+                                    onCheckedChange={(checked) => setSmsForm((prev) => ({ ...prev, smsEnabled: checked }))}
+                                    className="data-[state=checked]:bg-sky-600"
+                                />
+                            </div>
+
+                            {smsForm.smsEnabled && (
+                                <>
+                                    <div className="p-3.5 border rounded-lg space-y-3 dark:border-[#334155] dark:bg-[#1e293b]">
+                                        <div className="space-y-1">
+                                            <Label className="text-sm font-semibold dark:text-white">SMS Gateway Source</Label>
+                                            <Select
+                                                value={smsForm.smsUseParentProvider ? "isp" : "own"}
+                                                onValueChange={(val) => setSmsForm((prev) => ({ ...prev, smsUseParentProvider: val === "isp" }))}
+                                            >
+                                                <SelectTrigger className="dark:bg-[#0f172a] dark:border-[#334155]">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="isp">Use ISP / Parent Organization SMS Gateway</SelectItem>
+                                                    <SelectItem value="own">Use Own SMS Gateway (Branch API Key &amp; Sender ID)</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+
+                                        {!smsForm.smsUseParentProvider && (
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t dark:border-[#334155]">
+                                                <div className="space-y-1.5">
+                                                    <Label className="text-xs">SMS Gateway Provider *</Label>
+                                                    <Select
+                                                        value={smsForm.smsProviderCode || "AAKASHSMS"}
+                                                        onValueChange={(val) => setSmsForm((prev) => ({ ...prev, smsProviderCode: val }))}
+                                                    >
+                                                        <SelectTrigger className="dark:bg-[#0f172a] dark:border-[#334155]">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="AAKASHSMS">Aakash SMS</SelectItem>
+                                                            <SelectItem value="SPARROWSMS">Sparrow SMS</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="space-y-1.5">
+                                                    <Label className="text-xs">Sender ID / Identity</Label>
+                                                    <Input
+                                                        value={smsForm.smsSenderId}
+                                                        onChange={(e) => setSmsForm((prev) => ({ ...prev, smsSenderId: e.target.value }))}
+                                                        placeholder={smsForm.smsProviderCode === "SPARROWSMS" ? "e.g. InfoSMS" : "Optional sender ID"}
+                                                        className="dark:bg-[#0f172a] dark:border-[#334155]"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1.5 sm:col-span-2">
+                                                    <div className="flex items-center justify-between">
+                                                        <Label className="text-xs">API Key / Auth Token *</Label>
+                                                        {smsForm.smsApiKeyConfigured && (
+                                                            <Badge variant="outline" className="text-[10px] border-emerald-500 text-emerald-600">
+                                                                Token Saved (leave blank to keep existing)
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    <Input
+                                                        type="password"
+                                                        value={smsForm.smsApiKey}
+                                                        onChange={(e) => setSmsForm((prev) => ({ ...prev, smsApiKey: e.target.value }))}
+                                                        placeholder={smsForm.smsApiKeyConfigured ? "•••••••••••••••• (enter new token to replace)" : "Enter Aakash / Sparrow SMS auth token"}
+                                                        className="dark:bg-[#0f172a] dark:border-[#334155]"
+                                                    />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <div className="p-3.5 border rounded-lg space-y-3 dark:border-[#334155] dark:bg-[#1e293b]">
+                                        <div className="flex items-center justify-between">
+                                            <div className="pr-3">
+                                                <h4 className="text-sm font-semibold dark:text-white">Custom Branch SMS Events &amp; Message Formats</h4>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Override which SMS events are enabled and customize the exact SMS text for this branch. Placeholders:{" "}
+                                                    <code>{"{customerName}"}</code>, <code>{"{customerUniqueId}"}</code>, <code>{"{username}"}</code>,{" "}
+                                                    <code>{"{packageName}"}</code>, <code>{"{amount}"}</code>, <code>{"{expiryDate}"}</code>.
+                                                </p>
+                                            </div>
+                                            <Switch
+                                                checked={smsForm.smsUseCustomTemplates}
+                                                onCheckedChange={(checked) => setSmsForm((prev) => ({ ...prev, smsUseCustomTemplates: checked }))}
+                                                className="data-[state=checked]:bg-indigo-600"
+                                            />
+                                        </div>
+
+                                        {smsForm.smsUseCustomTemplates && (
+                                            <div className="space-y-3 pt-2 border-t dark:border-[#334155] max-h-72 overflow-y-auto pr-1">
+                                                {Object.entries(smsForm.smsEvents || {}).map(([eventKey, evt]) => (
+                                                    <div key={eventKey} className="p-2.5 rounded-md border bg-background/60 dark:bg-[#0f172a] dark:border-[#334155] space-y-2">
+                                                        <div className="flex items-center justify-between">
+                                                            <div>
+                                                                <span className="text-xs font-semibold">{evt.label || eventKey}</span>
+                                                                <span className="ml-2 font-mono text-[10px] text-muted-foreground">({eventKey})</span>
+                                                            </div>
+                                                            <Switch
+                                                                checked={evt.enabled !== false}
+                                                                onCheckedChange={(checked) =>
+                                                                    setSmsForm((prev) => ({
+                                                                        ...prev,
+                                                                        smsEvents: {
+                                                                            ...prev.smsEvents,
+                                                                            [eventKey]: { ...evt, enabled: checked },
+                                                                        },
+                                                                    }))
+                                                                }
+                                                            />
+                                                        </div>
+                                                        {evt.enabled !== false && (
+                                                            <Textarea
+                                                                rows={2}
+                                                                value={evt.template || ""}
+                                                                onChange={(e) =>
+                                                                    setSmsForm((prev) => ({
+                                                                        ...prev,
+                                                                        smsEvents: {
+                                                                            ...prev.smsEvents,
+                                                                            [eventKey]: { ...evt, template: e.target.value },
+                                                                        },
+                                                                    }))
+                                                                }
+                                                                className="text-xs dark:bg-[#1e293b] dark:border-[#334155]"
+                                                            />
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </>
+                            )}
+                        </div>
+                    )}
+
+                    <DialogFooter className="gap-2">
+                        <Button variant="outline" disabled={smsSaving} onClick={() => setSmsBranch(null)}>
+                            Cancel
+                        </Button>
+                        <Button onClick={handleSaveSmsSettings} disabled={smsSaving || smsLoading}>
+                            {smsSaving ? "Saving..." : "Save SMS Settings"}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

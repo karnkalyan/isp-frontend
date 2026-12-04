@@ -122,6 +122,7 @@ export function SystemSettings() {
     expiredTerminateDays: 0,
     expiredSoftDeleteDays: 0,
     maxStaffGraceDays: 3,
+    specialGraceMaxDays: 10,
     graceAllowedBeforeExpiryDays: 0,
     allowStaffCompensation: false,
     allowBranchesConvertTrialToActive: true,
@@ -339,6 +340,7 @@ export function SystemSettings() {
             expiredTerminateDays: parseInt(data.expiredTerminateDays || '0'),
             expiredSoftDeleteDays: parseInt(data.expiredSoftDeleteDays || '0'),
             maxStaffGraceDays: parseInt(data.maxStaffGraceDays || '3'),
+            specialGraceMaxDays: parseInt(data.specialGraceMaxDays || '10') || 10,
             graceAllowedBeforeExpiryDays: parseInt(data.graceAllowedBeforeExpiryDays || '0') || 0,
             allowStaffCompensation: data.allowStaffCompensation === 'true',
             allowBranchesConvertTrialToActive: data.allowBranchesConvertTrialToActive !== 'false',
@@ -1189,6 +1191,23 @@ export function SystemSettings() {
                      <span className="text-sm">Days</span>
                    </div>
                    <p className="text-[10px] text-muted-foreground">Grace days are automatically deducted from the customer's next renewal.</p>
+                 </div>
+
+                 <div className="space-y-2">
+                   <Label>Max Special Grace Days (Deductible — Trial &amp; Active)</Label>
+                   <div className="flex items-center gap-2">
+                     <Input
+                       type="number"
+                       min={1}
+                       max={60}
+                       value={(settings as any).specialGraceMaxDays ?? 10}
+                       onChange={(e) => updateSetting("specialGraceMaxDays" as any, Math.max(1, Number(e.target.value) || 1))}
+                     />
+                     <span className="text-sm">Days</span>
+                   </div>
+                   <p className="text-[10px] text-muted-foreground">
+                     Maximum days users with &quot;Special Grace Period&quot; permission can grant (works on Trial &amp; Prepaid customers; always deducted on next renewal).
+                   </p>
                  </div>
 
                  <div className="space-y-2">
