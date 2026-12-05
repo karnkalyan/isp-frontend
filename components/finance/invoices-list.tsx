@@ -328,7 +328,7 @@ function PrintableInvoice({
             <tbody>
               {[
                 ["Total", grossSubtotal > 0 && discountTotal > 0 ? grossSubtotal : subtotal],
-                ["Discount", discountTotal],
+                ["Discount", discountTotal > 0 && !isLegacy ? printAlloc.preTaxDiscountTotal : discountTotal],
                 ["TSC", totalTsc],
                 ["Taxable Amount", taxableAmount],
                 ["Vat 13 %", vat],

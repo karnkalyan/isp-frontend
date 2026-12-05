@@ -7096,7 +7096,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               {totalDiscountAmount > 0 && (
                                 <>
                                   <span className="text-emerald-600 dark:text-emerald-400">Discount</span>
-                                  <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(totalDiscountAmount)}</span>
+                                  <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(lineAlloc.preTaxDiscountTotal > 0 ? lineAlloc.preTaxDiscountTotal : totalDiscountAmount)}</span>
                                 </>
                               )}
                               <span className="text-muted-foreground">TSC ({billingTscPercentage}%)</span><span className="text-right font-mono">{formatPrice(itemsTsc)}</span>
