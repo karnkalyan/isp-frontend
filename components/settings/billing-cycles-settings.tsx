@@ -383,20 +383,22 @@ export function ExtraChargesSettings() {
                 placeholder="Select taxable status"
               />
             </div>
-            <div>
-              <Label htmlFor="isDropWireDynamic">Drop Wire Primary (Dynamic/m)</Label>
-              <SearchableSelect
-                options={[
-                  { value: "false", label: "False (Fixed)" },
-                  { value: "true", label: "True (Rate × Meters)" },
-                ]}
-                value={String(Boolean(items.isDropWireDynamic))}
-                onValueChange={(v) =>
-                  setItems((prev) => ({ ...prev, isDropWireDynamic: v === "true" }))
-                }
-                placeholder="Select dynamic drop wire"
-              />
-            </div>
+            {items.itemType === "DROP_WIRE" && (
+              <div>
+                <Label htmlFor="isDropWireDynamic">Drop Wire Primary (Dynamic/m)</Label>
+                <SearchableSelect
+                  options={[
+                    { value: "false", label: "False (Fixed)" },
+                    { value: "true", label: "True (Rate × Meters)" },
+                  ]}
+                  value={String(Boolean(items.isDropWireDynamic))}
+                  onValueChange={(v) =>
+                    setItems((prev) => ({ ...prev, isDropWireDynamic: v === "true" }))
+                  }
+                  placeholder="Select dynamic drop wire"
+                />
+              </div>
+            )}
             <div>
               <Label htmlFor="isTscApplicable">Is TSC Applicable</Label>
               <SearchableSelect
@@ -456,17 +458,19 @@ export function ExtraChargesSettings() {
               />
               <Label htmlFor="forPackageCreation" className="text-sm font-medium">For Package Creation</Label>
             </div>
-            <div>
-              <Label htmlFor="inventoryItemGroup">Inventory Item Group</Label>
-              <SearchableSelect
-                options={inventoryGroupOptions}
-                value={items.inventoryItemGroup || ""}
-                onValueChange={(v) =>
-                  setItems((prev) => ({ ...prev, inventoryItemGroup: Array.isArray(v) ? (v[0] || "") : (v || "") }))
-                }
-                placeholder="Link inventory group (optional)"
-              />
-            </div>
+            {["DROP_WIRE", "ONT", "ROUTER", "SET_TOP_BOX", "OTHER"].includes(items.itemType || "OTHER") && (
+              <div>
+                <Label htmlFor="inventoryItemGroup">Inventory Item Group</Label>
+                <SearchableSelect
+                  options={inventoryGroupOptions}
+                  value={items.inventoryItemGroup || ""}
+                  onValueChange={(v) =>
+                    setItems((prev) => ({ ...prev, inventoryItemGroup: Array.isArray(v) ? (v[0] || "") : (v || "") }))
+                  }
+                  placeholder="Link inventory group (optional)"
+                />
+              </div>
+            )}
             <div>
               <Label htmlFor="allowDiscount">Allow Discount (Tax-Aware)</Label>
               <SearchableSelect

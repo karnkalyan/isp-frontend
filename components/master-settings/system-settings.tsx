@@ -140,6 +140,7 @@ export function SystemSettings() {
     showLicenseTab: true,
     isVpsVersion: true,
     syncFirstInvoiceToAccounting: "true",
+    discountAllocationMode: "PROPORTIONAL_AMOUNT",
     leadBranchValidation: "optional",
     allowDuplicateLeadPhone: "false",
     allowDuplicateLeadEmail: "false",
@@ -361,6 +362,7 @@ export function SystemSettings() {
             showLicenseTab: data.showLicenseTab !== 'false',
             isVpsVersion: data.isVpsVersion !== 'false',
             syncFirstInvoiceToAccounting: data.syncFirstInvoiceToAccounting !== undefined ? String(data.syncFirstInvoiceToAccounting) : 'true',
+            discountAllocationMode: data.discountAllocationMode ? String(data.discountAllocationMode) : 'PROPORTIONAL_AMOUNT',
             leadBranchValidation: data.leadBranchValidation || prev.leadBranchValidation,
             allowDuplicateLeadPhone: data.allowDuplicateLeadPhone || prev.allowDuplicateLeadPhone,
             allowDuplicateLeadEmail: data.allowDuplicateLeadEmail || prev.allowDuplicateLeadEmail,
@@ -1538,6 +1540,24 @@ export function SystemSettings() {
                 checked={String(settings.syncFirstInvoiceToAccounting) !== "false"}
                 onCheckedChange={(checked) => updateSetting("syncFirstInvoiceToAccounting", checked.toString())}
               />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-slate-50/70 dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-1">
+              <div className="space-y-1">
+                <Label className="text-sm font-semibold">Invoice Discount Allocation Rule</Label>
+                <p className="text-xs text-muted-foreground">
+                  Controls how discounts are distributed across items marked &quot;Allow Discount = Yes&quot; in Package Addon Charges.
+                </p>
+              </div>
+              <select
+                value={settings.discountAllocationMode || "PROPORTIONAL_AMOUNT"}
+                onChange={(e) => updateSetting("discountAllocationMode", e.target.value)}
+                className="h-9 rounded-md border border-input bg-background px-3 text-xs font-medium"
+              >
+                <option value="PROPORTIONAL_AMOUNT">Proportional by Item Price (Tax-Aware)</option>
+                <option value="EQUAL_SPLIT">Equal Split (Tax-Aware)</option>
+                <option value="HIGHEST_FIRST">Highest-Price Item Only (Tax-Aware)</option>
+              </select>
             </div>
           </div>
         </CardContainer>
