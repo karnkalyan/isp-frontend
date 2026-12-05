@@ -1274,6 +1274,8 @@ export function OLTDetailed() {
   // VLAN and Profile data states
   const [vlans, setVlans] = useState<any[]>([]);
   const [profiles, setProfiles] = useState<any[]>([]);
+  const [syncingVlans, setSyncingVlans] = useState(false);
+  const [syncingProfiles, setSyncingProfiles] = useState(false);
   const [loadFiles, setLoadFiles] = useState<any[]>([]);
   const [loadFileForm, setLoadFileForm] = useState({ tftpHost: '', filename: '' });
   const [loadingFileId, setLoadingFileId] = useState<string | null>(null);
@@ -1358,17 +1360,40 @@ export function OLTDetailed() {
   const createVLAN = async (vlanData: any) => {
     try {
       if (!selectedOLT) return;
-      const response = await apiRequest<{ success: boolean; data: any }>(
+      const response = await apiRequest<{ success: boolean; data: any; message?: string }>(
         `/olt/${selectedOLT.id}/vlans`,
         {
           method: 'POST',
           body: JSON.stringify(vlanData)
         }
       );
+      if (response.success && response.message) {
+        toast.success(response.message);
+      }
       return response.success ? response.data : null;
     } catch (error: any) {
       console.error("Failed to create VLAN:", error);
       throw error;
+    }
+  };
+
+  const syncVLANsFromOLT = async () => {
+    try {
+      if (!selectedOLT) return;
+      setSyncingVlans(true);
+      const response = await apiRequest<{ success: boolean; syncedCount?: number; createdCount?: number; updatedCount?: number; data?: any[] }>(
+        `/olt/${selectedOLT.id}/vlans/sync`,
+        { method: 'POST' }
+      );
+      if (response.success) {
+        setVlans(response.data || []);
+        toast.success(`Synced ${response.syncedCount ?? 0} VLANs from OLT (${response.createdCount ?? 0} added, ${response.updatedCount ?? 0} updated)`);
+      }
+    } catch (error: any) {
+      console.error("Failed to sync VLANs from OLT:", error);
+      toast.error(error?.message || "Failed to sync VLANs from OLT");
+    } finally {
+      setSyncingVlans(false);
     }
   };
 
@@ -1411,17 +1436,40 @@ export function OLTDetailed() {
   const createProfile = async (profileData: any) => {
     try {
       if (!selectedOLT) return;
-      const response = await apiRequest<{ success: boolean; data: any }>(
+      const response = await apiRequest<{ success: boolean; data: any; message?: string }>(
         `/olt/${selectedOLT.id}/profiles`,
         {
           method: 'POST',
           body: JSON.stringify(profileData)
         }
       );
+      if (response.success && response.message) {
+        toast.success(response.message);
+      }
       return response.success ? response.data : null;
     } catch (error: any) {
       console.error("Failed to create profile:", error);
       throw error;
+    }
+  };
+
+  const syncProfilesFromOLT = async () => {
+    try {
+      if (!selectedOLT) return;
+      setSyncingProfiles(true);
+      const response = await apiRequest<{ success: boolean; syncedCount?: number; createdCount?: number; updatedCount?: number; data?: any[] }>(
+        `/olt/${selectedOLT.id}/profiles/sync`,
+        { method: 'POST' }
+      );
+      if (response.success) {
+        setProfiles(response.data || []);
+        toast.success(`Synced ${response.syncedCount ?? 0} profiles from OLT (${response.createdCount ?? 0} added, ${response.updatedCount ?? 0} updated)`);
+      }
+    } catch (error: any) {
+      console.error("Failed to sync profiles from OLT:", error);
+      toast.error(error?.message || "Failed to sync profiles from OLT");
+    } finally {
+      setSyncingProfiles(false);
     }
   };
 
@@ -6542,16 +6590,27 @@ export function OLTDetailed() {
                               Configure VLANs and assign them to service ports
                             </p>
                           </div>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setSelectedVLAN(null);
-                              setShowVLANDialog(true);
-                            }}
-                          >
-                            <Plus className="h-4 w-4 mr-2" />
-                            Add VLAN
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={syncVLANsFromOLT}
+                              disabled={syncingVlans}
+                            >
+                              {syncingVlans ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                              Sync from OLT
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setSelectedVLAN(null);
+                                setShowVLANDialog(true);
+                              }}
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              Add VLAN
+                            </Button>
+                          </div>
                         </div>
 
                         {/* VLANs Table */}
@@ -6694,6 +6753,15 @@ export function OLTDetailed() {
                             </p>
                           </div>
                           <div className="flex gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={syncProfilesFromOLT}
+                              disabled={syncingProfiles}
+                            >
+                              {syncingProfiles ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+                              Sync from OLT
+                            </Button>
                             <Button
                               size="sm"
                               onClick={() => {
