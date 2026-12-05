@@ -206,6 +206,7 @@ export function InventoryOverview() {
     const [breakdownTypeSearch, setBreakdownTypeSearch] = useState("")
     const [serverPagination, setServerPagination] = useState<{ total: number; page: number; limit: number; totalPages: number } | null>(null)
     const [serverStats, setServerStats] = useState<{ total: number; inStock: number; installed: number; faulty: number; customerAssigned: number; userAssigned: number; unassigned: number } | null>(null)
+    const [serverBreakdown, setServerBreakdown] = useState<any[] | null>(null)
 
     const fetchInventory = async (opts?: { page?: number; limit?: number; search?: string; type?: string; status?: string }) => {
         setLoading(true)
@@ -228,10 +229,12 @@ export function InventoryOverview() {
                 setItems(res)
                 setServerPagination(null)
                 setServerStats(null)
+                setServerBreakdown(null)
             } else {
                 setItems(Array.isArray(res?.items) ? res.items : [])
                 setServerPagination(res?.pagination || null)
                 setServerStats(res?.stats || null)
+                setServerBreakdown(Array.isArray(res?.breakdown) ? res.breakdown : null)
             }
         } catch (error: any) {
             toast({ title: "Error", description: "Failed to fetch inventory", variant: "destructive" })
@@ -495,6 +498,9 @@ export function InventoryOverview() {
     }
 
     const typeBreakdowns = React.useMemo<TypeBreakdown[]>(() => {
+        if (serverBreakdown && serverBreakdown.length > 0) {
+            return serverBreakdown
+        }
         const map = new Map<string, {
             type: string
             total: number
@@ -578,7 +584,7 @@ export function InventoryOverview() {
             faulty: tb.faulty,
             branchBreakdown: Array.from(tb.branchMap.values()).sort((x, y) => y.total - x.total)
         })).sort((a, b) => b.total - a.total)
-    }, [items, branches])
+    }, [items, branches, serverBreakdown])
 
     const filteredGroupedItems = groupedItems.filter(group => {
         const search = searchTerm.toLowerCase()
