@@ -1036,6 +1036,7 @@ interface DeviceDialogProps {
   onOpenChange: (open: boolean) => void
   device?: CustomerDevice
   onSave: (device: CustomerDevice) => void
+  customerBranchId?: number | null
 }
 
 function formatMacAddress(value: string): string {
@@ -1055,7 +1056,7 @@ function normalizeIdentifier(value?: string | null): string {
   return (value || "").replace(/[^a-fA-F0-9]/g, "").toLowerCase()
 }
 
-function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps) {
+function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: DeviceDialogProps) {
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
@@ -1172,7 +1173,9 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
     if (open && user?.id) {
       setLoadingInventory(true)
       const selectedBranch =
-        typeof window !== "undefined" ? localStorage.getItem("selected-branch-id") : null
+        customerBranchId
+          ? String(customerBranchId)
+          : (typeof window !== "undefined" ? localStorage.getItem("selected-branch-id") : null)
       const branchQuery =
         selectedBranch && selectedBranch !== "all"
           ? `&branchId=${encodeURIComponent(selectedBranch)}`
@@ -1186,7 +1189,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
         .catch(console.error)
         .finally(() => setLoadingInventory(false))
     }
-  }, [open, user?.id, formData.deviceType])
+  }, [open, user?.id, formData.deviceType, customerBranchId])
 
   const handleChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -7583,6 +7586,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             onOpenChange={setHwDeviceDialogOpen}
             device={hwEditingDeviceIndex !== null ? hwDevices[hwEditingDeviceIndex] : undefined}
             onSave={handleDeviceSave}
+            customerBranchId={(customer as any)?.subBranchId || (customer as any)?.branchId || null}
           />
 
           <EditAssignedDeviceDialog
