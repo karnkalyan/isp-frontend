@@ -80,7 +80,7 @@ export default function SecureSettingsPage() {
       const blob = await res.blob()
       const disposition = res.headers.get("content-disposition") || ""
       const match = disposition.match(/filename="([^"]+)"/)
-      const filename = match?.[1] || `isp-backup-${new Date().toISOString().slice(0, 10)}.sql.zip`
+      const filename = match?.[1] || `isp-backup-${new Date().toISOString().slice(0, 10)}.sql.gz`
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
@@ -173,7 +173,7 @@ export default function SecureSettingsPage() {
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div>
                   <Label className="text-sm font-semibold">Enable Automatic Backup Cron</Label>
-                  <p className="text-xs text-muted-foreground">Automatically save local .sql.zip backups on schedule (and email if recipients are entered)</p>
+                  <p className="text-xs text-muted-foreground">Automatically save local .sql.gz backups on schedule (and email if recipients are entered)</p>
                 </div>
                 <Switch
                   checked={schedule.enabled}
@@ -204,14 +204,14 @@ export default function SecureSettingsPage() {
                     onChange={(e) => setSchedule(prev => ({ ...prev, email: e.target.value }))}
                     placeholder="Optional: admin@yourdomain.com, backup@yourdomain.com"
                   />
-                  <p className="text-[11px] text-muted-foreground">Optional. Leave blank to store .sql.zip locally only, or separate multiple emails with commas.</p>
+                  <p className="text-[11px] text-muted-foreground">Optional. Leave blank to store .sql.gz locally only, or separate multiple emails with commas.</p>
                 </div>
               </div>
 
               {localBackups.length > 0 && (
                 <div className="rounded-lg border p-3 space-y-2">
                   <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Saved Local Backups (.sql.zip)
+                    Saved Local Backups (.sql.gz)
                   </div>
                   <div className="divide-y max-h-56 overflow-y-auto">
                     {localBackups.map((b) => (
