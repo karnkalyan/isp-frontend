@@ -51,6 +51,8 @@ export function ExtraChargesSettings() {
   const [isAdding, setIsAdding] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [packagesModalCharge, setPackagesModalCharge] = useState<ExtraCharge | null>(null)
+  const [packagesModalEditable, setPackagesModalEditable] = useState(false)
+  const [packageModalSearch, setPackageModalSearch] = useState("")
   const [packageOptions, setPackageOptions] = useState<Option[]>([])
   const [isApiCalling, setIsApiCalling] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
@@ -411,42 +413,37 @@ export function ExtraChargesSettings() {
               />
             </div>
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <Label htmlFor="applicablePackages">Applicable Packages</Label>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPackagesModalCharge({
-                      id: editingId || 0,
-                      name: items.name || "Selected Item",
-                      code: items.code || "",
-                      isTaxable: items.isTaxable,
-                      isTscApplicable: items.isTscApplicable,
-                      amount: items.amount,
-                      forPackageCreation: items.forPackageCreation,
-                      isRenewal: items.isRenewal,
-                      description: items.description,
-                      applicablePackages: items.applicablePackageIds.map((id) => ({ id })),
-                    })
-                  }
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                  title="Preview applicable packages"
-                >
-                  <Eye className="h-3.5 w-3.5" /> View ({items.applicablePackageIds.length || "All"})
-                </button>
-              </div>
-              <SearchableSelect
-                options={packageOptions}
-                value={items.applicablePackageIds.map(String)}
-                onValueChange={(v) =>
-                  setItems(prev => ({
-                    ...prev,
-                    applicablePackageIds: (v as string[]).map(Number),
-                  }))
-                }
-                placeholder="Select packages (or leave empty for all)"
-                multiple
-              />
+              <Label htmlFor="applicablePackages">Applicable Packages</Label>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setPackageModalSearch("")
+                  setPackagesModalEditable(true)
+                  setPackagesModalCharge({
+                    id: editingId || 0,
+                    name: items.name || "Selected Item",
+                    code: items.code || "",
+                    isTaxable: items.isTaxable,
+                    isTscApplicable: items.isTscApplicable,
+                    amount: items.amount,
+                    forPackageCreation: items.forPackageCreation,
+                    isRenewal: items.isRenewal,
+                    description: items.description,
+                    applicablePackages: items.applicablePackageIds.map((id) => ({ id })),
+                  })
+                }}
+                className="w-full justify-between font-normal h-10 mt-1"
+              >
+                <span className="truncate text-sm">
+                  {items.applicablePackageIds.length > 0
+                    ? `${items.applicablePackageIds.length} Package(s) Selected`
+                    : `All Packages (${packageOptions.length})`}
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs text-primary font-medium shrink-0 ml-2">
+                  <Eye className="h-4 w-4" /> Select
+                </span>
+              </Button>
             </div>
             <div className="flex items-center space-x-2 pt-8">
               <input
@@ -631,7 +628,11 @@ export function ExtraChargesSettings() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => setPackagesModalCharge(charge)}
+                        onClick={() => {
+                          setPackageModalSearch("")
+                          setPackagesModalEditable(false)
+                          setPackagesModalCharge(charge)
+                        }}
                         className="h-7 px-2 text-xs gap-1.5"
                         title="View applicable packages"
                       >
@@ -687,35 +688,126 @@ export function ExtraChargesSettings() {
               <div>
                 <h3 className="text-sm font-semibold">Applicable Packages — {packagesModalCharge.name}</h3>
                 <p className="text-xs text-muted-foreground">
-                  {packagesModalCharge.applicablePackages.length > 0
-                    ? `${packagesModalCharge.applicablePackages.length} package(s) linked`
-                    : `Applies to all ${packageOptions.length} active package(s)`}
+                  {packagesModalEditable
+                    ? (items.applicablePackageIds.length > 0
+                        ? `${items.applicablePackageIds.length} of ${packageOptions.length} package(s) selected`
+                        : `All ${packageOptions.length} package(s) apply (none restricted)`)
+                    : (packagesModalCharge.applicablePackages.length > 0
+                        ? `${packagesModalCharge.applicablePackages.length} package(s) linked`
+                        : `Applies to all ${packageOptions.length} active package(s)`)}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setPackagesModalCharge(null)}
+                onClick={() => {
+                  setPackagesModalCharge(null)
+                  setPackagesModalEditable(false)
+                }}
                 className="rounded p-1 hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="p-5 max-h-[60vh] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-              {(packagesModalCharge.applicablePackages.length > 0
-                ? packagesModalCharge.applicablePackages.map((p) => ({
-                    id: p.id,
-                    label: packageMap.get(p.id) || `Package #${p.id}`,
-                  }))
-                : packageOptions.map((o) => ({ id: Number(o.value), label: o.label }))
-              ).map((pkg) => (
-                <div key={pkg.id} className="rounded border px-3 py-2 bg-muted/20 font-medium">
-                  {pkg.label}
+            <div className="px-5 pt-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={packageModalSearch}
+                  onChange={(e) => setPackageModalSearch(e.target.value)}
+                  placeholder="Search packages..."
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
+              {packagesModalEditable && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setItems((prev) => ({
+                        ...prev,
+                        applicablePackageIds: packageOptions.map((o) => Number(o.value)),
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  >
+                    Select All ({packageOptions.length})
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setItems((prev) => ({
+                        ...prev,
+                        applicablePackageIds: [],
+                      }))
+                    }
+                    className="h-8 text-xs"
+                  >
+                    Deselect All
+                  </Button>
                 </div>
-              ))}
+              )}
+            </div>
+            <div className="p-5 max-h-[55vh] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+              {(packagesModalEditable
+                ? packageOptions.map((o) => ({ id: Number(o.value), label: o.label }))
+                : (packagesModalCharge.applicablePackages.length > 0
+                    ? packagesModalCharge.applicablePackages.map((p) => ({
+                        id: p.id,
+                        label: packageMap.get(p.id) || `Package #${p.id}`,
+                      }))
+                    : packageOptions.map((o) => ({ id: Number(o.value), label: o.label })))
+              )
+                .filter((pkg) => !packageModalSearch.trim() || (pkg.label || "").toLowerCase().includes(packageModalSearch.trim().toLowerCase()))
+                .map((pkg) => {
+                  const checked = items.applicablePackageIds.includes(pkg.id)
+                  if (packagesModalEditable) {
+                    return (
+                      <label
+                        key={pkg.id}
+                        className={`flex items-center gap-2 rounded border px-3 py-2 cursor-pointer transition-colors ${
+                          checked ? "bg-primary/10 border-primary/40 font-medium" : "bg-muted/20 hover:bg-muted/40"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const isChecked = e.target.checked
+                            setItems((prev) => ({
+                              ...prev,
+                              applicablePackageIds: isChecked
+                                ? Array.from(new Set([...prev.applicablePackageIds, pkg.id]))
+                                : prev.applicablePackageIds.filter((id) => id !== pkg.id),
+                            }))
+                          }}
+                          className="h-4 w-4 rounded border-slate-400"
+                        />
+                        <span className="truncate">{pkg.label}</span>
+                      </label>
+                    )
+                  }
+                  return (
+                    <div key={pkg.id} className="rounded border px-3 py-2 bg-muted/20 font-medium truncate">
+                      {pkg.label}
+                    </div>
+                  )
+                })}
             </div>
             <div className="flex justify-end border-t px-5 py-3">
-              <Button type="button" size="sm" variant="outline" onClick={() => setPackagesModalCharge(null)}>
-                Close
+              <Button
+                type="button"
+                size="sm"
+                variant={packagesModalEditable ? "default" : "outline"}
+                onClick={() => {
+                  setPackagesModalCharge(null)
+                  setPackagesModalEditable(false)
+                }}
+              >
+                {packagesModalEditable ? "Done" : "Close"}
               </Button>
             </div>
           </div>
