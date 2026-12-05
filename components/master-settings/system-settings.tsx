@@ -109,6 +109,8 @@ export function SystemSettings() {
     backupRetentionDays: "30",
     sessionTimeout: "60",
     maxLoginAttempts: "5",
+    loginIpWhitelistEnabled: "false",
+    loginIpWhitelist: "",
     passwordMinLength: "8",
     termsAndConditions: "By using our services, you agree to our terms and conditions...",
     privacyPolicy: "We respect your privacy and are committed to protecting your personal data...",
@@ -328,6 +330,8 @@ export function SystemSettings() {
             backupRetentionDays: data.backupRetentionDays || prev.backupRetentionDays,
             sessionTimeout: data.sessionTimeout || prev.sessionTimeout,
             maxLoginAttempts: data.maxLoginAttempts || prev.maxLoginAttempts,
+            loginIpWhitelistEnabled: data.loginIpWhitelistEnabled !== undefined ? String(data.loginIpWhitelistEnabled) : prev.loginIpWhitelistEnabled,
+            loginIpWhitelist: data.loginIpWhitelist !== undefined ? String(data.loginIpWhitelist) : prev.loginIpWhitelist,
             passwordMinLength: data.passwordMinLength || prev.passwordMinLength,
             termsAndConditions: data.termsAndConditions || prev.termsAndConditions,
             privacyPolicy: data.privacyPolicy || prev.privacyPolicy,
@@ -1364,7 +1368,7 @@ export function SystemSettings() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="maxLoginAttempts">Max Login Attempts</Label>
+              <Label htmlFor="maxLoginAttempts">Max Login Attempts (per minute)</Label>
               <Input
                 id="maxLoginAttempts"
                 type="number"
@@ -1391,6 +1395,45 @@ export function SystemSettings() {
                 value={settings.backupRetentionDays}
                 onChange={(e) => updateSetting("backupRetentionDays", e.target.value)}
               />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-slate-50/70 dark:bg-slate-900/40 space-y-3 mt-1">
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <Label className="text-sm font-semibold">Login IP / Network Whitelist</Label>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                      {String(settings.loginIpWhitelistEnabled) === "true" ? "Enabled (Restricted)" : "Disabled (Allow All)"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Default is Disabled (allow login from all IPs). When Enabled, logins are allowed only from the whitelisted IPs or CIDR networks below.
+                  </p>
+                </div>
+                <Switch
+                  checked={String(settings.loginIpWhitelistEnabled) === "true"}
+                  onCheckedChange={(checked) => updateSetting("loginIpWhitelistEnabled", checked.toString())}
+                />
+              </div>
+
+              {String(settings.loginIpWhitelistEnabled) === "true" && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="loginIpWhitelist" className="text-xs font-medium">
+                    Allowed IPs / CIDR Networks
+                  </Label>
+                  <Textarea
+                    id="loginIpWhitelist"
+                    rows={3}
+                    value={settings.loginIpWhitelist}
+                    onChange={(e) => updateSetting("loginIpWhitelist", e.target.value)}
+                    placeholder="e.g. 10.10.100.0/24, 192.168.1.50, 103.58.144.0/22"
+                    className="font-mono text-xs"
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Separate multiple entries with commas or new lines. Supports single IPs, CIDR subnets (e.g. <code>10.10.100.0/24</code>), or wildcards (e.g. <code>10.10.100.*</code>).
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="md:col-span-2 p-3 border rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/60 dark:border-emerald-800/40 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mt-2">
