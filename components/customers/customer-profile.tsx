@@ -1634,7 +1634,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [activeTab, setActiveTab] = useState("overview")
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [billingTscPercentage, setBillingTscPercentage] = useState(10)
-  
+
   const [auditLogs, setAuditLogs] = useState<any[]>([])
   const [loadingAudit, setLoadingAudit] = useState(false)
 
@@ -2135,15 +2135,15 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       console.warn("Cannot delete ONT: customer has no associated OLT")
       return false
     }
-    
+
     try {
       console.log(`[OLT_DELETE] Fetching ONT details for serial ${serialNumber} from OLT ${oltId}`)
       const serialCandidates = [...new Set([
-        serialNumber, 
+        serialNumber,
         convertToPonHex(serialNumber),
         normalizeIdentifier(serialNumber),
       ].filter(Boolean))]
-      
+
       let res: any = null
       for (const candidate of serialCandidates) {
         try {
@@ -2481,8 +2481,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const handleAutoFindOnt = useCallback(async () => {
     const selectedSplitter = hwProvisionDetails.splitterId ? splitters.find(s => s.id.toString() === hwProvisionDetails.splitterId.toString()) : null
     const ultimateOlt = hwProvisionDetails.splitterId ? findUltimateOltForSplitter(hwProvisionDetails.splitterId) : null
-    const targetOltId = hwProvisionDetails.useSplitter 
-      ? (ultimateOlt?.id?.toString() || hwProvisionDetails.oltId) 
+    const targetOltId = hwProvisionDetails.useSplitter
+      ? (ultimateOlt?.id?.toString() || hwProvisionDetails.oltId)
       : hwProvisionDetails.oltId
 
     if (!targetOltId) {
@@ -3026,9 +3026,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     try {
       await apiRequest(`/customer/${customerId}/portal-password`, {
         method: "PUT",
-        body: JSON.stringify({ 
-          email: newPortalEmail.trim(), 
-          newPassword: newPortalPassword.trim() || undefined 
+        body: JSON.stringify({
+          email: newPortalEmail.trim(),
+          newPassword: newPortalPassword.trim() || undefined
         })
       });
       toast.success(isEditing ? "Portal credentials updated successfully" : "Portal account created successfully");
@@ -3061,8 +3061,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         body: JSON.stringify({ newPassword: newRadiusPassword })
       })
       toast.success(response?.data?.radiusUpdated === false
-          ? "Local password updated. Radius update failed or is unavailable."
-          : "Radius / PPPoE password updated successfully")
+        ? "Local password updated. Radius update failed or is unavailable."
+        : "Radius / PPPoE password updated successfully")
       setRadiusPasswordOpen(false)
       setRadiusPasswordUser(null)
       setNewRadiusPassword("")
@@ -3260,7 +3260,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     fetchNettv()
   }, [customer, enabledIspServices, canReadServices])
 
-    const toggleSetting = (setting: keyof typeof networkSettings) => {
+  const toggleSetting = (setting: keyof typeof networkSettings) => {
     setNetworkSettings((prev) => ({ ...prev, [setting]: !prev[setting] }))
     toast.success(`${setting} has been ${!networkSettings[setting] ? "enabled" : "disabled"}.`)
   }
@@ -3827,7 +3827,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
   const getMatchingInventoryItem = (device: any) => {
     if (!customer?.inventoryItems) return null
-    return customer.inventoryItems.find((item: any) => 
+    return customer.inventoryItems.find((item: any) =>
       (device.serialNumber && item.serialNumber === device.serialNumber) ||
       (device.macAddress && item.macAddress === device.macAddress)
     ) || null
@@ -3870,7 +3870,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       setDeleteDeviceOpen(false)
     }
   }
-  
+
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
     return date.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -4101,15 +4101,15 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const nonRecurringRefs = new Set(
     customer.isRechargeable
       ? (latestOrder?.packageItems || [])
-          .filter((i: any) => i?.isRenewal === false && i?.referenceId)
-          .map((i: any) => String(i.referenceId).trim().toUpperCase())
+        .filter((i: any) => i?.isRenewal === false && i?.referenceId)
+        .map((i: any) => String(i.referenceId).trim().toUpperCase())
       : []
   )
   const nonRecurringNames = new Set(
     customer.isRechargeable
       ? (latestOrder?.packageItems || [])
-          .filter((i: any) => i?.isRenewal === false && i?.name)
-          .map((i: any) => String(i.name).trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim())
+        .filter((i: any) => i?.isRenewal === false && i?.name)
+        .map((i: any) => String(i.name).trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim())
       : []
   )
   const isNonRecurringChargeRow = (item: { itemName?: string | null; name?: string | null; referenceId?: string | null }) => {
@@ -4130,17 +4130,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     : (latestOrder?.packageItems || [])
   const billingPackageItems = filteredBillingOrderItems.length > 0 && !isLatestOrderLegacySummary
     ? filteredBillingOrderItems.map((item) => ({
-        name: item.itemName,
-        referenceId: item.referenceId || "N/A",
-        amount: Number(item.itemPrice || 0),
-      }))
+      name: item.itemName,
+      referenceId: item.referenceId || "N/A",
+      amount: Number(item.itemPrice || 0),
+    }))
     : filteredPackageItems.length
-    ? filteredPackageItems.map((item) => ({
+      ? filteredPackageItems.map((item) => ({
         name: item.name || "Package item",
         referenceId: item.referenceId || "N/A",
         amount: Number(latestOrder?.totalAmount || 0) === 0 ? 0 : Number(item.amount || 0),
       }))
-    : []
+      : []
   const latestSubscription = customer.customerSubscriptions.length > 0 ? customer.customerSubscriptions[0] : null
 
   const getDaysUntilExpiry = () => {
@@ -5239,88 +5239,88 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             </div>
 
             {canEnableDiscount && (
-            <div className="border-t pt-3 space-y-3">
-              <h4 className="text-sm font-semibold">Apply Discount</h4>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="space-y-1">
-                  <Label className="text-xs">Discount Type</Label>
-                  <Select value={adjustDiscountType} onValueChange={(v: "flat" | "percent") => setAdjustDiscountType(v)}>
-                    <SelectTrigger className="h-9">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="flat">Flat (NPR)</SelectItem>
-                      <SelectItem value="percent">Percentage (%)</SelectItem>
-                    </SelectContent>
-                  </Select>
+              <div className="border-t pt-3 space-y-3">
+                <h4 className="text-sm font-semibold">Apply Discount</h4>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Discount Type</Label>
+                    <Select value={adjustDiscountType} onValueChange={(v: "flat" | "percent") => setAdjustDiscountType(v)}>
+                      <SelectTrigger className="h-9">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="flat">Flat (NPR)</SelectItem>
+                        <SelectItem value="percent">Percentage (%)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">{adjustDiscountType === "percent" ? "Percent (%)" : "Amount (NPR)"}</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder={adjustDiscountType === "percent" ? "e.g. 10" : "e.g. 500"}
+                      value={adjustDiscountValue}
+                      onChange={(e) => setAdjustDiscountValue(e.target.value)}
+                      disabled={adjustSubmitting}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Reason (Optional)</Label>
+                    <Input
+                      placeholder="e.g. Promo Discount"
+                      value={adjustDiscountLabel}
+                      onChange={(e) => setAdjustDiscountLabel(e.target.value)}
+                      disabled={adjustSubmitting}
+                    />
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">{adjustDiscountType === "percent" ? "Percent (%)" : "Amount (NPR)"}</Label>
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder={adjustDiscountType === "percent" ? "e.g. 10" : "e.g. 500"}
-                    value={adjustDiscountValue}
-                    onChange={(e) => setAdjustDiscountValue(e.target.value)}
-                    disabled={adjustSubmitting}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Reason (Optional)</Label>
-                  <Input
-                    placeholder="e.g. Promo Discount"
-                    value={adjustDiscountLabel}
-                    onChange={(e) => setAdjustDiscountLabel(e.target.value)}
-                    disabled={adjustSubmitting}
-                  />
-                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="w-full"
+                  disabled={adjustSubmitting || !adjustDiscountValue.trim()}
+                  onClick={async () => {
+                    const val = parseFloat(adjustDiscountValue)
+                    if (isNaN(val) || val <= 0) {
+                      toast.error("Please enter a positive discount value")
+                      return
+                    }
+                    const currentTotal = Number(adjustOrderTarget?.totalAmount || 0)
+                    const discountAmount = adjustDiscountType === "percent"
+                      ? Math.round(((currentTotal * Math.min(val, 100)) / 100) * 100) / 100
+                      : val
+                    if (discountAmount <= 0) {
+                      toast.error("Discount amount must be greater than 0")
+                      return
+                    }
+                    const label = adjustDiscountLabel.trim() || (adjustDiscountType === "percent" ? `Discount (${val}%)` : "Discount")
+                    try {
+                      setAdjustSubmitting(true)
+                      const res = await apiRequest<any>("/billing/adjustments/add", {
+                        method: "POST",
+                        body: JSON.stringify({
+                          orderId: adjustOrderTarget.id,
+                          itemName: label,
+                          itemPrice: -Math.abs(discountAmount),
+                        }),
+                      })
+                      toast.success("Discount applied")
+                      setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                      setAdjustDiscountValue("")
+                      setAdjustDiscountLabel("")
+                      const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                      if (updatedCustomer) setCustomer(updatedCustomer)
+                    } catch (err: any) {
+                      toast.error(err?.message || "Failed to apply discount")
+                    } finally {
+                      setAdjustSubmitting(false)
+                    }
+                  }}
+                >
+                  {adjustSubmitting ? "Applying..." : "Apply Discount"}
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                disabled={adjustSubmitting || !adjustDiscountValue.trim()}
-                onClick={async () => {
-                  const val = parseFloat(adjustDiscountValue)
-                  if (isNaN(val) || val <= 0) {
-                    toast.error("Please enter a positive discount value")
-                    return
-                  }
-                  const currentTotal = Number(adjustOrderTarget?.totalAmount || 0)
-                  const discountAmount = adjustDiscountType === "percent"
-                    ? Math.round(((currentTotal * Math.min(val, 100)) / 100) * 100) / 100
-                    : val
-                  if (discountAmount <= 0) {
-                    toast.error("Discount amount must be greater than 0")
-                    return
-                  }
-                  const label = adjustDiscountLabel.trim() || (adjustDiscountType === "percent" ? `Discount (${val}%)` : "Discount")
-                  try {
-                    setAdjustSubmitting(true)
-                    const res = await apiRequest<any>("/billing/adjustments/add", {
-                      method: "POST",
-                      body: JSON.stringify({
-                        orderId: adjustOrderTarget.id,
-                        itemName: label,
-                        itemPrice: -Math.abs(discountAmount),
-                      }),
-                    })
-                    toast.success("Discount applied")
-                    setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
-                    setAdjustDiscountValue("")
-                    setAdjustDiscountLabel("")
-                    const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                    if (updatedCustomer) setCustomer(updatedCustomer)
-                  } catch (err: any) {
-                    toast.error(err?.message || "Failed to apply discount")
-                  } finally {
-                    setAdjustSubmitting(false)
-                  }
-                }}
-              >
-                {adjustSubmitting ? "Applying..." : "Apply Discount"}
-              </Button>
-            </div>
             )}
 
             <div className="border-t pt-3 flex justify-between items-center text-sm font-semibold">
@@ -5386,8 +5386,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                   <p className="text-xs text-muted-foreground">
                     {cancelOrderTarget?.invoiceId
                       ? (cancelReleaseInvoiceNo
-                          ? `ON: Invoice #${cancelOrderTarget.invoiceId} will be freed so the branch can reuse it on the next recharge.`
-                          : `OFF: Invoice #${cancelOrderTarget.invoiceId} will stay voided/locked and cannot be reused in this fiscal year.`)
+                        ? `ON: Invoice #${cancelOrderTarget.invoiceId} will be freed so the branch can reuse it on the next recharge.`
+                        : `OFF: Invoice #${cancelOrderTarget.invoiceId} will stay voided/locked and cannot be reused in this fiscal year.`)
                       : "No branch invoice number was assigned to this credit/unpaid order."}
                   </p>
                 </div>
@@ -5521,9 +5521,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         onConfirm={confirmDeleteCustomer}
       />
 
-      
 
-      
+
+
 
       <ConfirmDialog
         open={returnHardwareOpen}
@@ -6258,67 +6258,67 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               const framedIp = (customer.radiusAccounting?.framedIp && customer.radiusAccounting.framedIp !== 'N/A') ? customer.radiusAccounting.framedIp : (liveSess?.framedipaddress || liveSess?.framedIpAddress || 'N/A')
               const duration = Number(customer.radiusAccounting?.onlineDuration || 0) || Number(liveSess?.acctsessiontime || liveSess?.sessionTime || 0)
               return (
-              <CardContainer title="Radius Session Info" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 gap-2">
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Session Status:</span>
-                      <Badge className={isOnline ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
-                        {isOnline ? 'ONLINE' : String(customer.radiusAccounting?.status || 'OFFLINE').toUpperCase()}
-                      </Badge>
-                    </div>
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Upload Traffic:</span>
-                      <span className="font-medium">
-                        {(() => {
-                          const bytes = uploadBytes;
-                          if (!bytes || bytes <= 0) return "0 B";
-                          const sizes = ["B", "KB", "MB", "GB", "TB"];
-                          const i = Math.floor(Math.log(bytes) / Math.log(1024));
-                          return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
-                        })()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Download Traffic:</span>
-                      <span className="font-medium">
-                        {(() => {
-                          const bytes = downloadBytes;
-                          if (!bytes || bytes <= 0) return "0 B";
-                          const sizes = ["B", "KB", "MB", "GB", "TB"];
-                          const i = Math.floor(Math.log(bytes) / Math.log(1024));
-                          return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
-                        })()}
-                      </span>
-                    </div>
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">NAS IP:</span>
-                      <span className="font-medium font-mono">{nasIp}</span>
-                    </div>
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Framed IP:</span>
-                      {framedIp && framedIp !== 'N/A' ? (
-                        <a
-                          href={`http://${framedIp}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium font-mono text-blue-600 hover:underline dark:text-blue-400"
-                          title={`Open http://${framedIp} in new tab`}
-                        >
-                          {framedIp}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      ) : (
-                        <span className="font-medium font-mono">N/A</span>
-                      )}
-                    </div>
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Online Duration:</span>
-                      <span className="font-medium">{formatDuration(duration)}</span>
+                <CardContainer title="Radius Session Info" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Session Status:</span>
+                        <Badge className={isOnline ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
+                          {isOnline ? 'ONLINE' : String(customer.radiusAccounting?.status || 'OFFLINE').toUpperCase()}
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Upload Traffic:</span>
+                        <span className="font-medium">
+                          {(() => {
+                            const bytes = uploadBytes;
+                            if (!bytes || bytes <= 0) return "0 B";
+                            const sizes = ["B", "KB", "MB", "GB", "TB"];
+                            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+                            return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
+                          })()}
+                        </span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Download Traffic:</span>
+                        <span className="font-medium">
+                          {(() => {
+                            const bytes = downloadBytes;
+                            if (!bytes || bytes <= 0) return "0 B";
+                            const sizes = ["B", "KB", "MB", "GB", "TB"];
+                            const i = Math.floor(Math.log(bytes) / Math.log(1024));
+                            return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
+                          })()}
+                        </span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">NAS IP:</span>
+                        <span className="font-medium font-mono">{nasIp}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Framed IP:</span>
+                        {framedIp && framedIp !== 'N/A' ? (
+                          <a
+                            href={`http://${framedIp}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium font-mono text-blue-600 hover:underline dark:text-blue-400"
+                            title={`Open http://${framedIp} in new tab`}
+                          >
+                            {framedIp}
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <span className="font-medium font-mono">N/A</span>
+                        )}
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Online Duration:</span>
+                        <span className="font-medium">{formatDuration(duration)}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              </CardContainer>
+                </CardContainer>
               )
             })()}
           </div>
@@ -6460,14 +6460,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     </div>
                   )}
                   <div className="flex justify-end mt-2">
-                    <Button 
-                      size="sm" 
-                      variant="outline" 
+                    <Button
+                      size="sm"
+                      variant="outline"
                       onClick={() => {
                         setNewPortalEmail(getPortalLoginIdentifier(customer.portalUser?.email || getFallbackPortalEmail(customer)))
                         setNewPortalPassword("")
                         setPortalPasswordOpen(true)
-                      }} 
+                      }}
                       className="gap-1.5"
                     >
                       <Key className="h-3.5 w-3.5" />
@@ -6789,17 +6789,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     }
                     const resolvedItems = order.isTrialOrder
                       ? [{
-                          sn: 1,
-                          itemName: order.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'Trial Package',
-                          referenceId: order.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
-                          qty: 1,
-                          price: 0,
-                          total: 0,
-                          isTaxable: false,
-                          isTscApplicable: false,
-                        }]
+                        sn: 1,
+                        itemName: order.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'Trial Package',
+                        referenceId: order.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
+                        qty: 1,
+                        price: 0,
+                        total: 0,
+                        isTaxable: false,
+                        isTscApplicable: false,
+                      }]
                       : actualNonTaxItems.length > 0 && !isLegacySinglePackageRow
-                      ? actualNonTaxItems.map((item: any, idx: number) => {
+                        ? actualNonTaxItems.map((item: any, idx: number) => {
                           const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
                           const nameLower = String(item.itemName || "").trim().toLowerCase()
                           const baseNameLower = nameLower.replace(/\s*\([^)]*\)\s*$/, "").trim()
@@ -6827,35 +6827,35 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             isTscApplicable: isExtraAdjustment ? false : (configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || "")))),
                           }
                         })
-                      : configuredItems.length > 0
-                      ? configuredItems.map((item, idx) => {
-                          const totalVal = Number(item.amount || 0)
-                          const { qty, unitPrice } = parseItemQtyAndRate(item.name || "", totalVal, Number(item.qty || 1), item.unitPrice)
-                          return {
-                            sn: idx + 1,
-                            itemName: item.name || 'Package item',
-                            referenceId: item.referenceId || 'N/A',
-                            qty,
-                            price: unitPrice,
-                            total: totalVal,
-                            discountAmount: 0,
-                            allowDiscount: Boolean((item as any).allowDiscount),
-                            isTaxable: item.isTaxable !== false,
-                            isTscApplicable: item.isTscApplicable === true,
-                          }
-                        })
-                      : [
-                          {
-                            sn: 1,
-                            itemName: order.packagePrice?.packageName || customer.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'ARR-100-MBPS',
-                            referenceId: order.packagePrice?.referenceId || customer.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
-                            qty: 1,
-                            price: order.packagePrice?.price ?? order.totalAmount,
-                            total: order.totalAmount,
-                            isTaxable: true,
-                            isTscApplicable: false,
-                          }
-                        ];
+                        : configuredItems.length > 0
+                          ? configuredItems.map((item, idx) => {
+                            const totalVal = Number(item.amount || 0)
+                            const { qty, unitPrice } = parseItemQtyAndRate(item.name || "", totalVal, Number(item.qty || 1), item.unitPrice)
+                            return {
+                              sn: idx + 1,
+                              itemName: item.name || 'Package item',
+                              referenceId: item.referenceId || 'N/A',
+                              qty,
+                              price: unitPrice,
+                              total: totalVal,
+                              discountAmount: 0,
+                              allowDiscount: Boolean((item as any).allowDiscount),
+                              isTaxable: item.isTaxable !== false,
+                              isTscApplicable: item.isTscApplicable === true,
+                            }
+                          })
+                          : [
+                            {
+                              sn: 1,
+                              itemName: order.packagePrice?.packageName || customer.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'ARR-100-MBPS',
+                              referenceId: order.packagePrice?.referenceId || customer.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
+                              qty: 1,
+                              price: order.packagePrice?.price ?? order.totalAmount,
+                              total: order.totalAmount,
+                              isTaxable: true,
+                              isTscApplicable: false,
+                            }
+                          ];
                     const orderPlanLabel = (() => {
                       const planName = order.packagePrice?.packagePlanDetails?.planName || order.packagePrice?.packageName || customer.subscribedPkg?.packagePlanDetails?.planName || customer.subscribedPkg?.packageName || ""
                       const duration = order.packagePrice?.packageDuration || customer.subscribedPkg?.packageDuration || ""
@@ -6905,92 +6905,92 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               {!isCancelledOrder && !order.isPaid && (
                                 <>
                                   {canPayInvoice && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 px-2 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
-                                    onClick={async () => {
-                                      setPayOrderTarget(order)
-                                      setPayOrderReceipt("")
-                                      try {
-                                        const [years, methods] = await Promise.all([
-                                          apiRequest<any[]>("/billing/fiscal-years"),
-                                          apiRequest<any[]>("/billing/payment-methods?enabled=true")
-                                        ])
-                                        setRenewFiscalYearId(String((years || []).find(y => y.isActive)?.id || ""))
-                                        setRenewPaymentMethods(methods || [])
-                                        setPayOrderMethodId(String((methods || []).find(m => m.isDefault)?.id || methods?.[0]?.id || ""))
-                                      } catch {
-                                        toast.error("Failed to load payment methods")
-                                      }
-                                    }}
-                                  >
-                                    Pay Invoice
-                                  </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 px-2 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                                      onClick={async () => {
+                                        setPayOrderTarget(order)
+                                        setPayOrderReceipt("")
+                                        try {
+                                          const [years, methods] = await Promise.all([
+                                            apiRequest<any[]>("/billing/fiscal-years"),
+                                            apiRequest<any[]>("/billing/payment-methods?enabled=true")
+                                          ])
+                                          setRenewFiscalYearId(String((years || []).find(y => y.isActive)?.id || ""))
+                                          setRenewPaymentMethods(methods || [])
+                                          setPayOrderMethodId(String((methods || []).find(m => m.isDefault)?.id || methods?.[0]?.id || ""))
+                                        } catch {
+                                          toast.error("Failed to load payment methods")
+                                        }
+                                      }}
+                                    >
+                                      Pay Invoice
+                                    </Button>
                                   )}
                                   {canAdjustInvoice && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-6 px-2 text-xs border-blue-600 text-blue-700 hover:bg-blue-50"
-                                    onClick={() => setAdjustOrderTarget(order)}
-                                  >
-                                    Adjust / Discount
-                                  </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 px-2 text-xs border-blue-600 text-blue-700 hover:bg-blue-50"
+                                      onClick={() => setAdjustOrderTarget(order)}
+                                    >
+                                      Adjust / Discount
+                                    </Button>
                                   )}
                                   {canApproveGateway && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant={order.approvedForOnlinePayment ? "default" : "outline"}
-                                    disabled={approvingOrderId === order.id}
-                                    className={`h-6 px-2 text-xs ${order.approvedForOnlinePayment ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border-indigo-500 text-indigo-700 hover:bg-indigo-50"}`}
-                                    onClick={async () => {
-                                      try {
-                                        setApprovingOrderId(order.id)
-                                        await apiRequest(`/billing/orders/${order.id}/approve-payment`, {
-                                          method: "POST",
-                                          body: JSON.stringify({ approved: !order.approvedForOnlinePayment }),
-                                        })
-                                        toast.success(!order.approvedForOnlinePayment ? "Approved for online payment gateway" : "Removed from online payment gateway")
-                                        const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                        if (updatedCustomer) setCustomer(updatedCustomer)
-                                      } catch (err: any) {
-                                        toast.error(err?.message || "Failed to update gateway approval")
-                                      } finally {
-                                        setApprovingOrderId(null)
-                                      }
-                                    }}
-                                  >
-                                    {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
-                                  </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant={order.approvedForOnlinePayment ? "default" : "outline"}
+                                      disabled={approvingOrderId === order.id}
+                                      className={`h-6 px-2 text-xs ${order.approvedForOnlinePayment ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border-indigo-500 text-indigo-700 hover:bg-indigo-50"}`}
+                                      onClick={async () => {
+                                        try {
+                                          setApprovingOrderId(order.id)
+                                          await apiRequest(`/billing/orders/${order.id}/approve-payment`, {
+                                            method: "POST",
+                                            body: JSON.stringify({ approved: !order.approvedForOnlinePayment }),
+                                          })
+                                          toast.success(!order.approvedForOnlinePayment ? "Approved for online payment gateway" : "Removed from online payment gateway")
+                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                          if (updatedCustomer) setCustomer(updatedCustomer)
+                                        } catch (err: any) {
+                                          toast.error(err?.message || "Failed to update gateway approval")
+                                        } finally {
+                                          setApprovingOrderId(null)
+                                        }
+                                      }}
+                                    >
+                                      {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
+                                    </Button>
                                   )}
                                   {canAdjustInvoice && (hasTotalMismatch || needsDropWireSync || isLegacySinglePackageRow) && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={recalculatingOrderId === order.id}
-                                    className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
-                                    onClick={async () => {
-                                      try {
-                                        setRecalculatingOrderId(order.id)
-                                        await apiRequest(`/billing/orders/${order.id}/recalculate`, { method: "POST" })
-                                        toast.success("Invoice drop wire and tax totals recalculated")
-                                        const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                        if (updatedCustomer) setCustomer(updatedCustomer)
-                                      } catch (err: any) {
-                                        toast.error(err?.message || "Failed to recalculate invoice")
-                                      } finally {
-                                        setRecalculatingOrderId(null)
-                                      }
-                                    }}
-                                  >
-                                    <RefreshCw className={`h-3 w-3 mr-1 ${recalculatingOrderId === order.id ? "animate-spin" : ""}`} />
-                                    Recalculate
-                                  </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={recalculatingOrderId === order.id}
+                                      className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
+                                      onClick={async () => {
+                                        try {
+                                          setRecalculatingOrderId(order.id)
+                                          await apiRequest(`/billing/orders/${order.id}/recalculate`, { method: "POST" })
+                                          toast.success("Invoice drop wire and tax totals recalculated")
+                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                          if (updatedCustomer) setCustomer(updatedCustomer)
+                                        } catch (err: any) {
+                                          toast.error(err?.message || "Failed to recalculate invoice")
+                                        } finally {
+                                          setRecalculatingOrderId(null)
+                                        }
+                                      }}
+                                    >
+                                      <RefreshCw className={`h-3 w-3 mr-1 ${recalculatingOrderId === order.id ? "animate-spin" : ""}`} />
+                                      Recalculate
+                                    </Button>
                                   )}
                                 </>
                               )}
@@ -7096,7 +7096,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               {totalDiscountAmount > 0 && (
                                 <>
                                   <span className="text-emerald-600 dark:text-emerald-400">Discount</span>
-                                  <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(lineAlloc.preTaxDiscountTotal > 0 ? lineAlloc.preTaxDiscountTotal : totalDiscountAmount)}</span>
+                                  <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(totalDiscountAmount)}</span>
                                 </>
                               )}
                               <span className="text-muted-foreground">TSC ({billingTscPercentage}%)</span><span className="text-right font-mono">{formatPrice(itemsTsc)}</span>
@@ -7604,11 +7604,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             onSaveSuccess={fetchCustomerData}
           />
 
-          
 
-      
 
-      <ConfirmDialog
+
+
+          <ConfirmDialog
             open={deleteDeviceOpen}
             onOpenChange={(open) => {
               setDeleteDeviceOpen(open)
@@ -7622,11 +7622,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             onConfirm={confirmDeleteDevice}
           />
 
-          
 
-      
 
-      <ConfirmDialog
+
+
+          <ConfirmDialog
             open={Boolean(rebootDevice)}
             onOpenChange={(open) => { if (!open && !rebootingSerial) setRebootDevice(null) }}
             title="Reboot ACS device?"
@@ -7682,9 +7682,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             Change OLT/PON
                           </Button>
                         )}
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-8 w-8 text-muted-foreground hover:text-foreground"
                           onClick={() => {
                             setEditingDevice(device)
@@ -7695,9 +7695,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           <Pencil className="h-4 w-4" />
                           <span className="sr-only">Edit</span>
                         </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
+                        <Button
+                          variant="ghost"
+                          size="icon"
                           className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
                           onClick={() => handleReturnOrDeleteDevice(device)}
                           disabled={actionLoading || isRemoving}
@@ -7937,9 +7937,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               <td className="py-2 px-3 text-xs font-mono">{usageStr}</td>
                               <td className="py-2 px-3 text-right">
                                 <div className="flex justify-end gap-2">
-                                  <Button 
-                                    size="sm" 
-                                    variant="destructive" 
+                                  <Button
+                                    size="sm"
+                                    variant="destructive"
                                     className="h-7 px-2 text-xs"
                                     onClick={() => handleDisconnectSessionId(session.acctsessionid)}
                                     disabled={actionLoading}
@@ -7997,18 +7997,18 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 ? radiusAuthLogs
                 : (customer?.connectionUsers && customer.connectionUsers.length > 0)
                   ? customer.connectionUsers.map((user: any) => ({
-                      id: `virtual-${user.id}`,
-                      date: null,
-                      username: user.username,
-                      password: "N/A",
-                      mac: "N/A",
-                      calledId: "N/A",
-                      framedIp: "N/A",
-                      nasIp: "N/A",
-                      nasPort: "N/A",
-                      reply: "N/A",
-                      reason: "No radius logs found (using database profile)"
-                    }))
+                    id: `virtual-${user.id}`,
+                    date: null,
+                    username: user.username,
+                    password: "N/A",
+                    mac: "N/A",
+                    calledId: "N/A",
+                    framedIp: "N/A",
+                    nasIp: "N/A",
+                    nasPort: "N/A",
+                    reply: "N/A",
+                    reason: "No radius logs found (using database profile)"
+                  }))
                   : [];
 
               return (
@@ -8060,25 +8060,25 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   log.reply === "Access-Accept" &&
                                   (log.boundMac || /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(log.mac || ""))) &&
                                   log.username && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 gap-1 px-2 text-xs"
-                                    disabled={bindingRadiusMac !== null}
-                                    onClick={() => bindRadiusMac(log.username, log.boundMac || log.mac, !log.boundMac)}
-                                    title={log.boundMac
-                                      ? `Remove Calling-Station-Id ${log.boundMac} from ${log.username}`
-                                      : `Bind ${log.mac} to ${log.username} as Calling-Station-Id`}
-                                  >
-                                    {bindingRadiusMac === `${log.username}:${log.boundMac ? "unbind" : "bind"}` ? (
-                                      <Loader2 className="h-3 w-3 animate-spin" />
-                                    ) : (
-                                      <Link className="h-3 w-3" />
-                                    )}
-                                    {log.boundMac ? "Unbind MAC" : "Bind MAC"}
-                                  </Button>
-                                )}
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 gap-1 px-2 text-xs"
+                                      disabled={bindingRadiusMac !== null}
+                                      onClick={() => bindRadiusMac(log.username, log.boundMac || log.mac, !log.boundMac)}
+                                      title={log.boundMac
+                                        ? `Remove Calling-Station-Id ${log.boundMac} from ${log.username}`
+                                        : `Bind ${log.mac} to ${log.username} as Calling-Station-Id`}
+                                    >
+                                      {bindingRadiusMac === `${log.username}:${log.boundMac ? "unbind" : "bind"}` ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <Link className="h-3 w-3" />
+                                      )}
+                                      {log.boundMac ? "Unbind MAC" : "Bind MAC"}
+                                    </Button>
+                                  )}
                               </div>
                             </td>
                             <td className="py-2 px-3 font-mono text-xs">{log.calledId || "N/A"}</td>
@@ -8188,17 +8188,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             (() => {
               const sub = nettvDetails.subscriber || {};
               const details = sub.details || {};
-              
+
               // Construct full name
-              const fullName = details.fname 
+              const fullName = details.fname
                 ? `${details.fname || ""} ${details.mname || ""} ${details.lname || ""}`.trim()
-                : sub.fname 
+                : sub.fname
                   ? `${sub.fname} ${sub.lname || ""}`.trim()
                   : "N/A";
-              
+
               // Construct phone/mobile
               const phone = details.phone_no || details.mobile_no || sub.phone_no || sub.mobile_no || "N/A";
-              
+
               // Construct address
               const address = details.address || sub.address || "N/A";
               const city = details.city || "N/A";
@@ -8208,7 +8208,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
               // Reseller info
               const reseller = sub.reseller || {};
-              
+
               // User STBs list
               const userStbs = sub.user_stbs || nettvDetails.stbs || [];
 
@@ -8216,7 +8216,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                 <div className="space-y-6">
                   {/* Grid of basic info */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    
+
                     {/* Subscriber Account Details */}
                     <CardContainer title="Subscriber Account Details" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-1">
@@ -8332,7 +8332,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           const stbStatus = stbItem.status || mainStb.status || "N/A";
                           const isActive = String(stbStatus) === "1" || String(stbStatus).toLowerCase() === "active";
                           const pkgs = stbItem.stb_packages || mainStb.subscribed_packages || stbItem.subscribed_packages || stbItem.active_package || [];
-                          
+
                           let maxExpiry = "N/A";
                           pkgs.forEach((pkg: any) => {
                             const exp = pkg.expiry_date || pkg.package_subscription_details?.[0]?.expiry_date;
@@ -8500,7 +8500,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     return (
                       <div key={log.id} className="relative group">
                         <div className="absolute -left-[31px] top-1.5 w-3 h-3 rounded-full bg-indigo-500 border-2 border-white ring-4 ring-indigo-50 dark:ring-indigo-950/20 group-hover:bg-indigo-600 transition-colors" />
-                        
+
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
                           <div>
                             <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 uppercase">
