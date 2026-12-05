@@ -2824,6 +2824,12 @@ export function AddCustomerForm() {
       }
     }
 
+    // For Infra Share, user must select at least one device
+    if (isInfraShare && devices.length === 0) {
+      newErrors.devices = "Please select at least one device for Infra Share provisioning"
+      isValid = false
+    }
+
     // Validate portal login username availability if provided
     if (customerLogin.username.trim()) {
       const portalStatus = usernameStatuses["portal"]
@@ -5002,7 +5008,10 @@ export function AddCustomerForm() {
                       </div>
 
                       {devices.length === 0 ? (
-                        <p className="text-sm text-muted-foreground italic">No devices added yet.</p>
+                        <div className="space-y-1">
+                          <p className="text-sm text-muted-foreground italic">No devices added yet. Click &quot;Add Device&quot; to select a device.</p>
+                          {errors.devices && <p className="text-sm text-red-500">{errors.devices}</p>}
+                        </div>
                       ) : (
                         <div className="space-y-2">
                           {devices.map((device, index) => (

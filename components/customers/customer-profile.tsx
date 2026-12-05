@@ -1167,18 +1167,20 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
     }
   }, [device, open])
 
-  // Fetch branch stock
+  // Fetch branch / provisioning stock (Admin & Global Support see branch/stock devices; regular users see only their assigned devices including Drop Wire)
   useEffect(() => {
     if (open && user?.id) {
       setLoadingInventory(true)
-      const query = formData.deviceType === "DROPWIRE"
-        ? `/inventory?type=DROPWIRE&forProvisioning=true`
-        : `/inventory?type=${encodeURIComponent(formData.deviceType)}&status=ASSIGNED_TO_USER&userId=${user.id}`
+      const selectedBranch =
+        typeof window !== "undefined" ? localStorage.getItem("selected-branch-id") : null
+      const branchQuery =
+        selectedBranch && selectedBranch !== "all"
+          ? `&branchId=${encodeURIComponent(selectedBranch)}`
+          : ""
+      const query = `/inventory?type=${encodeURIComponent(formData.deviceType)}&forProvisioning=true${branchQuery}`
       apiRequest<any[]>(query)
         .then(data => {
-          const available = (data || []).filter((item: any) =>
-            !item.customerId && (formData.deviceType === "DROPWIRE" || (item.status === "ASSIGNED_TO_USER" && Number(item.userId) === Number(user.id)))
-          )
+          const available = (Array.isArray(data) ? data : []).filter((item: any) => !item.customerId)
           setInventoryItems(available)
         })
         .catch(console.error)

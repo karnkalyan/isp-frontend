@@ -204,12 +204,35 @@ export function InventoryOverview() {
     }
     const [branchBreakdownModal, setBranchBreakdownModal] = useState<any>(null)
     const [breakdownTypeSearch, setBreakdownTypeSearch] = useState("")
+    const [serverPagination, setServerPagination] = useState<{ total: number; page: number; limit: number; totalPages: number } | null>(null)
+    const [serverStats, setServerStats] = useState<{ total: number; inStock: number; installed: number; faulty: number; customerAssigned: number; userAssigned: number; unassigned: number } | null>(null)
 
-    const fetchInventory = async () => {
+    const fetchInventory = async (opts?: { page?: number; limit?: number; search?: string; type?: string; status?: string }) => {
         setLoading(true)
         try {
-            const data = await apiRequest("/inventory")
-            setItems(data || [])
+            const p = opts?.page ?? currentPage
+            const l = opts?.limit ?? pageSize
+            const q = opts?.search ?? searchTerm
+            const t = opts?.type ?? selectedTypeFilter
+            const sf = opts?.status ?? statusFilter
+            const params = new URLSearchParams({
+                page: String(p),
+                limit: String(l),
+            })
+            if (q && q.trim()) params.set("search", q.trim())
+            if (t && t !== "ALL") params.set("type", t)
+            if (sf && sf !== "all") params.set("statusFilter", sf)
+
+            const res: any = await apiRequest(`/inventory?${params.toString()}`)
+            if (Array.isArray(res)) {
+                setItems(res)
+                setServerPagination(null)
+                setServerStats(null)
+            } else {
+                setItems(Array.isArray(res?.items) ? res.items : [])
+                setServerPagination(res?.pagination || null)
+                setServerStats(res?.stats || null)
+            }
         } catch (error: any) {
             toast({ title: "Error", description: "Failed to fetch inventory", variant: "destructive" })
         } finally {
@@ -231,11 +254,17 @@ export function InventoryOverview() {
     }
 
     useEffect(() => {
-        fetchInventory()
         apiRequest("/branches").then(data => setBranches(Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [])).catch(() => {})
         apiRequest("/vendors").then(data => setVendors(Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [])).catch(() => {})
         apiRequest("/users").then(data => setUsers(Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [])).catch(() => {})
     }, [])
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchInventory()
+        }, searchTerm ? 250 : 0)
+        return () => clearTimeout(timer)
+    }, [currentPage, pageSize, searchTerm, selectedTypeFilter, statusFilter])
 
     useEffect(() => {
         if (bulkAssignOpen && bulkAssignTarget === "CUSTOMER" && customers.length === 0) {
@@ -571,11 +600,12 @@ export function InventoryOverview() {
         return matchesSearch && matchesStatus && matchesType
     })
 
-    const totalPages = Math.max(1, Math.ceil(filteredGroupedItems.length / pageSize))
+    const totalPages = serverPagination ? serverPagination.totalPages : Math.max(1, Math.ceil(filteredGroupedItems.length / pageSize))
     const paginatedGroupedItems = React.useMemo(() => {
+        if (serverPagination) return filteredGroupedItems
         const start = (currentPage - 1) * pageSize
         return filteredGroupedItems.slice(start, start + pageSize)
-    }, [filteredGroupedItems, currentPage, pageSize])
+    }, [filteredGroupedItems, currentPage, pageSize, serverPagination])
 
     const selectableGroupedItems = filteredGroupedItems.filter(group => group.primary)
 
@@ -587,13 +617,13 @@ export function InventoryOverview() {
         return Object.entries(statuses)
     }
 
-    const totalGroupedStock = groupedItems.length
-    const availableGroupedStock = groupedItems.filter(group => group.records.some(item => item.status === 'IN_STOCK')).length
-    const installedGroupedStock = groupedItems.filter(group => group.records.some(item => item.status === 'INSTALLED_AT_CUSTOMER' || item.status === 'ASSIGNED_TO_CUSTOMER')).length
-    const faultyGroupedStock = groupedItems.filter(group => group.records.some(item => item.status === 'FAULTY')).length
-    const customerAssignedStock = groupedItems.filter(group => group.records.some(item => item.customerId || ['ASSIGNED_TO_CUSTOMER', 'INSTALLED_AT_CUSTOMER'].includes(item.status))).length
-    const userAssignedStock = groupedItems.filter(group => group.records.some(item => item.userId || item.status === 'ASSIGNED_TO_USER')).length
-    const unassignedStock = groupedItems.filter(group => group.records.some(item => !item.customerId && !item.userId && !item.assignedRoleId && ['IN_STOCK', 'RETURNED'].includes(item.status))).length
+    const totalGroupedStock = serverStats ? serverStats.total : groupedItems.length
+    const availableGroupedStock = serverStats ? serverStats.inStock : groupedItems.filter(group => group.records.some(item => item.status === 'IN_STOCK')).length
+    const installedGroupedStock = serverStats ? serverStats.installed : groupedItems.filter(group => group.records.some(item => item.status === 'INSTALLED_AT_CUSTOMER' || item.status === 'ASSIGNED_TO_CUSTOMER')).length
+    const faultyGroupedStock = serverStats ? serverStats.faulty : groupedItems.filter(group => group.records.some(item => item.status === 'FAULTY')).length
+    const customerAssignedStock = serverStats ? serverStats.customerAssigned : groupedItems.filter(group => group.records.some(item => item.customerId || ['ASSIGNED_TO_CUSTOMER', 'INSTALLED_AT_CUSTOMER'].includes(item.status))).length
+    const userAssignedStock = serverStats ? serverStats.userAssigned : groupedItems.filter(group => group.records.some(item => item.userId || item.status === 'ASSIGNED_TO_USER')).length
+    const unassignedStock = serverStats ? serverStats.unassigned : groupedItems.filter(group => group.records.some(item => !item.customerId && !item.userId && !item.assignedRoleId && ['IN_STOCK', 'RETURNED'].includes(item.status))).length
 
     const getStatusBadge = (status: string) => {
         switch (status) {
