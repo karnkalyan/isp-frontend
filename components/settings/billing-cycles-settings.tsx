@@ -315,8 +315,13 @@ export function ExtraChargesSettings() {
             </div>
           </div>
 
-          <div className="mb-4 space-y-2">
-            <Label>Item Type (Tap to apply type rules)</Label>
+          <div className="mb-4 rounded-lg border bg-muted/20 p-3 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Label className="text-sm font-semibold">Item Type (Tap to apply default rules)</Label>
+              <span className="text-[11px] text-muted-foreground">
+                Active rules: {items.isTaxable ? "VAT 13%" : "No VAT"} • {items.isTscApplicable ? "TSC 10%" : "No TSC"} • {items.allowDiscount ? "Discount Allowed" : "No Discount"}{items.isDropWireDynamic ? " • Drop Wire/m" : ""}
+              </span>
+            </div>
             <div className="flex flex-wrap gap-2">
               {ITEM_TYPES.map((opt) => {
                 const active = (items.itemType || "OTHER") === opt.value
@@ -333,7 +338,7 @@ export function ExtraChargesSettings() {
                         itemType: t,
                         isTaxable: true,
                         isTscApplicable: t === "INTERNET" ? true : (t === "SUPPORT" || t === "DROP_WIRE" || t === "ONT" || t === "ROUTER" || t === "SET_TOP_BOX" ? false : prev.isTscApplicable),
-                        allowDiscount: t === "INTERNET" || t === "SUPPORT" ? true : prev.allowDiscount,
+                        allowDiscount: t === "INTERNET" || t === "SUPPORT" ? true : false,
                         isDropWireDynamic: t === "DROP_WIRE" ? true : (t === "INTERNET" || t === "SUPPORT" ? false : prev.isDropWireDynamic),
                         inventoryItemGroup:
                           t === "DROP_WIRE" && !prev.inventoryItemGroup ? "Drop Wire"
@@ -349,6 +354,9 @@ export function ExtraChargesSettings() {
                 )
               })}
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Tapping a type sets recommended defaults (e.g. Internet = VAT + TSC + Discount; Support = VAT + Discount; Drop Wire = VAT + Dynamic/m + Drop Wire Inventory). You can override any rule below.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-6 gap-4 mb-4">
@@ -401,7 +409,30 @@ export function ExtraChargesSettings() {
               />
             </div>
             <div>
-              <Label htmlFor="applicablePackages">Applicable Packages</Label>
+              <div className="flex items-center justify-between mb-1">
+                <Label htmlFor="applicablePackages">Applicable Packages</Label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPackagesModalCharge({
+                      id: editingId || 0,
+                      name: items.name || "Selected Item",
+                      code: items.code || "",
+                      isTaxable: items.isTaxable,
+                      isTscApplicable: items.isTscApplicable,
+                      amount: items.amount,
+                      forPackageCreation: items.forPackageCreation,
+                      isRenewal: items.isRenewal,
+                      description: items.description,
+                      applicablePackages: items.applicablePackageIds.map((id) => ({ id })),
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  title="Preview applicable packages"
+                >
+                  <Eye className="h-3.5 w-3.5" /> View ({items.applicablePackageIds.length || "All"})
+                </button>
+              </div>
               <SearchableSelect
                 options={packageOptions}
                 value={items.applicablePackageIds.map(String)}
@@ -436,15 +467,19 @@ export function ExtraChargesSettings() {
                 placeholder="Link inventory group (optional)"
               />
             </div>
-            <div className="flex items-center space-x-2 pt-8">
-              <input
-                id="allowDiscount"
-                type="checkbox"
-                className="h-4 w-4 rounded border-gray-350 text-indigo-600 focus:ring-indigo-500 bg-slate-900 border-slate-700"
-                checked={items.allowDiscount}
-                onChange={(e) => setItems({ ...items, allowDiscount: e.target.checked })}
+            <div>
+              <Label htmlFor="allowDiscount">Allow Discount (Tax-Aware)</Label>
+              <SearchableSelect
+                options={[
+                  { value: "false", label: "No (Excluded from discount)" },
+                  { value: "true", label: "Yes (Proportional discount)" },
+                ]}
+                value={String(Boolean(items.allowDiscount))}
+                onValueChange={(v) =>
+                  setItems((prev) => ({ ...prev, allowDiscount: v === "true" }))
+                }
+                placeholder="Allow discount?"
               />
-              <Label htmlFor="allowDiscount" className="text-sm font-medium">Allow Discount</Label>
             </div>
             <div className="flex items-center space-x-2 pt-8">
               <input
@@ -523,9 +558,11 @@ export function ExtraChargesSettings() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name / Code</TableHead>
+                <TableHead>Type</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Taxable</TableHead>
                 <TableHead>TSC Applicable</TableHead>
+                <TableHead>Discount</TableHead>
                 <TableHead>Renewal</TableHead>
                 <TableHead>Applicable Packages</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -540,7 +577,7 @@ export function ExtraChargesSettings() {
                 </TableRow>
               ) : paginatedCharges.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-6 text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-6 text-muted-foreground">
                     No extra charges found.
                   </TableCell>
                 </TableRow>
@@ -566,6 +603,11 @@ export function ExtraChargesSettings() {
                       </div>
                     </TableCell>
                     <TableCell>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-muted">
+                        {charge.itemType || "OTHER"}
+                      </span>
+                    </TableCell>
+                    <TableCell>
                       {new Intl.NumberFormat('en-NP', { style: 'currency', currency: 'NPR' }).format(charge.amount || 0)}
                     </TableCell>
                     <TableCell>
@@ -574,23 +616,28 @@ export function ExtraChargesSettings() {
                     <TableCell>
                       {charge.isTscApplicable ? "Yes" : "No"}
                     </TableCell>
+                    <TableCell>
+                      <span className={charge.allowDiscount ? "text-emerald-600 font-semibold" : "text-muted-foreground"}>
+                        {charge.allowDiscount ? "Yes" : "No"}
+                      </span>
+                    </TableCell>
                     <TableCell>{charge.isRenewal ? "Yes" : "No"}</TableCell>
                     <TableCell>
-                      {charge.applicablePackages.length > 0 ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setPackagesModalCharge(charge)}
-                          className="h-7 px-2 text-xs gap-1.5"
-                          title="View applicable packages"
-                        >
-                          <Eye className="h-3.5 w-3.5 text-primary" />
-                          <span>{charge.applicablePackages.length} {charge.applicablePackages.length === 1 ? "Package" : "Packages"}</span>
-                        </Button>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">No Packages Selected</span>
-                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setPackagesModalCharge(charge)}
+                        className="h-7 px-2 text-xs gap-1.5"
+                        title="View applicable packages"
+                      >
+                        <Eye className="h-3.5 w-3.5 text-primary" />
+                        <span>
+                          {charge.applicablePackages.length > 0
+                            ? `${charge.applicablePackages.length} ${charge.applicablePackages.length === 1 ? "Package" : "Packages"}`
+                            : "All / View"}
+                        </span>
+                      </Button>
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end space-x-1">
@@ -635,7 +682,11 @@ export function ExtraChargesSettings() {
             <div className="flex items-center justify-between border-b px-5 py-3">
               <div>
                 <h3 className="text-sm font-semibold">Applicable Packages — {packagesModalCharge.name}</h3>
-                <p className="text-xs text-muted-foreground">{packagesModalCharge.applicablePackages.length} package(s) linked</p>
+                <p className="text-xs text-muted-foreground">
+                  {packagesModalCharge.applicablePackages.length > 0
+                    ? `${packagesModalCharge.applicablePackages.length} package(s) linked`
+                    : `Applies to all ${packageOptions.length} active package(s)`}
+                </p>
               </div>
               <button
                 type="button"
@@ -646,14 +697,17 @@ export function ExtraChargesSettings() {
               </button>
             </div>
             <div className="p-5 max-h-[60vh] overflow-y-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
-              {packagesModalCharge.applicablePackages.map((p) => {
-                const label = packageMap.get(p.id) || `Package #${p.id}`
-                return (
-                  <div key={p.id} className="rounded border px-3 py-2 bg-muted/20 font-medium">
-                    {label}
-                  </div>
-                )
-              })}
+              {(packagesModalCharge.applicablePackages.length > 0
+                ? packagesModalCharge.applicablePackages.map((p) => ({
+                    id: p.id,
+                    label: packageMap.get(p.id) || `Package #${p.id}`,
+                  }))
+                : packageOptions.map((o) => ({ id: Number(o.value), label: o.label }))
+              ).map((pkg) => (
+                <div key={pkg.id} className="rounded border px-3 py-2 bg-muted/20 font-medium">
+                  {pkg.label}
+                </div>
+              ))}
             </div>
             <div className="flex justify-end border-t px-5 py-3">
               <Button type="button" size="sm" variant="outline" onClick={() => setPackagesModalCharge(null)}>
