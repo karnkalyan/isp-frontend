@@ -3,7 +3,7 @@ import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { OLTDetailed } from "@/components/fiber/olt-detailed"
 
 export const metadata: Metadata = {
-  title: "OLT Management | KisanNET Dashboard",
+  title: "OLT Management",
   description: "Manage your Optical Line Terminals (OLTs) and monitor their performance",
 }
 

@@ -137,6 +137,7 @@ export function SystemSettings() {
     customerIdNamePartLength: 5,
     showLicenseTab: true,
     isVpsVersion: true,
+    syncFirstInvoiceToAccounting: "true",
     leadBranchValidation: "optional",
     allowDuplicateLeadPhone: "false",
     allowDuplicateLeadEmail: "false",
@@ -355,6 +356,7 @@ export function SystemSettings() {
             customerIdNamePartLength: parseInt(data.customerIdNamePartLength || '5'),
             showLicenseTab: data.showLicenseTab !== 'false',
             isVpsVersion: data.isVpsVersion !== 'false',
+            syncFirstInvoiceToAccounting: data.syncFirstInvoiceToAccounting !== undefined ? String(data.syncFirstInvoiceToAccounting) : 'true',
             leadBranchValidation: data.leadBranchValidation || prev.leadBranchValidation,
             allowDuplicateLeadPhone: data.allowDuplicateLeadPhone || prev.allowDuplicateLeadPhone,
             allowDuplicateLeadEmail: data.allowDuplicateLeadEmail || prev.allowDuplicateLeadEmail,
@@ -1474,6 +1476,24 @@ export function SystemSettings() {
               <Switch
                 checked={settings.showFirstInvoiceOnExternalPayment === "true" || settings.showFirstInvoiceOnExternalPayment === true}
                 onCheckedChange={(checked) => updateSetting("showFirstInvoiceOnExternalPayment", checked.toString())}
+              />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/60 dark:border-emerald-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">Send First Invoice to Accounting (Trial to Active)</Label>
+                  <span className="text-[10px] font-semibold bg-emerald-200/80 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200 px-1.5 py-0.5 rounded">
+                    {String(settings.syncFirstInvoiceToAccounting) === "false" ? "No" : "Yes"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  If Yes (default), the customer&apos;s first paid invoice when converting from Trial to Active is synced to Accounting (Nepurix / Tshul). If No, only subsequent renewals are sent to Accounting.
+                </p>
+              </div>
+              <Switch
+                checked={String(settings.syncFirstInvoiceToAccounting) !== "false"}
+                onCheckedChange={(checked) => updateSetting("syncFirstInvoiceToAccounting", checked.toString())}
               />
             </div>
           </div>

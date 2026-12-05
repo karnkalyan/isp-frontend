@@ -28,7 +28,9 @@ import {
     ChevronsLeft,
     ChevronsRight,
     Layers,
-    UserCheck
+    UserCheck,
+    RefreshCw,
+    ShieldCheck
 } from "lucide-react"
 import { apiRequest } from "@/lib/api"
 import { toast } from "@/hooks/use-toast"
@@ -158,6 +160,48 @@ export function InventoryOverview() {
     const [savingEdit, setSavingEdit] = useState(false)
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
     const [deleteItemObj, setDeleteItemObj] = useState<any>(null)
+    const [syncingAccounting, setSyncingAccounting] = useState(false)
+    const [revalidatingAccounting, setRevalidatingAccounting] = useState(false)
+
+    const handleSyncFromAccounting = async () => {
+        try {
+            setSyncingAccounting(true)
+            const res = await apiRequest<any>("/inventory/sync-accounting", { method: "POST" })
+            toast({
+                title: "Accounting Sync Complete",
+                description: `Synced ${res?.syncedCount ?? 0} items (${res?.createdCount ?? 0} added, ${res?.updatedCount ?? 0} updated).`
+            })
+            await fetchInventory()
+        } catch (err: any) {
+            toast({
+                title: "Sync Failed",
+                description: err?.message || "Failed to sync items from accounting system.",
+                variant: "destructive"
+            })
+        } finally {
+            setSyncingAccounting(false)
+        }
+    }
+
+    const handleRevalidateAccounting = async () => {
+        try {
+            setRevalidatingAccounting(true)
+            const res = await apiRequest<any>("/inventory/revalidate-accounting", { method: "POST" })
+            toast({
+                title: "Revalidation Complete",
+                description: `Checked ${res?.revalidatedCount ?? 0} items. ${res?.usedCount ?? 0} marked as used in accounting.`
+            })
+            await fetchInventory()
+        } catch (err: any) {
+            toast({
+                title: "Revalidation Failed",
+                description: err?.message || "Failed to revalidate accounting items.",
+                variant: "destructive"
+            })
+        } finally {
+            setRevalidatingAccounting(false)
+        }
+    }
     const [branchBreakdownModal, setBranchBreakdownModal] = useState<any>(null)
     const [breakdownTypeSearch, setBreakdownTypeSearch] = useState("")
 
@@ -690,6 +734,26 @@ export function InventoryOverview() {
                         >
                             Unassigned ({unassignedStock})
                         </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleSyncFromAccounting}
+                            disabled={syncingAccounting}
+                            className="whitespace-nowrap border-emerald-500/40 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                        >
+                            {syncingAccounting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+                            Sync Accounting Items
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleRevalidateAccounting}
+                            disabled={revalidatingAccounting}
+                            className="whitespace-nowrap border-amber-500/40 text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                        >
+                            {revalidatingAccounting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />}
+                            Revalidate Used
+                        </Button>
                     </div>
                 </div>
 
@@ -746,8 +810,20 @@ export function InventoryOverview() {
                                                     <HardDrive className="h-4 w-4 text-slate-500" />
                                                 </div>
                                                 <div>
-                                                    <div className="font-bold text-sm">{item.name}</div>
-                                                    <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-widest">{item.type}</div>
+                                                    <div className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
+                                                        <span>{item.name}</span>
+                                                        {item.isUsedInAccounting && (
+                                                            <Badge variant="secondary" className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
+                                                                Used in Accounting
+                                                            </Badge>
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[10px] uppercase font-semibold text-muted-foreground tracking-widest flex items-center gap-2 flex-wrap">
+                                                        <span>{item.type}</span>
+                                                        {item.itemGroup && <span>• {item.itemGroup}</span>}
+                                                        {item.itemCode && <span>• {item.itemCode}</span>}
+                                                        {item.unitSymbol && <span>• {item.unitSymbol}</span>}
+                                                    </div>
                                                     {group.records.length > 1 && (
                                                         <Badge variant="outline" className="mt-1 text-[10px]">
                                                             {group.records.length} assignment records

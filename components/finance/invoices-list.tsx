@@ -447,6 +447,29 @@ export function InvoicesList() {
   const [cancelReason, setCancelReason] = useState("")
   const [cancelReleaseInvoiceNo, setCancelReleaseInvoiceNo] = useState(true)
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
+  const [cancelPreview, setCancelPreview] = useState<any | null>(null)
+  const [cancelDeductionAmount, setCancelDeductionAmount] = useState<string>("0")
+
+  useEffect(() => {
+    if (!cancelTargetInvoice?.id) {
+      setCancelPreview(null)
+      setCancelDeductionAmount("0")
+      return
+    }
+    let alive = true
+    apiRequest<any>(`/billing/orders/${cancelTargetInvoice.id}/cancel-preview`)
+      .then((res) => {
+        if (!alive) return
+        setCancelPreview(res)
+        setCancelDeductionAmount(String(res?.suggestedDeduction ?? 0))
+      })
+      .catch(() => {
+        if (!alive) return
+        setCancelPreview(null)
+        setCancelDeductionAmount("0")
+      })
+    return () => { alive = false }
+  }, [cancelTargetInvoice?.id])
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [status, setStatus] = useState("all")
@@ -1613,6 +1636,43 @@ export function InvoicesList() {
               </div>
             </div>
 
+            {cancelPreview && Number(cancelPreview.originalDeducted || 0) > 0 && (() => {
+              const orig = Number(cancelPreview.originalDeducted || 0)
+              const ded = Math.min(orig, Math.max(0, Number(cancelDeductionAmount || 0) || 0))
+              const refAmt = Math.max(0, Math.round((orig - ded) * 100) / 100)
+              return (
+                <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/20 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Wallet Deducted ({cancelPreview.entityType || "BRANCH"}):</span>
+                    <span className="font-mono font-semibold">{formatNpr(orig)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Used Duration (Auto):</span>
+                    <span className="font-mono">{cancelPreview.usedDays} / {cancelPreview.totalDays} days</span>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="invoices-cancel-deduction" className="text-xs font-semibold">
+                      Deduction Amount (NPR) — Auto-calculated, editable
+                    </Label>
+                    <Input
+                      id="invoices-cancel-deduction"
+                      type="number"
+                      min="0"
+                      max={orig}
+                      step="0.01"
+                      value={cancelDeductionAmount}
+                      onChange={(e) => setCancelDeductionAmount(e.target.value)}
+                      disabled={cancelSubmitting}
+                    />
+                  </div>
+                  <div className="flex justify-between border-t pt-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span>Refundable to Wallet:</span>
+                    <span className="font-mono">{formatNpr(refAmt)}</span>
+                  </div>
+                </div>
+              )
+            })()}
+
             <div className="space-y-1.5">
               <Label htmlFor="invoices-cancel-reason">Cancellation Reason</Label>
               <Input
@@ -1650,10 +1710,12 @@ export function InvoicesList() {
                     body: JSON.stringify({
                       reason: cancelReason.trim() || "Cancelled by administrator",
                       releaseInvoiceNumber: cancelReleaseInvoiceNo,
+                      deductionAmount: Math.max(0, Number(cancelDeductionAmount || 0) || 0),
                     }),
                   })
                   const freedMsg = res?.releasedInvoiceNumber ? ` (Invoice #${res.releasedInvoiceNumber} freed for reuse)` : ""
-                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}`)
+                  const refundMsg = res?.walletRefund?.refunded ? ` • Refunded NPR ${Number(res.walletRefund.refundableAmount || 0).toFixed(2)} to wallet` : ""
+                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}${refundMsg}`)
                   setCancelTargetInvoice(null)
                   setCancelReason("")
                   setCancelReleaseInvoiceNo(true)

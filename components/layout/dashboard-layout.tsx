@@ -76,6 +76,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthorized, setIsAuthorized] = useState(true);
+  const [ispDisplayName, setIspDisplayName] = useState<string>("");
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
   const normalizedRole = String(roleName || "").toLowerCase();
   const isCustomer = normalizedRole === "customer";
@@ -103,6 +104,46 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
     });
     return () => obs.disconnect();
   }, []);
+  useEffect(() => {
+    const fromUser =
+      user?.isp?.companyName ||
+      user?.isp?.name ||
+      user?.ispName ||
+      user?.companyName ||
+      "";
+    if (fromUser) {
+      setIspDisplayName(String(fromUser));
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/isp/public", { credentials: "include" });
+        if (!res.ok) return;
+        const json = await res.json();
+        const data = json?.data || json;
+        const resolved = data?.companyName || data?.name || data?.displayName || "";
+        if (!cancelled && resolved) setIspDisplayName(String(resolved));
+      } catch {
+        // ignore fallback
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  useEffect(() => {
+    if (typeof document === "undefined" || !ispDisplayName) return;
+    const rawTitle = document.title || "";
+    const cleanedBase = rawTitle
+      .replace(/\s*\|\s*(KisanNET Dashboard|Simul ISP Dashboard|ISP Dashboard)$/i, "")
+      .replace(/\s*-\s*(ISP Dashboard|ISP Management Dashboard)$/i, "")
+      .trim();
+    if (!cleanedBase || /^(ISP Management Dashboard|Radius Manager)$/i.test(cleanedBase)) {
+      document.title = `${ispDisplayName} - ISP Dashboard`;
+    } else if (!cleanedBase.toLowerCase().includes(ispDisplayName.toLowerCase())) {
+      document.title = `${cleanedBase} | ${ispDisplayName}`;
+    }
+  }, [pathname, ispDisplayName]);
 
   useEffect(() => {
     const resize = () => {

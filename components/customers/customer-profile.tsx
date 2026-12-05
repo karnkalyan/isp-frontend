@@ -1171,10 +1171,13 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   useEffect(() => {
     if (open && user?.id) {
       setLoadingInventory(true)
-      apiRequest<any[]>(`/inventory?type=${encodeURIComponent(formData.deviceType)}&status=ASSIGNED_TO_USER&userId=${user.id}`)
+      const query = formData.deviceType === "DROPWIRE"
+        ? `/inventory?type=DROPWIRE&forProvisioning=true`
+        : `/inventory?type=${encodeURIComponent(formData.deviceType)}&status=ASSIGNED_TO_USER&userId=${user.id}`
+      apiRequest<any[]>(query)
         .then(data => {
           const available = (data || []).filter((item: any) =>
-            item.status === "ASSIGNED_TO_USER" && Number(item.userId) === Number(user.id) && !item.customerId
+            !item.customerId && (formData.deviceType === "DROPWIRE" || (item.status === "ASSIGNED_TO_USER" && Number(item.userId) === Number(user.id)))
           )
           setInventoryItems(available)
         })
@@ -1188,24 +1191,27 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   }
 
   const handleInventorySelect = (value: string | string[]) => {
-    const serialNumber = Array.isArray(value) ? value[0] : value
-    const selectedIdentifier = normalizeIdentifier(serialNumber)
+    const selectedVal = Array.isArray(value) ? value[0] : value
+    const selectedIdentifier = normalizeIdentifier(selectedVal)
     const item = inventoryItems.find(i =>
-      i.serialNumber === serialNumber ||
+      String(i.id) === String(selectedVal) ||
+      i.serialNumber === selectedVal ||
       normalizeIdentifier(i.serialNumber) === selectedIdentifier ||
       normalizeIdentifier(i.ponSerialNumber) === selectedIdentifier ||
       normalizeIdentifier(i.macAddress) === selectedIdentifier
     )
     if (item) {
+      const isDw = formData.deviceType === "DROPWIRE" || item.type === "DROPWIRE"
       setFormData(prev => ({
         ...prev,
-        serialNumber: item.serialNumber,
+        serialNumber: item.serialNumber || (isDw ? (item.itemCode || `DW-${item.id}`) : prev.serialNumber),
         macAddress: item.macAddress || prev.macAddress,
         ponSerial: item.ponSerialNumber || item.serialNumber || prev.ponSerial,
         ponVendorIdIncluded: item.ponVendorIdIncluded !== false,
-        brand: item.name || prev.brand,
-        model: item.model || item.type || prev.model,
+        brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
+        model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
         inventoryItemId: item.id,
+        accountingItemName: item.name || (prev as any).accountingItemName,
       }))
     }
   }
@@ -1217,7 +1223,13 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   }
 
   const handleSubmit = () => {
-    if (!formData.brand || !formData.model || !formData.serialNumber) {
+    const isDw = formData.deviceType === "DROPWIRE"
+    if (isDw) {
+      if (!formData.inventoryItemId && !formData.model) {
+        toast.error("Please select a Drop Wire item from stock")
+        return
+      }
+    } else if (!formData.brand || !formData.model || !formData.serialNumber) {
       toast.error("Please fill all required fields")
       return
     }
@@ -1242,6 +1254,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
                 { value: "ONT", label: "ONT (Optical Network Terminal)" },
                 { value: "Router", label: "Router" },
                 { value: "STB", label: "Set-Top Box" },
+                { value: "DROPWIRE", label: "Drop Wire" },
               ]}
               value={formData.deviceType}
               onValueChange={(value) => handleChange("deviceType", Array.isArray(value) ? value[0] : value)}
@@ -1253,16 +1266,33 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
             <Label>Select Available Stock *</Label>
             <SearchableSelect
               options={inventoryItems.map(i => ({
-                value: i.serialNumber,
-                label: `${i.name} (${i.serialNumber})`
+                value: i.serialNumber || String(i.id),
+                label: i.serialNumber
+                  ? `${i.name} (${i.serialNumber})`
+                  : `${i.name}${i.itemCode ? ` (${i.itemCode})` : ""}${i.itemGroup ? ` - ${i.itemGroup}` : ""}`
               }))}
-              value={formData.serialNumber}
+              value={formData.serialNumber || (formData.inventoryItemId ? String(formData.inventoryItemId) : "")}
               onValueChange={handleInventorySelect}
               placeholder={loadingInventory ? "Loading inventory..." : "Select from branch stock"}
               disabled={loadingInventory}
             />
             <p className="text-[10px] text-muted-foreground">Only showing devices assigned to your user from your active branch.</p>
           </div>
+
+          {formData.deviceType === "DROPWIRE" && (
+            <div className="space-y-2">
+              <Label htmlFor="dwQuantity">Drop Wire Length / Quantity (Meters / Units)</Label>
+              <Input
+                id="dwQuantity"
+                type="number"
+                min="1"
+                step="1"
+                value={(formData as any).quantity ?? 1}
+                onChange={(e) => setFormData(prev => ({ ...prev, quantity: Math.max(1, Number(e.target.value) || 1) }))}
+                placeholder="e.g. 25"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -1659,6 +1689,29 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [cancelReason, setCancelReason] = useState("")
   const [cancelReleaseInvoiceNo, setCancelReleaseInvoiceNo] = useState(true)
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
+  const [cancelPreview, setCancelPreview] = useState<any | null>(null)
+  const [cancelDeductionAmount, setCancelDeductionAmount] = useState<string>("0")
+
+  useEffect(() => {
+    if (!cancelOrderTarget?.id) {
+      setCancelPreview(null)
+      setCancelDeductionAmount("0")
+      return
+    }
+    let alive = true
+    apiRequest<any>(`/billing/orders/${cancelOrderTarget.id}/cancel-preview`)
+      .then((res) => {
+        if (!alive) return
+        setCancelPreview(res)
+        setCancelDeductionAmount(String(res?.suggestedDeduction ?? 0))
+      })
+      .catch(() => {
+        if (!alive) return
+        setCancelPreview(null)
+        setCancelDeductionAmount("0")
+      })
+    return () => { alive = false }
+  }, [cancelOrderTarget?.id])
   const [payOrderMethodId, setPayOrderMethodId] = useState("")
   const [payOrderReceipt, setPayOrderReceipt] = useState("")
   const [payOrderLoading, setPayOrderLoading] = useState(false)
@@ -5341,6 +5394,43 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </div>
             </div>
 
+            {cancelPreview && Number(cancelPreview.originalDeducted || 0) > 0 && (() => {
+              const orig = Number(cancelPreview.originalDeducted || 0)
+              const ded = Math.min(orig, Math.max(0, Number(cancelDeductionAmount || 0) || 0))
+              const refAmt = Math.max(0, Math.round((orig - ded) * 100) / 100)
+              return (
+                <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/20 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Wallet Deducted ({cancelPreview.entityType || "BRANCH"}):</span>
+                    <span className="font-mono font-semibold">{formatPrice(orig)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Used Duration (Auto):</span>
+                    <span className="font-mono">{cancelPreview.usedDays} / {cancelPreview.totalDays} days</span>
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="profile-cancel-deduction" className="text-xs font-semibold">
+                      Deduction Amount (NPR) — Auto-calculated, editable
+                    </Label>
+                    <Input
+                      id="profile-cancel-deduction"
+                      type="number"
+                      min="0"
+                      max={orig}
+                      step="0.01"
+                      value={cancelDeductionAmount}
+                      onChange={(e) => setCancelDeductionAmount(e.target.value)}
+                      disabled={cancelSubmitting}
+                    />
+                  </div>
+                  <div className="flex justify-between border-t pt-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span>Refundable to Wallet:</span>
+                    <span className="font-mono">{formatPrice(refAmt)}</span>
+                  </div>
+                </div>
+              )
+            })()}
+
             <div className="space-y-1.5">
               <Label htmlFor="profile-cancel-reason">Cancellation Reason</Label>
               <Input
@@ -5378,10 +5468,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     body: JSON.stringify({
                       reason: cancelReason.trim() || "Cancelled by administrator",
                       releaseInvoiceNumber: cancelReleaseInvoiceNo,
+                      deductionAmount: Math.max(0, Number(cancelDeductionAmount || 0) || 0),
                     }),
                   })
                   const freedMsg = res?.releasedInvoiceNumber ? ` (Invoice #${res.releasedInvoiceNumber} freed for reuse)` : ""
-                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}`)
+                  const refundMsg = res?.walletRefund?.refunded ? ` • Refunded NPR ${Number(res.walletRefund.refundableAmount || 0).toFixed(2)} to wallet` : ""
+                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}${refundMsg}`)
                   setCancelOrderTarget(null)
                   setCancelReason("")
                   setCancelReleaseInvoiceNo(true)

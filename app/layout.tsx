@@ -11,7 +11,7 @@ import { LicenseExpiredModal } from "@/components/license-expired-modal";
 import { RootDashboardShell } from "@/components/layout/root-dashboard-shell";
 
 export const metadata: Metadata = {
-  title: "Radius Manager - ISP Dashboard",
+  title: "ISP Management Dashboard",
   description: "ISP Management Dashboard",
   generator: "Simulcast Technologies Pvt Ltd",
   applicationName: "ISP Manager",

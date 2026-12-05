@@ -21,6 +21,9 @@ type ExtraCharge = {
   forPackageCreation: boolean
   isRenewal: boolean
   isDropWireDynamic?: boolean
+  itemType?: string | null
+  allowDiscount?: boolean
+  inventoryItemGroup?: string | null
   description: string | null
   // FIX #1: The API sends 'id', not 'packageId'.
   applicablePackages: { id: number }[]
@@ -36,6 +39,9 @@ type FormItem = {
   forPackageCreation: boolean
   isRenewal: boolean
   isDropWireDynamic?: boolean
+  itemType: string
+  allowDiscount: boolean
+  inventoryItemGroup: string
   description: string
   applicablePackageIds: number[]
 }
@@ -52,6 +58,17 @@ export function ExtraChargesSettings() {
   const [searchQuery, setSearchQuery] = useState("")
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
+  const [inventoryGroupOptions, setInventoryGroupOptions] = useState<Option[]>([])
+
+  const ITEM_TYPES: Option[] = [
+    { value: "INTERNET", label: "Internet" },
+    { value: "SUPPORT", label: "Support & Maintenance" },
+    { value: "DROP_WIRE", label: "Drop Wire" },
+    { value: "ONT", label: "ONT" },
+    { value: "ROUTER", label: "Router" },
+    { value: "SET_TOP_BOX", label: "Set Top Box" },
+    { value: "OTHER", label: "Other / Service Charge" },
+  ]
 
   const initialItems: FormItem = {
     name: "",
@@ -61,6 +78,10 @@ export function ExtraChargesSettings() {
     amount: 0,
     forPackageCreation: false,
     isRenewal: false,
+    isDropWireDynamic: false,
+    itemType: "OTHER",
+    allowDiscount: false,
+    inventoryItemGroup: "",
     description: "",
     applicablePackageIds: [],
   }
@@ -145,6 +166,16 @@ export function ExtraChargesSettings() {
       })
 
     fetchExtraCharges()
+    apiRequest<{ itemGroups?: string[] }>("/inventory/item-groups")
+      .then((res) => {
+        const groups = Array.isArray(res?.itemGroups) ? res.itemGroups : []
+        const merged = Array.from(new Set(["Drop Wire", "ONT", "Router", "Set Top Box", ...groups]))
+        setInventoryGroupOptions([
+          { value: "", label: "None" },
+          ...merged.map((g) => ({ value: g, label: g }))
+        ])
+      })
+      .catch(() => {})
   }, [])
 
   const resetForm = () => {
@@ -188,6 +219,9 @@ export function ExtraChargesSettings() {
       forPackageCreation: charge.forPackageCreation || false,
       isRenewal: charge.isRenewal || false,
       isDropWireDynamic: charge.isDropWireDynamic || false,
+      itemType: charge.itemType || "OTHER",
+      allowDiscount: Boolean(charge.allowDiscount),
+      inventoryItemGroup: charge.inventoryItemGroup || "",
       description: charge.description || "",
       applicablePackageIds: charge.applicablePackages.map(p => p.id),
     })
@@ -281,6 +315,42 @@ export function ExtraChargesSettings() {
             </div>
           </div>
 
+          <div className="mb-4 space-y-2">
+            <Label>Item Type (Tap to apply type rules)</Label>
+            <div className="flex flex-wrap gap-2">
+              {ITEM_TYPES.map((opt) => {
+                const active = (items.itemType || "OTHER") === opt.value
+                return (
+                  <Button
+                    key={opt.value}
+                    type="button"
+                    size="sm"
+                    variant={active ? "default" : "outline"}
+                    onClick={() => {
+                      const t = opt.value
+                      setItems((prev) => ({
+                        ...prev,
+                        itemType: t,
+                        isTaxable: true,
+                        isTscApplicable: t === "INTERNET" ? true : (t === "SUPPORT" || t === "DROP_WIRE" || t === "ONT" || t === "ROUTER" || t === "SET_TOP_BOX" ? false : prev.isTscApplicable),
+                        allowDiscount: t === "INTERNET" || t === "SUPPORT" ? true : prev.allowDiscount,
+                        isDropWireDynamic: t === "DROP_WIRE" ? true : (t === "INTERNET" || t === "SUPPORT" ? false : prev.isDropWireDynamic),
+                        inventoryItemGroup:
+                          t === "DROP_WIRE" && !prev.inventoryItemGroup ? "Drop Wire"
+                          : t === "ONT" && !prev.inventoryItemGroup ? "ONT"
+                          : t === "ROUTER" && !prev.inventoryItemGroup ? "Router"
+                          : t === "SET_TOP_BOX" && !prev.inventoryItemGroup ? "Set Top Box"
+                          : prev.inventoryItemGroup,
+                      }))
+                    }}
+                  >
+                    {opt.label}
+                  </Button>
+                )
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-6 gap-4 mb-4">
             <div className="space-y-2">
               <Label htmlFor="amount">Amount</Label>
@@ -354,6 +424,27 @@ export function ExtraChargesSettings() {
                 onChange={(e) => setItems({ ...items, forPackageCreation: e.target.checked, amount: e.target.checked ? 0 : items.amount })}
               />
               <Label htmlFor="forPackageCreation" className="text-sm font-medium">For Package Creation</Label>
+            </div>
+            <div>
+              <Label htmlFor="inventoryItemGroup">Inventory Item Group</Label>
+              <SearchableSelect
+                options={inventoryGroupOptions}
+                value={items.inventoryItemGroup || ""}
+                onValueChange={(v) =>
+                  setItems((prev) => ({ ...prev, inventoryItemGroup: Array.isArray(v) ? (v[0] || "") : (v || "") }))
+                }
+                placeholder="Link inventory group (optional)"
+              />
+            </div>
+            <div className="flex items-center space-x-2 pt-8">
+              <input
+                id="allowDiscount"
+                type="checkbox"
+                className="h-4 w-4 rounded border-gray-350 text-indigo-600 focus:ring-indigo-500 bg-slate-900 border-slate-700"
+                checked={items.allowDiscount}
+                onChange={(e) => setItems({ ...items, allowDiscount: e.target.checked })}
+              />
+              <Label htmlFor="allowDiscount" className="text-sm font-medium">Allow Discount</Label>
             </div>
             <div className="flex items-center space-x-2 pt-8">
               <input

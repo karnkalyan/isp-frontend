@@ -635,24 +635,27 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   }
 
   const handleInventorySelect = (value: string | string[]) => {
-    const serialNumber = Array.isArray(value) ? value[0] : value
-    const selectedIdentifier = normalizeIdentifier(serialNumber)
+    const selectedVal = Array.isArray(value) ? value[0] : value
+    const selectedIdentifier = normalizeIdentifier(selectedVal)
     const item = inventoryItems.find(i =>
-      i.serialNumber === serialNumber ||
+      String(i.id) === String(selectedVal) ||
+      i.serialNumber === selectedVal ||
       normalizeIdentifier(i.serialNumber) === selectedIdentifier ||
       normalizeIdentifier(i.ponSerialNumber) === selectedIdentifier ||
       normalizeIdentifier(i.macAddress) === selectedIdentifier
     )
     if (item) {
+      const isDw = formData.deviceType === "DROPWIRE" || item.type === "DROPWIRE"
       setFormData(prev => ({
         ...prev,
-        serialNumber: item.serialNumber,
+        serialNumber: item.serialNumber || (isDw ? (item.itemCode || `DW-${item.id}`) : prev.serialNumber),
         macAddress: item.macAddress || prev.macAddress,
         ponSerial: item.ponSerialNumber || item.serialNumber || prev.ponSerial,
         ponVendorIdIncluded: item.ponVendorIdIncluded !== false,
-        brand: item.name || prev.brand,
-        model: item.model || item.type || prev.model,
+        brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
+        model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
         inventoryItemId: item.id,
+        accountingItemName: item.name || (prev as any).accountingItemName,
       }))
     }
   }
@@ -664,7 +667,13 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
   }
 
   const handleSubmit = () => {
-    if (!formData.brand || !formData.model || !formData.serialNumber) {
+    const isDw = formData.deviceType === "DROPWIRE"
+    if (isDw) {
+      if (!formData.inventoryItemId && !formData.model) {
+        toast.error("Please select a Drop Wire item from stock")
+        return
+      }
+    } else if (!formData.brand || !formData.model || !formData.serialNumber) {
       toast.error("Please fill all required fields")
       return
     }
@@ -689,6 +698,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
                 { value: "ONT", label: "ONT (Optical Network Terminal)" },
                 { value: "Router", label: "Router" },
                 { value: "STB", label: "Set-Top Box" },
+                { value: "DROPWIRE", label: "Drop Wire" },
               ]}
               value={formData.deviceType}
               onValueChange={(value) => handleChange("deviceType", Array.isArray(value) ? value[0] : value)}
@@ -700,16 +710,33 @@ function DeviceDialog({ open, onOpenChange, device, onSave }: DeviceDialogProps)
             <Label>Select Available Stock *</Label>
             <SearchableSelect
               options={inventoryItems.map(i => ({
-                value: i.serialNumber,
-                label: `${i.name} (${i.serialNumber})`
+                value: i.serialNumber || String(i.id),
+                label: i.serialNumber
+                  ? `${i.name} (${i.serialNumber})`
+                  : `${i.name}${i.itemCode ? ` (${i.itemCode})` : ""}${i.itemGroup ? ` - ${i.itemGroup}` : ""}`
               }))}
-              value={formData.serialNumber}
+              value={formData.serialNumber || (formData.inventoryItemId ? String(formData.inventoryItemId) : "")}
               onValueChange={handleInventorySelect}
               placeholder={loadingInventory ? "Loading inventory..." : "Select from branch stock"}
               disabled={loadingInventory}
             />
             <p className="text-[10px] text-muted-foreground">Only showing devices assigned to your user from your active branch.</p>
           </div>
+
+          {formData.deviceType === "DROPWIRE" && (
+            <div className="space-y-2">
+              <Label htmlFor="dwQuantity">Drop Wire Length / Quantity (Meters / Units)</Label>
+              <Input
+                id="dwQuantity"
+                type="number"
+                min="1"
+                step="1"
+                value={(formData as any).quantity ?? 1}
+                onChange={(e) => setFormData(prev => ({ ...prev, quantity: Math.max(1, Number(e.target.value) || 1) }))}
+                placeholder="e.g. 25"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
