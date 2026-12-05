@@ -19,6 +19,7 @@ export default function SecureSettingsPage() {
   const [sending, setSending] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [truncateOpen, setTruncateOpen] = useState(false)
+  const [localBackups, setLocalBackups] = useState<Array<{ filename: string; sizeBytes: number; createdAt: string }>>([])
 
   const [schedule, setSchedule] = useState({
     enabled: false,
@@ -26,13 +27,22 @@ export default function SecureSettingsPage() {
     email: "",
   })
 
+  const fetchLocalBackups = async () => {
+    try {
+      const res = await apiRequest<{ backups?: Array<{ filename: string; sizeBytes: number; createdAt: string }> }>("/secure-settings/backup/local")
+      setLocalBackups(Array.isArray(res?.backups) ? res.backups : [])
+    } catch {
+      // ignore
+    }
+  }
+
   useEffect(() => {
-    apiRequest<typeof schedule>("/secure-settings/backup/schedule")
-      .then((res) => {
+    Promise.all([
+      apiRequest<typeof schedule>("/secure-settings/backup/schedule").then((res) => {
         if (res) setSchedule(res)
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false))
+      }).catch(() => {}),
+      fetchLocalBackups(),
+    ]).finally(() => setLoading(false))
   }, [])
 
   const handleSaveSchedule = async () => {
@@ -86,21 +96,47 @@ export default function SecureSettingsPage() {
   }
 
   const handleSendNow = async () => {
-    if (!schedule.email.trim()) {
-      toast.error("Enter a recipient email address first")
-      return
-    }
     setSending(true)
     try {
       const res = await apiRequest<any>("/secure-settings/backup/send-now", {
         method: "POST",
         body: JSON.stringify({ email: schedule.email.trim() }),
       })
-      toast.success(res?.message || "Backup emailed successfully")
+      toast.success(res?.message || "Backup saved successfully")
+      await fetchLocalBackups()
     } catch (err: any) {
-      toast.error(err?.message || "Failed to send backup email")
+      toast.error(err?.message || "Failed to create backup")
     } finally {
       setSending(false)
+    }
+  }
+
+  const handleDownloadLocalFile = async (filename: string) => {
+    try {
+      const base = getDynamicBaseUrl().replace(/\/+$/, "")
+      const res = await fetch(`${base}/secure-settings/backup/local/${encodeURIComponent(filename)}`, {
+        credentials: "include",
+      })
+      if (!res.ok) throw new Error("Download failed")
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to download local backup")
+    }
+  }
+
+  const handleDeleteLocalFile = async (filename: string) => {
+    try {
+      await apiRequest(`/secure-settings/backup/local/${encodeURIComponent(filename)}`, { method: "DELETE" })
+      toast.success(`Deleted ${filename}`)
+      await fetchLocalBackups()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete local backup")
     }
   }
 
@@ -130,14 +166,14 @@ export default function SecureSettingsPage() {
                 </Button>
                 <Button type="button" variant="outline" onClick={handleSendNow} disabled={sending} className="gap-2">
                   {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
-                  {sending ? "Sending..." : "Email Backup Now"}
+                  {sending ? "Backing up..." : (schedule.email.trim() ? "Save Local & Email Now" : "Save Local Backup Now")}
                 </Button>
               </div>
 
               <div className="flex items-center justify-between rounded-lg border p-4">
                 <div>
                   <Label className="text-sm font-semibold">Enable Automatic Backup Cron</Label>
-                  <p className="text-xs text-muted-foreground">Automatically generate and email DB backups on the configured schedule</p>
+                  <p className="text-xs text-muted-foreground">Automatically save local .sql.zip backups on schedule (and email if recipients are entered)</p>
                 </div>
                 <Switch
                   checked={schedule.enabled}
@@ -160,17 +196,45 @@ export default function SecureSettingsPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label className="flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5" /> Backup Recipient Emails
+                    <Mail className="h-3.5 w-3.5" /> Backup Recipient Emails (Optional)
                   </Label>
                   <Input
                     type="text"
                     value={schedule.email}
                     onChange={(e) => setSchedule(prev => ({ ...prev, email: e.target.value }))}
-                    placeholder="admin@yourdomain.com, backup@yourdomain.com"
+                    placeholder="Optional: admin@yourdomain.com, backup@yourdomain.com"
                   />
-                  <p className="text-[11px] text-muted-foreground">Separate multiple email addresses with commas.</p>
+                  <p className="text-[11px] text-muted-foreground">Optional. Leave blank to store .sql.zip locally only, or separate multiple emails with commas.</p>
                 </div>
               </div>
+
+              {localBackups.length > 0 && (
+                <div className="rounded-lg border p-3 space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Saved Local Backups (.sql.zip)
+                  </div>
+                  <div className="divide-y max-h-56 overflow-y-auto">
+                    {localBackups.map((b) => (
+                      <div key={b.filename} className="flex items-center justify-between py-2 text-xs gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono font-medium truncate">{b.filename}</div>
+                          <div className="text-muted-foreground">
+                            {(b.sizeBytes / 1024).toFixed(1)} KB • {new Date(b.createdAt).toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadLocalFile(b.filename)} className="h-7 px-2 text-xs gap-1">
+                            <Download className="h-3 w-3" /> Download
+                          </Button>
+                          <Button type="button" size="sm" variant="ghost" onClick={() => handleDeleteLocalFile(b.filename)} className="h-7 px-2 text-xs text-destructive hover:text-destructive">
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="flex justify-end">
                 <Button type="button" onClick={handleSaveSchedule} disabled={saving} className="gap-2">
