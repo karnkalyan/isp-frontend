@@ -15,6 +15,7 @@ import { toast } from "react-hot-toast"
 import { CreateCustomInvoiceModal } from "@/components/finance/create-custom-invoice-modal"
 import { NepalPayQrModal, useNepalPayEnabled } from "@/components/payments/nepalpay-qr-modal"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { allocateLineDiscountsUI } from "@/lib/discount-calc"
 import { useUsernameAvailability, getUsernameStatusClassName } from "@/hooks/use-username-availability"
 import {
   User,
@@ -6820,6 +6821,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             qty,
                             price: unitPrice,
                             total: totalVal,
+                            discountAmount: Number(item.discountAmount || 0),
+                            allowDiscount: configured ? configured.allowDiscount === true : false,
                             isTaxable: isExtraAdjustment ? false : (configured ? configured.isTaxable !== false : true),
                             isTscApplicable: isExtraAdjustment ? false : (configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || "")))),
                           }
@@ -6835,6 +6838,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             qty,
                             price: unitPrice,
                             total: totalVal,
+                            discountAmount: 0,
+                            allowDiscount: Boolean((item as any).allowDiscount),
                             isTaxable: item.isTaxable !== false,
                             isTscApplicable: item.isTscApplicable === true,
                           }
@@ -6864,28 +6869,22 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       return clean
                     }
                     const discountItems = resolvedItems.filter((item) => String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0)
-                    const displayItems = resolvedItems
+                    const rawDisplayItems = resolvedItems
                       .filter((item) => !(String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0))
                       .map((item, idx) => ({
                         ...item,
                         sn: idx + 1,
                         itemName: formatDisplayItemName(item.itemName, item.referenceId)
                       }))
-                    const grossPositiveSubtotal = Math.round(displayItems.reduce((sum, item) => sum + Math.max(0, Number(item.total || 0)), 0) * 100) / 100
                     const totalDiscountAmount = Math.round(discountItems.reduce((sum, item) => sum + Math.abs(Number(item.total || 0)), 0) * 100) / 100
-                    const itemsSubtotal = Math.max(0, Math.round((grossPositiveSubtotal - totalDiscountAmount) * 100) / 100)
-                    const rawTsc = displayItems.reduce((sum, item) => sum + (item.isTscApplicable && Number(item.total || 0) > 0 ? Number(item.total || 0) * billingTscPercentage / 100 : 0), 0)
-                    const itemsTsc = itemsSubtotal <= 0
-                      ? 0
-                      : (grossPositiveSubtotal > 0 && itemsSubtotal < grossPositiveSubtotal
-                          ? Math.round(rawTsc * (itemsSubtotal / grossPositiveSubtotal) * 100) / 100
-                          : Math.round(rawTsc * 100) / 100)
-                    const grossTaxableItems = displayItems.reduce((sum, item) => item.isTaxable ? sum + Number(item.total || 0) : sum, 0)
-                    const taxableAmount = itemsSubtotal <= 0
-                      ? 0
-                      : Math.max(0, Math.round((grossTaxableItems - totalDiscountAmount + itemsTsc) * 100) / 100)
-                    const vatAmount = itemsSubtotal <= 0 ? 0 : Math.round(Math.max(0, taxableAmount) * 0.13 * 100) / 100
-                    const computedTotalAmount = itemsSubtotal <= 0 ? 0 : Math.max(0, Math.round((itemsSubtotal + itemsTsc + vatAmount) * 100) / 100)
+                    const lineAlloc = allocateLineDiscountsUI(rawDisplayItems, totalDiscountAmount, billingTscPercentage)
+                    const displayItems = lineAlloc.lines
+                    const grossPositiveSubtotal = lineAlloc.subTotal
+                    const itemsSubtotal = lineAlloc.netSubTotal
+                    const itemsTsc = lineAlloc.tscTotal
+                    const taxableAmount = lineAlloc.taxableAmount
+                    const vatAmount = lineAlloc.vatAmount
+                    const computedTotalAmount = lineAlloc.netTotal
                     const isCancelledOrder = Boolean(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED")
                     const hasTotalMismatch = !isCancelledOrder && !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
                     const needsDropWireSync = !isCancelledOrder && !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))
@@ -7066,6 +7065,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   <th className="py-2 px-3">Reference ID</th>
                                   <th className="py-2 px-3 text-center">Qty</th>
                                   <th className="py-2 px-3 text-right">Unit Price</th>
+                                  {totalDiscountAmount > 0 && <th className="py-2 px-3 text-right">Discount</th>}
                                   <th className="py-2 px-3 text-right">Total</th>
                                 </tr>
                               </thead>
@@ -7077,7 +7077,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                     <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{item.referenceId}</td>
                                     <td className="py-2.5 px-3 text-center">{item.qty}</td>
                                     <td className="py-2.5 px-3 text-right font-mono">{formatPrice(item.price)}</td>
-                                    <td className="py-2.5 px-3 text-right font-mono font-medium">{formatPrice(item.total)}</td>
+                                    {totalDiscountAmount > 0 && (
+                                      <td className="py-2.5 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400">
+                                        {item.lineDiscount > 0 ? `-${formatPrice(item.lineDiscount)}` : "-"}
+                                      </td>
+                                    )}
+                                    <td className="py-2.5 px-3 text-right font-mono font-medium">
+                                      {formatPrice(totalDiscountAmount > 0 ? item.discountedTotal : item.total)}
+                                    </td>
                                   </tr>
                                 ))}
                               </tbody>

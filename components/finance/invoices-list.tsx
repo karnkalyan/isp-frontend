@@ -21,6 +21,7 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { useAuth } from "@/contexts/AuthContext"
 import { apiRequest } from "@/lib/api"
+import { allocateLineDiscountsUI } from "@/lib/discount-calc"
 import { toast } from "react-hot-toast"
 
 const numberToWords = (amount: number) => {
@@ -200,6 +201,23 @@ function PrintableInvoice({
 
   const grossSubtotal = displayItems.filter((i: any) => Number(i.preTaxPrice) > 0).reduce((sum: number, item: any) => sum + Number(item.preTaxPrice), 0)
   const discountTotal = displayItems.filter((i: any) => Number(i.preTaxPrice) < 0).reduce((sum: number, item: any) => sum + Math.abs(Number(item.preTaxPrice)), 0)
+  const positiveDisplayItems = displayItems.filter((i: any) => Number(i.preTaxPrice) >= 0 && String(i.referenceId || "").toUpperCase() !== "DISCOUNT")
+  const printAlloc = allocateLineDiscountsUI(
+    positiveDisplayItems.map((it: any) => ({
+      ...it,
+      total: Number(it.preTaxPrice || 0),
+      discountAmount: Number(it.discountAmount || 0),
+    })),
+    discountTotal,
+    tscPct
+  )
+  if (discountTotal > 0 && !isLegacy) {
+    subtotal = printAlloc.subTotal
+    totalTsc = printAlloc.tscTotal
+    taxableAmount = printAlloc.taxableAmount
+    vat = printAlloc.vatAmount
+    total = Number(invoice?.amount ?? printAlloc.netTotal)
+  }
 
   const printedAt = new Date()
 
@@ -260,14 +278,16 @@ function PrintableInvoice({
         <table className="mt-8 w-full border-collapse text-sm">
           <thead>
             <tr>
-              {["S.N", "HS Code", "Particulars", "Description", "Qty", "Rate", "Amount (Rs.)"].map((head) => (
+              {["S.N", "HS Code", "Particulars", "Description", "Qty", "Rate", ...(discountTotal > 0 ? ["Discount"] : []), "Amount (Rs.)"].map((head) => (
                 <th key={head} className="border border-black p-1 text-left">{head}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {displayItems.map((item: any, index: number) => {
-              const price = item.preTaxPrice
+            {(discountTotal > 0 ? printAlloc.lines : positiveDisplayItems).map((item: any, index: number) => {
+              const rateVal = Number(item.rate ?? item.preTaxPrice ?? 0)
+              const discVal = Number(item.lineDiscount || 0)
+              const amountVal = discountTotal > 0 ? Number(item.discountedTotal ?? (rateVal - discVal)) : rateVal
               const isInternet = !item.referenceId || item.itemName?.toUpperCase().includes('INTERNET');
               const itemDesc = isInternet && invoice?.packageStart && invoice?.packageEnd
                 ? `INTERNET CHARGE FOR ${invoice.planName || invoice.packageName || "Internet"} EFFECTIVE FROM ${invoice.packageStart} TO ${invoice.packageEnd}`
@@ -280,12 +300,15 @@ function PrintableInvoice({
                   <td className="border-x border-black p-1 align-top">{item.itemName || invoice?.packageName || "Internet"}</td>
                   <td className="border-x border-black p-1 align-top">{itemDesc}</td>
                   <td className="border-x border-black p-1 align-top">1</td>
-                  <td className="border-x border-black p-1 text-right align-top">{price.toFixed(2)}</td>
-                  <td className="border-x border-black p-1 text-right align-top">{price.toFixed(2)}</td>
+                  <td className="border-x border-black p-1 text-right align-top">{rateVal.toFixed(2)}</td>
+                  {discountTotal > 0 && (
+                    <td className="border-x border-black p-1 text-right align-top">{discVal > 0 ? discVal.toFixed(2) : "-"}</td>
+                  )}
+                  <td className="border-x border-black p-1 text-right align-top">{amountVal.toFixed(2)}</td>
                 </tr>
               )
             })}
-            <tr><td colSpan={7} className="h-10 border-x border-b border-black"></td></tr>
+            <tr><td colSpan={discountTotal > 0 ? 8 : 7} className="h-10 border-x border-b border-black"></td></tr>
           </tbody>
         </table>
 
