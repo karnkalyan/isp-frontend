@@ -116,6 +116,7 @@ export function InventoryOverview() {
     const [users, setUsers] = useState<any[]>([])
     const [customers, setCustomers] = useState<any[]>([])
     const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>("ALL")
+    const [selectedGroupFilter, setSelectedGroupFilter] = useState<string>("ALL")
     const [currentPage, setCurrentPage] = useState<number>(1)
     const [pageSize, setPageSize] = useState<number>(25)
 
@@ -207,14 +208,16 @@ export function InventoryOverview() {
     const [serverPagination, setServerPagination] = useState<{ total: number; page: number; limit: number; totalPages: number } | null>(null)
     const [serverStats, setServerStats] = useState<{ total: number; inStock: number; installed: number; faulty: number; customerAssigned: number; userAssigned: number; unassigned: number } | null>(null)
     const [serverBreakdown, setServerBreakdown] = useState<any[] | null>(null)
+    const [serverItemGroups, setServerItemGroups] = useState<Array<{ name: string; count: number }>>([])
 
-    const fetchInventory = async (opts?: { page?: number; limit?: number; search?: string; type?: string; status?: string }) => {
+    const fetchInventory = async (opts?: { page?: number; limit?: number; search?: string; type?: string; itemGroup?: string; status?: string }) => {
         setLoading(true)
         try {
             const p = opts?.page ?? currentPage
             const l = opts?.limit ?? pageSize
             const q = opts?.search ?? searchTerm
             const t = opts?.type ?? selectedTypeFilter
+            const g = opts?.itemGroup ?? selectedGroupFilter
             const sf = opts?.status ?? statusFilter
             const params = new URLSearchParams({
                 page: String(p),
@@ -222,6 +225,7 @@ export function InventoryOverview() {
             })
             if (q && q.trim()) params.set("search", q.trim())
             if (t && t !== "ALL") params.set("type", t)
+            if (g && g !== "ALL") params.set("itemGroup", g)
             if (sf && sf !== "all") params.set("statusFilter", sf)
 
             const res: any = await apiRequest(`/inventory?${params.toString()}`)
@@ -230,11 +234,13 @@ export function InventoryOverview() {
                 setServerPagination(null)
                 setServerStats(null)
                 setServerBreakdown(null)
+                setServerItemGroups([])
             } else {
                 setItems(Array.isArray(res?.items) ? res.items : [])
                 setServerPagination(res?.pagination || null)
                 setServerStats(res?.stats || null)
                 setServerBreakdown(Array.isArray(res?.breakdown) ? res.breakdown : null)
+                setServerItemGroups(Array.isArray(res?.itemGroups) ? res.itemGroups : [])
             }
         } catch (error: any) {
             toast({ title: "Error", description: "Failed to fetch inventory", variant: "destructive" })
@@ -267,7 +273,7 @@ export function InventoryOverview() {
             fetchInventory()
         }, searchTerm ? 250 : 0)
         return () => clearTimeout(timer)
-    }, [currentPage, pageSize, searchTerm, selectedTypeFilter, statusFilter])
+    }, [currentPage, pageSize, searchTerm, selectedTypeFilter, selectedGroupFilter, statusFilter])
 
     useEffect(() => {
         if (bulkAssignOpen && bulkAssignTarget === "CUSTOMER" && customers.length === 0) {
@@ -680,16 +686,16 @@ export function InventoryOverview() {
                         </TabsTrigger>
                     </TabsList>
 
-                    {selectedTypeFilter !== "ALL" && (
+                    {(selectedTypeFilter !== "ALL" || selectedGroupFilter !== "ALL") && (
                         <div className="flex items-center gap-2">
-                            <span className="text-xs text-muted-foreground">Type filter active:</span>
+                            <span className="text-xs text-muted-foreground">Filter active:</span>
                             <Badge variant="outline" className="text-xs px-2.5 py-0.5 border-primary text-primary font-semibold">
-                                {selectedTypeFilter}
+                                {selectedGroupFilter !== "ALL" ? selectedGroupFilter : selectedTypeFilter}
                             </Badge>
                             <Button 
                                 variant="outline" 
                                 size="sm" 
-                                onClick={() => { setSelectedTypeFilter("ALL"); setCurrentPage(1); }}
+                                onClick={() => { setSelectedTypeFilter("ALL"); setSelectedGroupFilter("ALL"); setCurrentPage(1); }}
                                 className="text-xs h-7 px-2"
                             >
                                 Reset Filter
@@ -701,6 +707,36 @@ export function InventoryOverview() {
                 {/* TAB 1: Stock Items */}
                 <TabsContent value="stock" className="m-0 space-y-4">
                     <CardContainer title="Stock Items">
+                        {serverItemGroups.length > 0 && (
+                            <div className="mb-4 flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/20 p-2.5">
+                                <span className="text-xs font-semibold text-muted-foreground mr-1">Groups:</span>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant={selectedGroupFilter === "ALL" ? "default" : "outline"}
+                                    onClick={() => { setSelectedGroupFilter("ALL"); setCurrentPage(1); }}
+                                    className="h-7 px-2.5 text-xs"
+                                >
+                                    All Groups
+                                </Button>
+                                {serverItemGroups.map((g) => (
+                                    <Button
+                                        key={g.name}
+                                        type="button"
+                                        size="sm"
+                                        variant={selectedGroupFilter === g.name ? "default" : "outline"}
+                                        onClick={() => {
+                                            setSelectedGroupFilter(selectedGroupFilter === g.name ? "ALL" : g.name)
+                                            setSelectedTypeFilter("ALL")
+                                            setCurrentPage(1)
+                                        }}
+                                        className="h-7 px-2.5 text-xs"
+                                    >
+                                        {g.name} ({g.count})
+                                    </Button>
+                                ))}
+                            </div>
+                        )}
                         <div className="flex flex-col md:flex-row gap-4 mb-6">
                     <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -1113,16 +1149,23 @@ export function InventoryOverview() {
                                 <TableBody>
                                     {typeBreakdowns
                                         .filter(tb => !breakdownTypeSearch.trim() || tb.type.toLowerCase().includes(breakdownTypeSearch.toLowerCase().trim()))
-                                        .map((tb) => {
-                                            const isSelected = selectedTypeFilter === tb.type
+                                        .map((tb: any) => {
+                                            const isGroup = tb.filterKind === "itemGroup"
+                                            const isSelected = isGroup ? selectedGroupFilter === tb.type : selectedTypeFilter === tb.type
                                             return (
                                                 <TableRow 
-                                                    key={tb.type}
+                                                    key={`${tb.filterKind || "type"}-${tb.type}`}
                                                     className={`transition-colors cursor-pointer ${
                                                         isSelected ? "bg-primary/10 hover:bg-primary/15 font-medium" : "hover:bg-muted/40"
                                                     }`}
                                                     onClick={() => {
-                                                        setSelectedTypeFilter(isSelected ? "ALL" : tb.type)
+                                                        if (isGroup) {
+                                                            setSelectedGroupFilter(isSelected ? "ALL" : tb.type)
+                                                            setSelectedTypeFilter("ALL")
+                                                        } else {
+                                                            setSelectedTypeFilter(isSelected ? "ALL" : tb.type)
+                                                            setSelectedGroupFilter("ALL")
+                                                        }
                                                         setInventoryTab("stock")
                                                         setCurrentPage(1)
                                                     }}
