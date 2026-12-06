@@ -33,9 +33,9 @@ import {
   RotateCcw,
   ExternalLink,
   Printer,
-import { Tag } from "lucide-react"
-import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
+  Tag,
 } from "lucide-react"
+import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "react-hot-toast"
