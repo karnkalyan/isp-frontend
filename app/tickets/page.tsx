@@ -352,8 +352,9 @@ function TicketsContent() {
         const nonCustomerUsers = rawUsers.filter((u: any) => String(u.role?.name || "").toLowerCase() !== "customer")
 
         const rawBranchId =
-          reassignTicket?.branchId ??
-          (newBranchId !== "none" ? newBranchId : (selectedBranchId && selectedBranchId !== "all" ? selectedBranchId : null))
+          (reassignTicket as any)?.branchId ??
+          reassignTicket?.branch?.id ??
+          (newBranchId !== "none" ? newBranchId : (selectedBranchId && String(selectedBranchId) !== "all" ? selectedBranchId : null))
         const parsedBranchId = rawBranchId !== null && rawBranchId !== undefined && rawBranchId !== "" ? Number(rawBranchId) : null
 
         if (!parsedBranchId || isNaN(parsedBranchId)) {
