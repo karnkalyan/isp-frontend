@@ -300,6 +300,7 @@ export default function InvoiceRangesPage() {
                       setSelectedSubBranchId("org_only")
                     }}
                     placeholder="Search & select organization..."
+                    searchPlaceholder="Type organization name..."
                   />
                 </div>
 
@@ -310,6 +311,7 @@ export default function InvoiceRangesPage() {
                     value={selectedSubBranchId}
                     onValueChange={(val) => setSelectedSubBranchId(String(val || "org_only"))}
                     placeholder="Entire Organization or choose sub-branch..."
+                    searchPlaceholder="Search sub-branch..."
                     disabled={!selectedOrgId}
                   />
                   <p className="text-[11px] text-muted-foreground">
@@ -365,6 +367,7 @@ export default function InvoiceRangesPage() {
                       setFilterBranchId("all")
                     }}
                     placeholder="All Organizations"
+                    searchPlaceholder="Search organization..."
                   />
                 </div>
                 <div className="space-y-1">
@@ -374,6 +377,7 @@ export default function InvoiceRangesPage() {
                     value={filterBranchId}
                     onValueChange={(val) => setFilterBranchId(String(val || "all"))}
                     placeholder="All Branches"
+                    searchPlaceholder="Search sub-branch..."
                   />
                 </div>
               </div>

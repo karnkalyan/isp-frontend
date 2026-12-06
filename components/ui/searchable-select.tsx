@@ -19,6 +19,7 @@ interface SearchableSelectProps {
   value?: string | string[]
   onValueChange: (value: string | string[]) => void
   placeholder?: string
+  searchPlaceholder?: string
   emptyMessage?: string
   className?: string
   disabled?: boolean
@@ -33,6 +34,7 @@ export function SearchableSelect({
   value,
   onValueChange,
   placeholder = "Select an option",
+  searchPlaceholder,
   emptyMessage = "No results found.",
   className,
   disabled = false,
@@ -179,7 +181,7 @@ export function SearchableSelect({
       <PopoverContent className="p-0 w-[--radix-popover-trigger-width] z-[150]" align="start">
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder={`Search ${placeholder.toLowerCase()}...`}
+            placeholder={searchPlaceholder || `Search ${placeholder.toLowerCase()}...`}
             className="h-9"
             value={searchQuery}
             onValueChange={setSearchQuery}
