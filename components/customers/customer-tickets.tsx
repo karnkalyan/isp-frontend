@@ -176,7 +176,10 @@ export function CustomerTickets({
     if (customerId) fetchTickets()
     apiRequest<any[]>("/tickets/types?active=true").then(data => setTicketTypes(Array.isArray(data) ? data : [])).catch(() => setTicketTypes([]))
     apiRequest<any>("/department").then(deps => setDepartments(Array.isArray(deps) ? deps : (deps?.data || []))).catch(() => setDepartments([]))
-    apiRequest<any>("/branches").then(res => setBranches(Array.isArray(res) ? res : (res?.data || []))).catch(() => setBranches([]))
+    apiRequest<any>("/branches/my-access").then(res => {
+      const list = Array.isArray(res) ? res : (res?.data || [])
+      setBranches([...list].sort((a, b) => String(a?.name || "").localeCompare(String(b?.name || ""))))
+    }).catch(() => setBranches([]))
     apiRequest<any[]>("/users").then(users => setAssignableUsers(Array.isArray(users) ? users : [])).catch(() => setAssignableUsers([]))
   }, [customerId])
 

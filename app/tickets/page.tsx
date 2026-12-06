@@ -840,11 +840,13 @@ function TicketsContent() {
                           <SearchableSelect
                             options={[
                               { value: "none", label: "General / No branch" },
-                              ...branches.map(b => ({ value: b.id.toString(), label: b.name }))
+                              ...[...branches]
+                                .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
+                                .map(b => ({ value: b.id.toString(), label: b.name }))
                             ]}
                             value={newBranchId}
                             onValueChange={(v) => setNewBranchId(Array.isArray(v) ? v[0] || "none" : v)}
-                            placeholder="Search branch..."
+                            placeholder="branch"
                             className="w-full"
                           />
                         </div> : (
@@ -1038,11 +1040,13 @@ function TicketsContent() {
                   <SearchableSelect
                     options={[
                       { value: "none", label: "General / No branch" },
-                      ...branches.map(b => ({ value: b.id.toString(), label: b.name }))
+                      ...[...branches]
+                        .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
+                        .map(b => ({ value: b.id.toString(), label: b.name }))
                     ]}
                     value={newBranchId}
                     onValueChange={(v) => setNewBranchId(Array.isArray(v) ? v[0] || "none" : v)}
-                    placeholder="Search branch..."
+                    placeholder="branch"
                     className="w-full"
                   />
                 </div>
