@@ -324,6 +324,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Edit Lead Details", perms: ["customer_edit_lead"] },
       { label: "Send SMS", perms: ["customer_send_sms"] },
       { label: "Change to Trial", perms: ["customer_change_to_trial"] },
+      { label: "View Accounting Print URL (Branch)", perms: ["billing_view_accounting_url"] },
     ],
   },
   {

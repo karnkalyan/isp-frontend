@@ -360,6 +360,7 @@ const menuCategories: MenuCategory[] = [
         permission: ["nav_finance_invoices", "nav_finance_invoice_ranges", "nav_finance_recharge", "nav_finance_renewal", "nav_finance_requests"],
         submenu: [
           { title: "Invoices", href: "/finance/invoices", permission: "nav_finance_invoices" },
+          { title: "Billing Invoices Report", href: "/reports/invoices", permission: ["nav_reports", "nav_finance_invoices"] },
           { title: "Invoice Ranges", href: "/finance/invoice-ranges", permission: "nav_finance_invoice_ranges" },
           { title: "Recharge", href: "/finance/recharge", permission: "nav_finance_recharge" },
           { title: "Renewal", href: "/finance/renew", permission: "nav_finance_renewal" },

@@ -14,6 +14,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import {
   FileText,
+  Code2,
   Filter,
   Search,
   RefreshCw,
@@ -32,7 +33,8 @@ import {
   RotateCcw,
   ExternalLink,
   Printer,
-  Tag,
+import { Tag } from "lucide-react"
+import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
 } from "lucide-react"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
@@ -159,7 +161,10 @@ export default function BillingInvoicesReportPage() {
   const { user, hasPermission } = useAuth()
   const roleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdmin = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower)
+  const isAdminOrGlobal = isAdmin || roleLower === "global manager" || roleLower === "global support" || roleLower === "global_support" || roleLower.startsWith("global ") || roleLower.startsWith("global_")
   const canExport = isAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
+  const canViewAccountingUrl = isAdminOrGlobal || hasPermission("billing_view_accounting_url")
+  const [apiLogsTarget, setApiLogsTarget] = useState<{ orderId: number; label: string } | null>(null)
 
   const today = useMemo(() => getTodayStr(), [])
   const [activeView, setActiveView] = useState<"detailed" | "org_branch" | "payment_mode" | "date_wise">("detailed")
@@ -588,6 +593,7 @@ export default function BillingInvoicesReportPage() {
                   </Select>
                 </div>
 
+                {canViewAccountingUrl && (
                 <div className="space-y-1">
                   <Label className="text-xs">Accounting Sync</Label>
                   <Select value={accountSync} onValueChange={(v) => { setAccountSync(v); setPage(1) }}>
@@ -599,6 +605,7 @@ export default function BillingInvoicesReportPage() {
                     </SelectContent>
                   </Select>
                 </div>
+                )}
               </div>
             )}
 
@@ -684,13 +691,13 @@ export default function BillingInvoicesReportPage() {
                       <TableHead className="text-right">Amount</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead>Payment Mode</TableHead>
-                      <TableHead>Accounting</TableHead>
+                      {canViewAccountingUrl && <TableHead>Accounting</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {(data?.rows || []).length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
+                        <TableCell colSpan={canViewAccountingUrl ? 10 : 9} className="text-center py-12 text-muted-foreground">
                           No billing invoices found matching selected filters.
                         </TableCell>
                       </TableRow>
@@ -728,20 +735,33 @@ export default function BillingInvoicesReportPage() {
                           <TableCell className="text-right text-xs font-bold">NPR {formatNPR(row.totalAmount)}</TableCell>
                           <TableCell>{renderStatusBadge(row.status)}</TableCell>
                           <TableCell className="text-xs font-medium">{row.paymentMode}</TableCell>
-                          <TableCell className="text-xs">
-                            {row.accountingInvoiceId ? (
-                              <div className="space-y-0.5">
-                                <div className="font-medium">{row.accountingProvider} #{row.accountingInvoiceId}</div>
-                                {row.accountingInvoiceUrl && (
-                                  <a href={row.accountingInvoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline">
-                                    Print <ExternalLink className="h-2.5 w-2.5" />
-                                  </a>
+                          {canViewAccountingUrl && (
+                            <TableCell className="text-xs">
+                              <div className="space-y-1">
+                                {row.accountingInvoiceId ? (
+                                  <div className="space-y-0.5">
+                                    <div className="font-medium">{row.accountingProvider} #{row.accountingInvoiceId}</div>
+                                    {row.accountingInvoiceUrl && (
+                                      <a href={row.accountingInvoiceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline">
+                                        Print <ExternalLink className="h-2.5 w-2.5" />
+                                      </a>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <span className="text-muted-foreground">—</span>
                                 )}
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                                  onClick={() => setApiLogsTarget({ orderId: row.id, label: row.invoiceNumber })}
+                                >
+                                  <Code2 className="mr-1 h-3 w-3" /> API Logs
+                                </Button>
                               </div>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
+                            </TableCell>
+                          )}
                         </TableRow>
                       ))
                     )}
@@ -850,6 +870,13 @@ export default function BillingInvoicesReportPage() {
           )}
         </CardContainer>
       </div>
+
+      <AccountingApiLogsDialog
+        orderId={apiLogsTarget?.orderId ?? null}
+        invoiceLabel={apiLogsTarget?.label}
+        open={Boolean(apiLogsTarget)}
+        onOpenChange={(open) => { if (!open) setApiLogsTarget(null) }}
+      />
     </DashboardLayout>
   )
 }

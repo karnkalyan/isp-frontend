@@ -23,6 +23,7 @@ import { useAuth } from "@/contexts/AuthContext"
 import { apiRequest } from "@/lib/api"
 import { allocateLineDiscountsUI } from "@/lib/discount-calc"
 import { toast } from "react-hot-toast"
+import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
 
 const numberToWords = (amount: number) => {
   const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
@@ -448,6 +449,9 @@ export function InvoicesList() {
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const isAdminOrGlobal = isAdminUser || currentRoleLower === "global manager" || currentRoleLower === "global support" || currentRoleLower === "global_support" || currentRoleLower.startsWith("global ") || currentRoleLower.startsWith("global_")
+  const canViewAccountingUrl = isAdminOrGlobal || hasPermission("billing_view_accounting_url")
+  const [apiLogsTarget, setApiLogsTarget] = useState<{ orderId: number; label: string } | null>(null)
   const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
   const canEnableDiscount =
     isAdminUser ||
@@ -968,7 +972,7 @@ export function InvoicesList() {
                 <th className="text-left p-4 text-sm font-semibold text-muted-foreground">Amount</th>
                 <th className="text-left p-4 text-sm font-semibold text-muted-foreground">Status</th>
                 <th className="text-left p-4 text-sm font-semibold text-muted-foreground">Payment Mode</th>
-                <th className="text-left p-4 text-sm font-semibold text-muted-foreground">Accounting</th>
+                {canViewAccountingUrl && <th className="text-left p-4 text-sm font-semibold text-muted-foreground">Accounting</th>}
                 <th className="text-right p-4 text-sm font-semibold text-muted-foreground"></th>
               </tr>
             </thead>
@@ -1008,6 +1012,7 @@ export function InvoicesList() {
                     )}
                   </td>
                   <td className="p-4 text-sm font-medium text-foreground">{invoice.paymentMethod ? getDisplayPaymentMethod(invoice.paymentMethod) : "—"}</td>
+                  {canViewAccountingUrl && (
                   <td className="p-4 text-sm">
                     {invoice.accountingInvoiceId ? (
                       <div className="space-y-1">
@@ -1033,6 +1038,7 @@ export function InvoicesList() {
                       </div>
                     ) : <span className="text-muted-foreground">—</span>}
                   </td>
+                  )}
                   <td className="p-4 text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -1047,6 +1053,11 @@ export function InvoicesList() {
                         <DropdownMenuItem className="cursor-pointer" onClick={() => openInvoiceDetails(invoice)}>
                           View details
                         </DropdownMenuItem>
+                        {canViewAccountingUrl && (
+                          <DropdownMenuItem className="cursor-pointer" onClick={() => setApiLogsTarget({ orderId: invoice.id, label: invoice.invoiceId })}>
+                            Accounting API Logs
+                          </DropdownMenuItem>
+                        )}
                         {(invoice.status === "paid" || invoice.status === "credit" || invoice.isCredit) && (
                           <>
                             {invoice.status === "paid" && (
@@ -1054,7 +1065,7 @@ export function InvoicesList() {
                                 Print Cash Receipt
                               </DropdownMenuItem>
                             )}
-                            {invoice.accountingInvoiceId && invoice.accountingProvider === "NEPURIX" && invoice.accountingInvoiceUrl && (
+                            {canViewAccountingUrl && invoice.accountingInvoiceId && invoice.accountingProvider === "NEPURIX" && invoice.accountingInvoiceUrl && (
                               <DropdownMenuItem className="cursor-pointer text-purple-600 focus:text-purple-600" onClick={() => window.open(invoice.accountingInvoiceUrl, "_blank")}>
                                 Print Nepurix Invoice
                               </DropdownMenuItem>
@@ -1796,6 +1807,13 @@ export function InvoicesList() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AccountingApiLogsDialog
+        orderId={apiLogsTarget?.orderId ?? null}
+        invoiceLabel={apiLogsTarget?.label}
+        open={Boolean(apiLogsTarget)}
+        onOpenChange={(open) => { if (!open) setApiLogsTarget(null) }}
+      />
     </CardContainer>
   )
 }
