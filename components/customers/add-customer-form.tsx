@@ -651,9 +651,9 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
       const isDw = formData.deviceType === "DROPWIRE" || item.type === "DROPWIRE"
       setFormData(prev => ({
         ...prev,
-        serialNumber: item.serialNumber || (isDw ? (item.itemCode || `DW-${item.id}`) : prev.serialNumber),
+        serialNumber: isDw ? (item.serialNumber || "") : (item.serialNumber || prev.serialNumber),
         macAddress: item.macAddress || prev.macAddress,
-        ponSerial: item.ponSerialNumber || item.serialNumber || prev.ponSerial,
+        ponSerial: isDw ? "" : (item.ponSerialNumber || item.serialNumber || prev.ponSerial),
         ponVendorIdIncluded: item.ponVendorIdIncluded !== false,
         brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
         model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
@@ -2441,6 +2441,9 @@ export function AddCustomerForm() {
       setEditingDeviceIndex(null)
     } else {
       addDevice(device)
+    }
+    if (device.deviceType === "DROPWIRE" && (device as any).quantity) {
+      setServiceDetails(prev => prev.dropWireMeters ? prev : { ...prev, dropWireMeters: String((device as any).quantity) })
     }
   }, [editingDeviceIndex, addDevice, updateDevice])
 

@@ -474,6 +474,8 @@ interface Customer {
     serialNumber: string
     macAddress: string
     ponSerial: string
+    inventoryItemId?: number | null
+    quantity?: number | null
     provisioningStatus: string
     notes: string | null
     createdAt: string
@@ -3905,6 +3907,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const getMatchingInventoryItem = (device: any) => {
     if (!customer?.inventoryItems) return null
     return customer.inventoryItems.find((item: any) =>
+      (device.inventoryItemId && Number(item.id) === Number(device.inventoryItemId)) ||
       (device.serialNumber && item.serialNumber === device.serialNumber) ||
       (device.macAddress && item.macAddress === device.macAddress)
     ) || null
@@ -7805,6 +7808,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           {(() => {
             const unmatchedInventoryItems = (customer.inventoryItems || []).filter((item: any) =>
               !customer.devices.some((d) =>
+                (d.inventoryItemId && Number(item.id) === Number(d.inventoryItemId)) ||
                 (d.serialNumber && item.serialNumber && d.serialNumber === item.serialNumber) ||
                 (d.macAddress && item.macAddress && d.macAddress === item.macAddress)
               )
@@ -7838,6 +7842,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             <div className="text-xs text-muted-foreground">
                               Serial: <span className="font-mono">{device.serialNumber || "N/A"}</span> | MAC: <span className="font-mono">{device.macAddress || "N/A"}</span>
                               {device.ponSerial && ` | PON-SN: ${device.ponSerial}`}
+                              {(device as any).quantity !== undefined && (device as any).quantity !== null && (device.deviceType === "DROPWIRE" || Number((device as any).quantity) > 1) && (
+                                <> | Qty: <span className="font-medium">{(device as any).quantity}{device.deviceType === "DROPWIRE" ? " m" : ""}</span></>
+                              )}
                             </div>
                             {device.notes && <div className="text-xs text-muted-foreground italic">Note: {device.notes}</div>}
                           </div>
