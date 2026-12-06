@@ -1817,7 +1817,12 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   useEffect(() => {
     apiRequest<any>("/services/isp", { suppressToast: true }).then((response) => {
       const services = Array.isArray(response) ? response : (response?.data || [])
-      const selected = services.find((item: any) => ["TSHUL", "NEPURIX"].includes(item?.service?.code) && item.isActive && item.isEnabled)
+      const selected = services.find((item: any) => {
+        const category = String(item?.service?.category || "").toUpperCase()
+        const code = String(item?.service?.code || "").toUpperCase()
+        const isAccounting = ["BILLING", "ACCOUNTING"].includes(category) || ["TSHUL", "NEPURIX"].includes(code)
+        return isAccounting && item.isActive && item.isEnabled
+      })
       if (!selected) return
       const code = selected.service.code
       setAccountingProvision({
@@ -2751,12 +2756,15 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   }
 
   const fetchVoipStatus = useCallback(async () => {
-    const [yeastar, asterisk] = await Promise.all([
-      apiRequest<any>("/services/isp/status/YEASTAR", { suppressToast: true }).catch(() => null),
-      apiRequest<any>("/services/isp/status/ASTERISK", { suppressToast: true }).catch(() => null),
-    ])
-    const statuses = [yeastar?.data, asterisk?.data]
-    setVoipEnabled(statuses.some((status) => status?.enabled === true && status?.configured === true))
+    const voipStatus = await apiRequest<any>("/voip/status", { suppressToast: true }).catch(() => null)
+    const statusData = voipStatus?.data || voipStatus
+    setVoipEnabled(Boolean(
+      voipStatus?.enabled === true ||
+      voipStatus?.connected === true ||
+      statusData?.enabled === true ||
+      statusData?.configured === true ||
+      statusData?.connected === true
+    ))
   }, [])
 
   useEffect(() => {

@@ -224,14 +224,30 @@ function GroupedServiceCard({
                                         {service.isActive ? "Deactivate" : "Activate"}
                                     </Button>
 
-                                    {(service.service.code === 'TSHUL' || service.service.code === 'NEPURIX') && (
+                                    {(['BILLING', 'ACCOUNTING'].includes(String((service.service as any)?.category || '').toUpperCase()) ||
+                                        ['TSHUL', 'NEPURIX'].includes(service.service.code)) && (
                                         <Button
                                             variant="default"
                                             size="sm"
                                             className="h-8 text-xs"
                                             onClick={(e) => {
                                                 e.stopPropagation();
-                                                router.push(service.service.code === 'TSHUL' ? '/tshul' : '/nepurix');
+                                                router.push('/accounting');
+                                            }}
+                                        >
+                                            Dashboard
+                                        </Button>
+                                    )}
+
+                                    {(String((service.service as any)?.category || '').toUpperCase() === 'VOIP' ||
+                                        ['YEASTAR', 'ASTERISK'].includes(service.service.code)) && (
+                                        <Button
+                                            variant="default"
+                                            size="sm"
+                                            className="h-8 text-xs"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                router.push('/voip');
                                             }}
                                         >
                                             Dashboard

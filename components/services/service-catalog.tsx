@@ -266,8 +266,17 @@ function CatalogProviderGroupCard({
                                         </div>
                                     </div>
                                     <div className="flex shrink-0 flex-col gap-2">
-                                        {(provider.code === "TSHUL" || provider.code === "NEPURIX") && configuredService && (
-                                            <Button size="sm" onClick={() => router.push(provider.code === "TSHUL" ? "/tshul" : "/nepurix")}>
+                                        {((["BILLING", "ACCOUNTING"].includes(String((provider as any)?.category || "").toUpperCase()) ||
+                                            ["TSHUL", "NEPURIX"].includes(provider.code)) &&
+                                            configuredService) && (
+                                            <Button size="sm" onClick={() => router.push("/accounting")}>
+                                                Dashboard
+                                            </Button>
+                                        )}
+                                        {((String((provider as any)?.category || "").toUpperCase() === "VOIP" ||
+                                            ["YEASTAR", "ASTERISK"].includes(provider.code)) &&
+                                            configuredService) && (
+                                            <Button size="sm" onClick={() => router.push("/voip")}>
                                                 Dashboard
                                             </Button>
                                         )}

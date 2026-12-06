@@ -213,17 +213,9 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
     const note = callNotes[callid] || ""
     try {
       setSavingNote(prev => ({ ...prev, [callid]: true }))
-      const endpoint = activePBX === "asterisk" ? "/asterisk/calls/active/note" : "/yeaster/calls/active/note"
-      await apiRequest(endpoint, {
+      await apiRequest("/voip/calls/active/note", {
         method: "POST",
         body: JSON.stringify({ callid, note })
-      }).catch(async (e) => {
-        // Fallback to alternate PBX if primary fails
-        const fallback = activePBX === "asterisk" ? "/yeaster/calls/active/note" : "/asterisk/calls/active/note"
-        await apiRequest(fallback, {
-          method: "POST",
-          body: JSON.stringify({ callid, note })
-        })
       })
       toast.success("Note saved successfully")
       
@@ -613,19 +605,10 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
       }
       let foundPBX: "yeastar" | "asterisk" = preferredPBX
 
-      // Call only the configured/enabled PBX
-      if (foundPBX === "asterisk") {
-        if (assignedExtension) {
-          try {
-            data = await apiRequest<InquiryResponse>("/asterisk/calls/my-extension", {
-              method: "GET",
-              suppressToast: true,
-            })
-          } catch (e) {}
-        }
-      } else {
+      // Fetch calls through unified VoIP route (backend dispatches to active enabled VoIP service)
+      if (foundPBX !== "asterisk" || assignedExtension) {
         try {
-          data = await apiRequest<InquiryResponse>("/yeaster/calls/my-extension", {
+          data = await apiRequest<InquiryResponse>("/voip/calls/my-extension", {
             method: "GET",
             suppressToast: true,
           })
@@ -706,39 +689,24 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
 
       const preferredPBX = await getDefaultVoipProvider().catch(() => null)
 
-      // 1. Fetch Yeastar extensions only if Yeastar is the active/preferred PBX
-      if (preferredPBX === "yeastar") {
+      if (preferredPBX) {
         try {
-          const data = await apiRequest<ExtensionListResponse>("/yeaster/extensions/db", {
+          const extRes = await apiRequest<any>("/voip/extensions/db", {
             method: "GET",
             suppressToast: true,
           })
-          if (data.success) {
-            const list = Array.isArray(data.data) ? data.data : (data.data.extlist || [])
-            extensions = list.map((extension) => ({
+          if (extRes?.success) {
+            const list = Array.isArray(extRes.data)
+              ? extRes.data
+              : (extRes.data?.extlist || [])
+            extensions = list.map((extension: any) => ({
               ...extension,
               number: extension.number || extension.extensionNumber || "",
-              username: extension.username || extension.extensionName || extension.extensionNumber || ""
-            }))
-          }
-        } catch (e) {}
-      }
-
-      // 2. Fetch Asterisk extensions only if Asterisk is the active/preferred PBX
-      if (preferredPBX === "asterisk") {
-        try {
-          const astData = await apiRequest<any>("/asterisk/extensions/db", {
-            method: "GET",
-            suppressToast: true,
-          })
-          if (astData.success && Array.isArray(astData.data)) {
-            extensions = astData.data.map((extension: any) => ({
-              number: extension.extensionNumber || extension.number || "",
               extensionNumber: extension.extensionNumber || extension.number || "",
               status: extension.status || "Registered",
-              type: extension.extensionType || "PJSIP",
-              username: extension.extensionName || extension.extensionNumber || "",
-              extensionName: extension.extensionName || extension.extensionNumber || ""
+              type: extension.type || extension.extensionType || "PJSIP",
+              username: extension.username || extension.extensionName || extension.extensionNumber || extension.number || "",
+              extensionName: extension.extensionName || extension.username || extension.extensionNumber || extension.number || ""
             }))
           }
         } catch (e) {}
@@ -889,34 +857,18 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
     }
 
     try {
-      const endpoint = activePBX === "asterisk" ? "/asterisk/calls/make" : "/yeaster/calls/make"
-      const payload = activePBX === "asterisk"
-        ? {
-            extension: assignedExtension,
-            destination: phoneNumber,
-            autoanswer: "yes"
-          }
-        : {
-            extension: assignedExtension,
-            caller: assignedExtension,
-            callee: phoneNumber,
-            number: phoneNumber,
-            autoanswer: "yes",
-          }
+      const payload = {
+        extension: assignedExtension,
+        caller: assignedExtension,
+        callee: phoneNumber,
+        destination: phoneNumber,
+        number: phoneNumber,
+        autoanswer: "yes",
+      }
 
-      await apiRequest(endpoint, {
+      await apiRequest("/voip/calls/make", {
         method: 'POST',
         body: JSON.stringify(payload)
-      }).catch(async (err) => {
-        // Fallback to alternate PBX if call fails
-        const fallbackEndpoint = activePBX === "asterisk" ? "/yeaster/calls/make" : "/asterisk/calls/make"
-        const fallbackPayload = activePBX === "asterisk"
-          ? { extension: assignedExtension, caller: assignedExtension, callee: phoneNumber, number: phoneNumber, autoanswer: "yes" }
-          : { extension: assignedExtension, destination: phoneNumber, autoanswer: "yes" }
-        return await apiRequest(fallbackEndpoint, {
-          method: 'POST',
-          body: JSON.stringify(fallbackPayload)
-        })
       })
       
       toast.success(`Calling ${formatPhoneNumber(phoneNumber)}`)
@@ -938,16 +890,9 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
         extnumber: assignedExtension
       }
       
-      const endpoint = activePBX === "asterisk" ? "/asterisk/calls/accept-inbound" : "/yeaster/calls/accept-inbound"
-      const response: any = await apiRequest(endpoint, {
+      const response: any = await apiRequest("/voip/calls/accept-inbound", {
         method: "POST",
         body: JSON.stringify(acceptPayload)
-      }).catch(async () => {
-        const fallback = activePBX === "asterisk" ? "/yeaster/calls/accept-inbound" : "/asterisk/calls/accept-inbound"
-        return await apiRequest(fallback, {
-          method: "POST",
-          body: JSON.stringify(acceptPayload)
-        })
       })
       
       if (response?.remoteAnswered === false) {
@@ -1029,16 +974,9 @@ export function InquiryDialog({ open, onOpenChange, onCallsCountChange }: Inquir
         extension: selectedTransferExtension
       }
       
-      const endpoint = activePBX === "asterisk" ? "/asterisk/calls/transfer" : "/yeaster/calls/transfer"
-      await apiRequest(endpoint, {
+      await apiRequest("/voip/calls/transfer", {
         method: "POST",
         body: JSON.stringify(transferPayload)
-      }).catch(async () => {
-        const fallback = activePBX === "asterisk" ? "/yeaster/calls/transfer" : "/asterisk/calls/transfer"
-        return await apiRequest(fallback, {
-          method: "POST",
-          body: JSON.stringify(transferPayload)
-        })
       })
       
       toast.success(`Call transferred to extension ${selectedTransferExtension}`)

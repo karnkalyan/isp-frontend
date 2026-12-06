@@ -527,32 +527,85 @@ export const ServicesAPI = {
         );
     },
 
-    async getAccountingDashboard(provider: "TSHUL" | "NEPURIX") {
-        return apiRequest<{ success: boolean; data: any }>(`/services/accounting/${provider}/dashboard`);
+    async getActiveAccounting() {
+        return apiRequest<{
+            success: boolean;
+            data: {
+                code: string;
+                name: string;
+                category: string;
+                isEnabled: boolean;
+                isActive: boolean;
+                baseUrl?: string;
+                supportsCustomers?: boolean;
+                supportsItems?: boolean;
+                supportsSales?: boolean;
+            } | null;
+        }>('/services/accounting/active', { suppressToast: true });
     },
 
-    async getAccountingResource(provider: "TSHUL" | "NEPURIX", resource: string, id: string | number) {
-        return apiRequest<{ success: boolean; data: any }>(`/services/accounting/${provider}/${resource}/${encodeURIComponent(String(id))}`);
+    async getAccountingDashboard(provider?: string) {
+        const prefix = provider && provider !== 'ACTIVE'
+            ? `/services/accounting/${encodeURIComponent(provider)}`
+            : `/services/accounting`;
+        return apiRequest<{ success: boolean; provider?: string; providerName?: string; data: any }>(`${prefix}/dashboard`);
     },
 
-    async createAccountingResource(provider: "TSHUL" | "NEPURIX", resource: string, data: any) {
-        return apiRequest<{ success: boolean; data: any }>(`/services/accounting/${provider}/${resource}`, {
+    async listAccountingResources(resource: string, provider?: string) {
+        const prefix = provider && provider !== 'ACTIVE'
+            ? `/services/accounting/${encodeURIComponent(provider)}`
+            : `/services/accounting`;
+        return apiRequest<{ success: boolean; provider?: string; data: any[] }>(`${prefix}/${resource}`);
+    },
+
+    async getAccountingResource(provider: string | undefined, resource: string, id: string | number) {
+        const prefix = provider && provider !== 'ACTIVE'
+            ? `/services/accounting/${encodeURIComponent(provider)}`
+            : `/services/accounting`;
+        return apiRequest<{ success: boolean; provider?: string; data: any }>(`${prefix}/${resource}/${encodeURIComponent(String(id))}`);
+    },
+
+    async createAccountingResource(provider: string | undefined, resource: string, data: any) {
+        const prefix = provider && provider !== 'ACTIVE'
+            ? `/services/accounting/${encodeURIComponent(provider)}`
+            : `/services/accounting`;
+        return apiRequest<{ success: boolean; provider?: string; data: any }>(`${prefix}/${resource}`, {
             method: "POST",
             body: JSON.stringify(data)
         });
     },
 
-    async updateAccountingResource(provider: "TSHUL" | "NEPURIX", resource: string, id: string | number, data: any) {
-        return apiRequest<{ success: boolean; data: any }>(`/services/accounting/${provider}/${resource}/${encodeURIComponent(String(id))}`, {
+    async updateAccountingResource(provider: string | undefined, resource: string, id: string | number, data: any) {
+        const prefix = provider && provider !== 'ACTIVE'
+            ? `/services/accounting/${encodeURIComponent(provider)}`
+            : `/services/accounting`;
+        return apiRequest<{ success: boolean; provider?: string; data: any }>(`${prefix}/${resource}/${encodeURIComponent(String(id))}`, {
             method: "PUT",
             body: JSON.stringify(data)
         });
     },
 
-    async deleteAccountingResource(provider: "TSHUL" | "NEPURIX", resource: string, id: string | number) {
-        return apiRequest<{ success: boolean; data: any }>(`/services/accounting/${provider}/${resource}/${encodeURIComponent(String(id))}`, {
+    async deleteAccountingResource(provider: string | undefined, resource: string, id: string | number) {
+        const prefix = provider && provider !== 'ACTIVE'
+            ? `/services/accounting/${encodeURIComponent(provider)}`
+            : `/services/accounting`;
+        return apiRequest<{ success: boolean; provider?: string; data: any }>(`${prefix}/${resource}/${encodeURIComponent(String(id))}`, {
             method: "DELETE"
         });
+    },
+
+    async getActiveVoip() {
+        return apiRequest<{
+            success: boolean;
+            data: {
+                code: string;
+                name: string;
+                category: string;
+                isEnabled: boolean;
+                isActive: boolean;
+                baseUrl?: string;
+            } | null;
+        }>('/voip/active', { suppressToast: true });
     },
 
     async getRadiusUser(username: string) {
@@ -668,5 +721,36 @@ export const ServicesAPI = {
             version: string;
             services: Record<string, string>;
         }>('/services/health');
+    }
+};
+
+export const VoipAPI = {
+    async getActiveVoip() {
+        return ServicesAPI.getActiveVoip();
+    },
+
+    async getStatus() {
+        return apiRequest<{
+            success: boolean;
+            enabled?: boolean;
+            connected?: boolean;
+            provider?: string | null;
+            providerName?: string;
+            data: any;
+        }>('/voip/status', { suppressToast: true });
+    },
+
+    async getMyExtensionCalls() {
+        return apiRequest<any>('/voip/calls/my-extension', { suppressToast: true });
+    },
+
+    async getExtensionsDb() {
+        return apiRequest<any>('/voip/extensions/db', { suppressToast: true });
+    },
+
+    async syncAll() {
+        return apiRequest<{ success: boolean; data?: any; message?: string }>('/voip/sync/all', {
+            method: 'POST'
+        });
     }
 };

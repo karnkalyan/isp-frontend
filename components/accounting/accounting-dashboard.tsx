@@ -16,7 +16,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "react-hot-toast"
 
-type Provider = "TSHUL" | "NEPURIX"
+import Link from "next/link"
+type Provider = string
 type Resource = "customers" | "items" | "sales-invoices"
 
 const valueOf = (row: any, keys: string[], fallback = "—") => {
@@ -592,7 +593,10 @@ function InvoiceForm({
 }
 
 // ========== Main Dashboard ==========
-export function AccountingDashboard({ provider }: { provider: Provider }) {
+export function AccountingDashboard({ provider }: { provider?: Provider }) {
+  const [resolvedProvider, setResolvedProvider] = useState<string>(provider ? String(provider).toUpperCase() : "")
+  const [providerName, setProviderName] = useState<string>("")
+  const [notConfiguredMessage, setNotConfiguredMessage] = useState<string>("")
   const [data, setData] = useState<any>({ totals: {}, customers: [], items: [], salesInvoices: [] })
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
@@ -612,13 +616,28 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
   const [page, setPage] = useState(1)
   const limit = 10
 
+  const activeProvider = (resolvedProvider || provider || "NEPURIX").toUpperCase()
+
   const load = async () => {
     setLoading(true)
+    setNotConfiguredMessage("")
     try {
       const response = await ServicesAPI.getAccountingDashboard(provider)
+      const detectedProvider = response.provider || response.data?.provider || provider || ""
+      const detectedName = response.providerName || response.data?.providerName || detectedProvider
+      if (detectedProvider) setResolvedProvider(String(detectedProvider).toUpperCase())
+      if (detectedName) setProviderName(String(detectedName))
       setData(response.data || { totals: {}, customers: [], items: [], salesInvoices: [] })
-    } catch (error: any) { toast.error(error.message || `Failed to load ${provider}`) }
-    finally { setLoading(false) }
+    } catch (error: any) {
+      const msg = error?.message || "Failed to load accounting service"
+      if (/no active accounting service|not configured|not enabled|404/i.test(msg)) {
+        setNotConfiguredMessage(msg)
+      } else {
+        toast.error(msg)
+      }
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => { load() }, [provider])
@@ -640,7 +659,7 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
   }, [filtered, page])
 
   // Get fields for current resource and provider
-  const currentFields = resource === "customers" ? getCustomerFields(provider) : resource === "items" ? getItemFields(provider) : []
+  const currentFields = resource === "customers" ? getCustomerFields(activeProvider) : resource === "items" ? getItemFields(activeProvider) : []
   const isInvoice = resource === "sales-invoices"
 
   const handleFormChange = (key: string, value: any) => {
@@ -651,7 +670,7 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
     setEditingId(null)
     setUseFormEditor(true)
     if (isInvoice) {
-      const template = provider === "TSHUL"
+      const template = activeProvider === "TSHUL"
         ? { InvoiceType: "Cash", PaymentMode: "Cash", Date: "", CustomerReferenceId: "", SubTotal: 0, TaxableAmount: 0, NetAmount: 0, Detail: [] }
         : { invoiceType: "Cash", paymentMode: "Cash", customer: "", date: "", remarks: "", subTotal: 0, taxableAmount: 0, discount: null, netAmount: 0, package: "", packageAmount: 0, activationDate: "", deactivationDate: "", detail: [], finTagDetail: [] }
       setInvoicePayload(template)
@@ -667,7 +686,7 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
     if (id === undefined || id === null) return toast.error("This record has no editable ID")
     setUseFormEditor(true)
     try {
-      const response = await ServicesAPI.getAccountingResource(provider, resource, id)
+      const response = await ServicesAPI.getAccountingResource(activeProvider, resource, id)
       const rawData = response.data?.Data ?? response.data?.data ?? response.data ?? {}
       setEditingId(id)
       if (isInvoice) {
@@ -695,7 +714,7 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
       }
 
       // Check required fields for invoice payload
-      const isTshul = provider === "TSHUL"
+      const isTshul = activeProvider === "TSHUL"
       const details = payload[isTshul ? "Detail" : "detail"] || []
       const cust = isTshul ? payload.CustomerReferenceId : payload.customer
       const dt = isTshul ? payload.Date : payload.date
@@ -708,8 +727,8 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
     }
     setSaving(true)
     try {
-      if (editingId === null) await ServicesAPI.createAccountingResource(provider, resource, payload)
-      else await ServicesAPI.updateAccountingResource(provider, resource, editingId, payload)
+      if (editingId === null) await ServicesAPI.createAccountingResource(activeProvider, resource, payload)
+      else await ServicesAPI.updateAccountingResource(activeProvider, resource, editingId, payload)
       toast.success(`${resource.replace("-", " ")} ${editingId === null ? "created" : "updated"}`)
       setEditorOpen(false)
       await load()
@@ -723,12 +742,34 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
     if (id === undefined || id === null) return toast.error("This record has no ID to delete")
     setDeleting(true)
     try {
-      await ServicesAPI.deleteAccountingResource(provider, resource, id)
+      await ServicesAPI.deleteAccountingResource(activeProvider, resource, id)
       toast.success(`${resource.replace("-", " ")} deleted successfully`)
       setDeleteTarget(null)
       await load()
     } catch (error: any) { toast.error(error.message || "Delete failed") }
     finally { setDeleting(false) }
+  }
+
+  if (notConfiguredMessage && !loading) {
+    return (
+      <CardContainer
+        title="Accounting Service"
+        description="Connect and enable an accounting provider (e.g. Nepurix, Tshul, or another accounting integration) to view customers, items, and sales invoices."
+      >
+        <div className="flex flex-col items-start gap-4 py-4">
+          <p className="text-sm text-muted-foreground">{notConfiguredMessage}</p>
+          <div className="flex gap-2">
+            <Button asChild>
+              <Link href="/services">Configure Accounting Service</Link>
+            </Button>
+            <Button variant="outline" onClick={load}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Retry
+            </Button>
+          </div>
+        </div>
+      </CardContainer>
+    )
   }
 
   return (
@@ -750,8 +791,8 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
 
       {/* Main Data Table */}
       <CardContainer
-        title={`${provider === "TSHUL" ? "Tshul" : "Nepurix"} Accounting`}
-        description="Customers, catalog items, and sales invoices from the accounting service"
+        title={providerName ? `${providerName}` : "Accounting"}
+        description="Customers, catalog items, and sales invoices from the active enabled accounting service"
         actions={[{ label: "Refresh", onClick: load, icon: <RefreshCw className="h-4 w-4"/>, variant: "outline" }]}
       >
         <Tabs value={resource} onValueChange={value => setResource(value as Resource)}>
@@ -902,7 +943,7 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
 
               {useFormEditor ? (
                 <InvoiceForm
-                  provider={provider}
+                  provider={activeProvider}
                   customers={data.customers || []}
                   items={data.items || []}
                   payload={invoicePayload}
@@ -944,7 +985,7 @@ export function AccountingDashboard({ provider }: { provider: Provider }) {
         open={!!deleteTarget}
         onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}
         title={`Delete ${resource === "customers" ? "Customer" : "Item"}`}
-        description={`Are you sure you want to delete "${valueOf(deleteTarget, ["Name", "name"])}"? This action cannot be undone and will remove the record from ${provider}.`}
+        description={`Are you sure you want to delete "${valueOf(deleteTarget, ["Name", "name"])}"? This action cannot be undone and will remove the record from ${providerName || activeProvider}.`}
         onConfirm={() => handleDelete()}
         confirmLabel={deleting ? "Deleting..." : "Delete"}
         variant="destructive"
