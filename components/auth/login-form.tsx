@@ -14,10 +14,21 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/contexts/AuthContext"
 import { apiRequest } from "@/lib/api"
+import { resolveDefaultLandingPath } from "@/lib/default-route"
 
 const ROUTE_PERMISSIONS: Record<string, string | string[]> = {
-  "/dashboard/overview": "dashboard_view",
-  "/dashboard/real-time": "dashboard_view",
+  "/dashboard/overview": ["dashboard_overview", "dashboard_view"],
+  "/dashboard/real-time": ["dashboard_realtime", "dashboard_view"],
+  "/dashboards/main": ["dashboard_main", "dashboard_view"],
+  "/dashboards/today": ["dashboard_today", "dashboard_view"],
+  "/dashboards/customer": ["dashboard_customer", "dashboard_view"],
+  "/dashboards/expiring": ["dashboard_expiring", "dashboard_view"],
+  "/dashboards/finance": ["dashboard_finance", "dashboard_view"],
+  "/dashboards/nas": ["dashboard_nas", "dashboard_view"],
+  "/dashboards/system-information": ["dashboard_system_info", "dashboard_view"],
+  "/dashboards/tickets": ["dashboard_tickets", "dashboard_view"],
+  "/dashboards/tasks": ["dashboard_tasks", "dashboard_view"],
+  "/dashboards/billing": ["dashboard_billing", "dashboard_view"],
   "/admin/users": "users_read",
   "/admin/roles": "roles_read",
   "/admin/audit-log": "audit_log_read",
@@ -167,14 +178,12 @@ export function LoginForm() {
     
     toast.success("Signed in successfully!")
     
-    // Role-based redirect
+    // Role & permission-based redirect: pick assigned dashboard first, else first available page
     const roleName = data.user?.role?.name?.toLowerCase() || ''
-    let redirectPath = "/dashboard/overview"
-    if (roleName === 'customer') {
-      redirectPath = "/customer/dashboard"
-    } else if (roleName === 'field staff') {
-      redirectPath = "/tasks"
-    }
+    let redirectPath = resolveDefaultLandingPath(
+      (perm) => checkPermissionForUser(data.user, perm),
+      roleName
+    )
 
     // Redirect to from path if present and user has permission
     const fromPath = searchParams ? searchParams.get("from") : null

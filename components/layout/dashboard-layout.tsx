@@ -7,12 +7,23 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "react-hot-toast";
+import { resolveDefaultLandingPath } from "@/lib/default-route";
 
 const pathPermissionMap: Record<string, string | string[]> = {
   "/admin/users": "users_read",
   "/admin/roles": "roles_read",
-  "/dashboard/overview": "dashboard_view",
-  "/dashboard/real-time": "dashboard_view",
+  "/dashboard/overview": ["dashboard_overview", "dashboard_view"],
+  "/dashboard/real-time": ["dashboard_realtime", "dashboard_view"],
+  "/dashboards/main": ["dashboard_main", "dashboard_view"],
+  "/dashboards/today": ["dashboard_today", "dashboard_view"],
+  "/dashboards/customer": ["dashboard_customer", "dashboard_view"],
+  "/dashboards/expiring": ["dashboard_expiring", "dashboard_view"],
+  "/dashboards/finance": ["dashboard_finance", "dashboard_view"],
+  "/dashboards/nas": ["dashboard_nas", "dashboard_view"],
+  "/dashboards/system-information": ["dashboard_system_info", "dashboard_view"],
+  "/dashboards/tickets": ["dashboard_tickets", "dashboard_view"],
+  "/dashboards/tasks": ["dashboard_tasks", "dashboard_view"],
+  "/dashboards/billing": ["dashboard_billing", "dashboard_view"],
   "/customers/new": "customer_create",
   "/customers": "customer_read",
   "/branch": "branches_read",
@@ -185,9 +196,14 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         ? permission.length === 0 || permission.some(item => hasPermission(item))
         : hasPermission(permission);
       if (!isAllowed) {
+        const fallbackPath = resolveDefaultLandingPath(hasPermission, normalizedRole);
+        if (fallbackPath && fallbackPath !== pathname) {
+          setIsAuthorized(false);
+          router.replace(fallbackPath);
+          return;
+        }
         setIsAuthorized(false);
         toast.error("Access Denied: You do not have permission to view this page.");
-        router.push("/");
         return;
       }
     }
