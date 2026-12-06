@@ -41,7 +41,9 @@ import {
     SlidersHorizontal,
     Package,
     MessageSquare,
-    Loader2
+    Loader2,
+    RefreshCw,
+    Tag
 } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -51,6 +53,7 @@ import { useConfirmToast } from "@/hooks/use-confirm-toast"
 import Link from "next/link"
 import { BranchStatsCards } from "./branch-stat-cards"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 import { useAuth } from "@/contexts/AuthContext"
 
 type Branch = {
@@ -73,6 +76,9 @@ type Branch = {
     allowCredit?: boolean
     deductBalanceOnCredit?: boolean
     allowTrialToActive?: boolean
+    isReseller?: boolean
+    accountingFinTag?: string | null
+    accountingFinTagCategory?: string | null
     smsEnabled: boolean
     smsUseParentProvider: boolean
     smsProviderCode?: string | null
@@ -194,6 +200,9 @@ export default function BranchForm() {
         invoiceNumberRequired: true,
         allowCredit: true,
         deductBalanceOnCredit: true,
+        isReseller: false,
+        accountingFinTag: "",
+        accountingFinTagCategory: "",
         smsEnabled: true,
         smsUseParentProvider: true,
         smsProviderCode: "",
@@ -213,9 +222,12 @@ export default function BranchForm() {
         allowCredit: true,
         deductBalanceOnCredit: true,
         allowTrialToActive: true,
+        isReseller: false,
         smsEnabled: true,
     })
     const [savingControls, setSavingControls] = useState(false)
+    const [finTags, setFinTags] = useState<Array<{ category: string; finTag: string }>>([])
+    const [syncingFinTags, setSyncingFinTags] = useState(false)
 
     const [smsBranch, setSmsBranch] = useState<Branch | null>(null)
     const [smsLoading, setSmsLoading] = useState(false)
@@ -398,6 +410,9 @@ export default function BranchForm() {
             invoiceNumberRequired: formData.invoiceNumberRequired,
             allowCredit: formData.allowCredit,
             deductBalanceOnCredit: formData.deductBalanceOnCredit,
+            isReseller: formData.isReseller,
+            accountingFinTag: formData.accountingFinTag.trim() || null,
+            accountingFinTagCategory: formData.accountingFinTagCategory.trim() || null,
             smsEnabled: formData.smsEnabled,
             smsUseParentProvider: formData.smsUseParentProvider,
             smsProviderCode: formData.smsProviderCode || null,
@@ -450,6 +465,9 @@ export default function BranchForm() {
             invoiceNumberRequired: branch.invoiceNumberRequired !== false,
             allowCredit: branch.allowCredit !== false,
             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
+            isReseller: branch.isReseller === true,
+            accountingFinTag: branch.accountingFinTag || "",
+            accountingFinTagCategory: branch.accountingFinTagCategory || "",
             smsEnabled: branch.smsEnabled !== false,
             smsUseParentProvider: branch.smsUseParentProvider !== false,
             smsProviderCode: branch.smsProviderCode || ""
@@ -543,6 +561,9 @@ export default function BranchForm() {
             invoiceNumberRequired: true,
             allowCredit: true,
             deductBalanceOnCredit: true,
+            isReseller: false,
+            accountingFinTag: "",
+            accountingFinTagCategory: "",
             smsEnabled: true,
             smsUseParentProvider: true,
             smsProviderCode: "",
@@ -556,6 +577,32 @@ export default function BranchForm() {
     const startAdding = () => {
         resetForm()
         setIsAdding(true)
+        if (finTags.length === 0) fetchAccountingFinTags()
+    }
+
+    const fetchAccountingFinTags = async () => {
+        try {
+            const res = await apiRequest<{ finTags?: Array<{ category: string; finTag: string }> }>("/branches/fintags")
+            if (Array.isArray(res?.finTags)) setFinTags(res.finTags)
+        } catch {
+            // Optional when accounting is not connected
+        }
+    }
+
+    const handleSyncFinTags = async () => {
+        try {
+            setSyncingFinTags(true)
+            const res = await apiRequest<{ matchedCount?: number; totalBranches?: number; finTags?: Array<{ category: string; finTag: string }> }>("/branches/sync-fintags", {
+                method: "POST"
+            })
+            if (Array.isArray(res?.finTags)) setFinTags(res.finTags)
+            toast.success(`Synced accounting FinTags: ${res?.matchedCount || 0} of ${res?.totalBranches || 0} matched by name`)
+            await fetchBranches()
+        } catch (err: any) {
+            toast.error(err?.message || "Failed to sync accounting FinTags")
+        } finally {
+            setSyncingFinTags(false)
+        }
     }
 
     const cancelEdit = () => {
@@ -1110,25 +1157,87 @@ export default function BranchForm() {
                                 </div>
                                 <div>
                                     <Label className="dark:text-slate-300">Parent Organization / Branch</Label>
-                                    <Select
-                                        value={formData.parentId}
-                                        onValueChange={(val) => setFormData({ ...formData, parentId: val })}
-                                        disabled={!isGlobalAdmin && !editingId}
-                                    >
-                                        <SelectTrigger className="dark:bg-[#1e293b] dark:border-[#334155] dark:text-white">
-                                            <SelectValue placeholder="Select Parent (None for Head Org)" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="none">-- None (Head Organization) --</SelectItem>
-                                            {branches
+                                    <SearchableSelect
+                                        options={[
+                                            { value: "none", label: "-- None (Head Organization) --" },
+                                            ...branches
                                                 .filter((b) => !editingId || b.id !== editingId)
-                                                .map((b) => (
-                                                    <SelectItem key={b.id} value={String(b.id)}>
-                                                        {b.name} ({b.code})
-                                                    </SelectItem>
-                                                ))}
-                                        </SelectContent>
-                                    </Select>
+                                                .map((b) => ({
+                                                    value: String(b.id),
+                                                    label: `${b.name} (${b.code})`
+                                                }))
+                                        ]}
+                                        value={formData.parentId}
+                                        onValueChange={(val) => setFormData({ ...formData, parentId: Array.isArray(val) ? val[0] : val })}
+                                        disabled={!isGlobalAdmin && !editingId}
+                                        placeholder="Select Parent (None for Head Org)"
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                    <div className="pr-3">
+                                        <Label className="text-sm font-semibold dark:text-white">Tag as Reseller</Label>
+                                        <p className="text-xs text-muted-foreground">
+                                            Mark this organization or branch as a Reseller. All invoices under it will include &quot;Reseller - PaymentMethod&quot;.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={formData.isReseller}
+                                        onCheckedChange={(checked) => setFormData({ ...formData, isReseller: checked })}
+                                        className="data-[state=checked]:bg-amber-600"
+                                    />
+                                </div>
+                                <div className="space-y-2 p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <Label className="text-sm font-semibold dark:text-white flex items-center gap-1.5">
+                                            <Tag className="h-3.5 w-3.5 text-indigo-500" />
+                                            Accounting FinTag (Nepurix)
+                                        </Label>
+                                        {isGlobalAdmin && (
+                                            <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={fetchAccountingFinTags}>
+                                                <RefreshCw className="h-3 w-3 mr-1" /> Fetch FinTags
+                                            </Button>
+                                        )}
+                                    </div>
+                                    {finTags.length > 0 && (
+                                        <SearchableSelect
+                                            options={[
+                                                { value: "__none__", label: "-- Select Nepurix FinTag --" },
+                                                ...finTags.map((t) => ({
+                                                    value: `${t.category}::${t.finTag}`,
+                                                    label: `${t.finTag} (${t.category || "Tag"})`
+                                                }))
+                                            ]}
+                                            value={
+                                                formData.accountingFinTag
+                                                    ? `${formData.accountingFinTagCategory || (formData.parentId !== "none" ? "Branch" : "Organization")}::${formData.accountingFinTag}`
+                                                    : "__none__"
+                                            }
+                                            onValueChange={(val) => {
+                                                const picked = Array.isArray(val) ? val[0] : val
+                                                if (!picked || picked === "__none__") {
+                                                    setFormData({ ...formData, accountingFinTag: "", accountingFinTagCategory: "" })
+                                                } else {
+                                                    const [cat, ...rest] = picked.split("::")
+                                                    setFormData({ ...formData, accountingFinTagCategory: cat, accountingFinTag: rest.join("::") })
+                                                }
+                                            }}
+                                            placeholder="Search Nepurix FinTag..."
+                                        />
+                                    )}
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Input
+                                            value={formData.accountingFinTag}
+                                            onChange={(e) => setFormData({ ...formData, accountingFinTag: e.target.value })}
+                                            placeholder="FinTag name (e.g. Kathmandu)"
+                                            className="dark:bg-[#0f172a] dark:border-[#334155] dark:text-white text-xs"
+                                        />
+                                        <Input
+                                            value={formData.accountingFinTagCategory}
+                                            onChange={(e) => setFormData({ ...formData, accountingFinTagCategory: e.target.value })}
+                                            placeholder={formData.parentId !== "none" ? "Category (Branch)" : "Category (Organization)"}
+                                            className="dark:bg-[#0f172a] dark:border-[#334155] dark:text-white text-xs"
+                                        />
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -1304,6 +1413,20 @@ export default function BranchForm() {
                                         </div>
                                     )}
 
+                                    {isGlobalAdmin && (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={handleSyncFinTags}
+                                            disabled={syncingFinTags}
+                                            className="h-9 text-xs px-3 gap-1.5 border-indigo-500/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10"
+                                            title="Fetch FinTags from Accounting and match Organizations & Branches by name"
+                                        >
+                                            {syncingFinTags ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Tag className="h-3.5 w-3.5" />}
+                                            Sync Accounting FinTags
+                                        </Button>
+                                    )}
+
                                     <Select value={branchFilterId} onValueChange={(val) => { setBranchFilterId(val); setCurrentPage(1) }}>
                                         <SelectTrigger className="w-[210px] h-9 text-xs dark:bg-[#1e293b] dark:border-[#334155]">
                                             <SelectValue placeholder="Check Inside Organization / Branch" />
@@ -1446,6 +1569,17 @@ export default function BranchForm() {
                                                                             <GitBranch className="h-3.5 w-3.5 text-purple-500 shrink-0" />
                                                                         )}
                                                                         <span className="truncate">{branch.name}</span>
+                                                                        {branch.isReseller && (
+                                                                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 font-semibold">
+                                                                                Reseller
+                                                                            </Badge>
+                                                                        )}
+                                                                        {branch.accountingFinTag && (
+                                                                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/30 font-medium" title={`FinTag Category: ${branch.accountingFinTagCategory || (branch.parentId ? "Branch" : "Organization")}`}>
+                                                                                <Tag className="h-2.5 w-2.5 mr-1" />
+                                                                                {branch.accountingFinTag}
+                                                                            </Badge>
+                                                                        )}
                                                                         {hasChildren && (
                                                                             <span
                                                                                 onClick={(e) => toggleExpand(branch.id, e)}
@@ -1631,6 +1765,7 @@ export default function BranchForm() {
                                                                             allowCredit: branch.allowCredit !== false,
                                                                             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
                                                                             allowTrialToActive: branch.allowTrialToActive !== false,
+                                                                            isReseller: branch.isReseller === true,
                                                                             smsEnabled: branch.smsEnabled !== false,
                                                                         })
                                                                     }}
@@ -1823,6 +1958,19 @@ export default function BranchForm() {
                                 checked={controlsForm.allowTrialToActive}
                                 onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, allowTrialToActive: checked }))}
                                 className="data-[state=checked]:bg-teal-600"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Tag as Reseller</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Mark this organization or branch as a Reseller so all customer invoices show &quot;Reseller - PaymentMethod&quot; in ISP &amp; Accounting.
+                                </p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.isReseller}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, isReseller: checked }))}
+                                className="data-[state=checked]:bg-amber-600"
                             />
                         </div>
                         <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">

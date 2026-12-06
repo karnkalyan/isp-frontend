@@ -15,6 +15,8 @@ type StatusType =
   | "suspended"
   | "overdue"
   | "paid"
+  | "credit"
+  | "cancelled"
 
 interface StatusBadgeProps extends Omit<BadgeProps, "variant"> {
   status: StatusType
@@ -43,6 +45,10 @@ export function StatusBadge({ status, className, ...props }: StatusBadgeProps) {
         return isDarkMode
           ? "bg-blue-500/20 text-blue-400 hover:bg-blue-500/30"
           : "bg-blue-500/10 text-blue-700 hover:bg-blue-500/20"
+      case "credit":
+        return isDarkMode
+          ? "bg-amber-500/20 text-amber-300 hover:bg-amber-500/30"
+          : "bg-amber-500/15 text-amber-800 hover:bg-amber-500/25"
       case "failed":
       case "inactive":
       case "suspended":

@@ -38,13 +38,21 @@ const numberToWords = (amount: number) => {
   return `${toWords(Math.round(amount)) || "Zero"} Only`
 }
 
-const getDisplayPaymentMethod = (pm: string) => {
+const getDisplayPaymentMethod = (pm: string): string => {
   if (!pm) return "Payment"
-  const cleaned = String(pm).toUpperCase()
+  const raw = String(pm).trim()
+  const resellerMatch = raw.match(/^(reseller)\s*-\s*(.+)$/i)
+  if (resellerMatch) {
+    const inner: string = getDisplayPaymentMethod(resellerMatch[2])
+    return `Reseller - ${inner}`
+  }
+  const cleaned = raw.toUpperCase()
+  if (cleaned === "CREDIT") return "Credit"
   if (cleaned.includes("ESEWA")) return "eSewa"
   if (cleaned.includes("KHALTI")) return "Khalti"
   if (cleaned.includes("EPAY")) return "ePay"
-  return String(pm).replaceAll("_", " ")
+  if (cleaned === "CASH") return "Cash"
+  return raw.replaceAll("_", " ")
 }
 
 function PrintableInvoice({
@@ -316,7 +324,11 @@ function PrintableInvoice({
           <div className="border-x border-b border-black p-5">
             <div className="font-bold underline">Payment Mode#</div>
             <div className="mt-3 font-semibold text-xs">
-              <div>{invoice?.status === "paid" ? getDisplayPaymentMethod(invoice?.paymentMethod) : "Unpaid"}</div>
+              <div>
+                {invoice?.status === "paid" || invoice?.status === "credit" || invoice?.isCredit || String(invoice?.paymentMethod || "").toUpperCase().includes("CREDIT")
+                  ? getDisplayPaymentMethod(invoice?.paymentMethod || "Credit")
+                  : "Unpaid"}
+              </div>
               {invoice?.status === "paid" && invoice?.paymentTransactionCode && (
                 <div className="mt-1 font-mono text-[10px] text-slate-700 font-normal">
                   Txn ID: {invoice.paymentTransactionCode}
@@ -522,6 +534,7 @@ export function InvoicesList() {
   const [dialogView, setDialogView] = useState<"invoice" | "receipt">("invoice")
   const [accountingSyncingId, setAccountingSyncingId] = useState<number | null>(null)
   const [billingSyncingId, setBillingSyncingId] = useState<number | null>(null)
+  const [creditMarkingId, setCreditMarkingId] = useState<number | null>(null)
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true)
@@ -635,6 +648,20 @@ export function InvoicesList() {
       toast.error(error.message || "Failed to send invoice to accounting", { id: "accounting-sync" })
     } finally {
       setAccountingSyncingId(null)
+    }
+  }
+
+  const handleMarkAsCredit = async (invoice: any) => {
+    try {
+      setCreditMarkingId(invoice.id)
+      toast.loading("Marking invoice as Credit & syncing to accounting...", { id: "mark-credit" })
+      await apiRequest(`/billing/invoices/${invoice.id}/mark-credit`, { method: "POST" })
+      toast.success("Marked as Credit invoice & synced to accounting", { id: "mark-credit" })
+      await fetchInvoices()
+    } catch (error: any) {
+      toast.error(error.message || "Failed to mark invoice as credit", { id: "mark-credit" })
+    } finally {
+      setCreditMarkingId(null)
     }
   }
 
@@ -911,6 +938,7 @@ export function InvoicesList() {
             <SelectContent className="border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
               <SelectItem value="all">All Statuses</SelectItem>
               <SelectItem value="paid">Paid</SelectItem>
+              <SelectItem value="credit">Credit</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="overdue">Overdue</SelectItem>
               <SelectItem value="cancelled">Cancelled</SelectItem>
@@ -1019,11 +1047,13 @@ export function InvoicesList() {
                         <DropdownMenuItem className="cursor-pointer" onClick={() => openInvoiceDetails(invoice)}>
                           View details
                         </DropdownMenuItem>
-                        {invoice.status === "paid" && (
+                        {(invoice.status === "paid" || invoice.status === "credit" || invoice.isCredit) && (
                           <>
-                            <DropdownMenuItem className="cursor-pointer" onClick={() => { setSelectedInvoice(invoice); setDialogView("receipt"); }}>
-                              Print Cash Receipt
-                            </DropdownMenuItem>
+                            {invoice.status === "paid" && (
+                              <DropdownMenuItem className="cursor-pointer" onClick={() => { setSelectedInvoice(invoice); setDialogView("receipt"); }}>
+                                Print Cash Receipt
+                              </DropdownMenuItem>
+                            )}
                             {invoice.accountingInvoiceId && invoice.accountingProvider === "NEPURIX" && invoice.accountingInvoiceUrl && (
                               <DropdownMenuItem className="cursor-pointer text-purple-600 focus:text-purple-600" onClick={() => window.open(invoice.accountingInvoiceUrl, "_blank")}>
                                 Print Nepurix Invoice
@@ -1038,7 +1068,7 @@ export function InvoicesList() {
                                 {accountingSyncingId === invoice.id ? "Sending to accounting..." : "Send to Accounting"}
                               </DropdownMenuItem>
                             )}
-                            {!invoice.isTrialInvoice && (
+                            {invoice.status === "paid" && !invoice.isTrialInvoice && (
                               <DropdownMenuItem
                                 className="cursor-pointer text-teal-600 focus:text-teal-600"
                                 disabled={billingSyncingId === invoice.id}
@@ -1082,6 +1112,16 @@ export function InvoicesList() {
                               <CheckCircle2 className="h-4 w-4" />
                               Mark as paid
                             </DropdownMenuItem>
+                            {!invoice.isCredit && invoice.status !== "credit" && (
+                              <DropdownMenuItem
+                                className="text-amber-600 focus:text-amber-600 focus:bg-amber-50 dark:focus:bg-amber-950 cursor-pointer flex items-center gap-2"
+                                disabled={creditMarkingId === invoice.id}
+                                onClick={() => handleMarkAsCredit(invoice)}
+                              >
+                                <Tag className="h-4 w-4" />
+                                {creditMarkingId === invoice.id ? "Marking Credit..." : "Mark as Credit"}
+                              </DropdownMenuItem>
+                            )}
                           </>
                         )}
                         {invoice.status !== "cancelled" && !invoice.isCancelled && canCancelInvoice && (

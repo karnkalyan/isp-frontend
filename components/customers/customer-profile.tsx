@@ -6897,9 +6897,17 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                               <span className="font-medium">Order #{order.id}{order.invoiceId ? ` (Inv #${order.invoiceId})` : ""}</span>
                               {isCancelledOrder ? (
                                 <Badge variant="destructive" className="bg-red-600 text-white">Cancelled</Badge>
+                              ) : order.isPaid ? (
+                                <Badge variant="default" className="bg-green-500">
+                                  Paid{(order as any).paymentMethodName ? ` (${(order as any).paymentMethodName})` : ""}
+                                </Badge>
+                              ) : ((order as any).isCredit || String((order as any).paymentId || "").toUpperCase().includes("CREDIT")) ? (
+                                <Badge variant="secondary" className="bg-amber-500 text-white">
+                                  Credit Invoice{(order as any).paymentMethodName ? ` (${(order as any).paymentMethodName})` : ""}
+                                </Badge>
                               ) : (
-                                <Badge variant={order.isPaid ? "default" : "secondary"} className={order.isPaid ? "bg-green-500" : "bg-amber-500"}>
-                                  {order.isPaid ? "Paid" : "Credit / Unpaid"}
+                                <Badge variant="secondary" className="bg-blue-500 text-white">
+                                  Pending / Unpaid
                                 </Badge>
                               )}
                               {!isCancelledOrder && !order.isPaid && (
@@ -6927,6 +6935,26 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                       }}
                                     >
                                       Pay Invoice
+                                    </Button>
+                                  )}
+                                  {canPayInvoice && !((order as any).isCredit || String((order as any).paymentId || "").toUpperCase().includes("CREDIT")) && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
+                                      onClick={async () => {
+                                        try {
+                                          await apiRequest(`/billing/invoices/${order.id}/mark-credit`, { method: "POST" })
+                                          toast.success("Marked as Credit invoice & synced to accounting")
+                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                          if (updatedCustomer) setCustomer(updatedCustomer)
+                                        } catch (err: any) {
+                                          toast.error(err?.message || "Failed to mark as credit invoice")
+                                        }
+                                      }}
+                                    >
+                                      Mark as Credit
                                     </Button>
                                   )}
                                   {canAdjustInvoice && (

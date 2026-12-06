@@ -340,13 +340,17 @@ export function CustomerInvoices({ customer, onRefresh }: CustomerInvoicesProps)
                     <div className="font-medium">#{order.id}</div>
                     <div className="text-xs text-muted-foreground">{order.invoiceId || "No Invoice ID"}</div>
                   </td>
-                  <td className="p-4 font-medium">{order.isPaid ? String(order.paymentMethodName || order.paymentId || "Payment").replaceAll("_", " ") : "—"}</td>
                   <td className="p-4">{new Date(order.orderDate).toLocaleDateString()}</td>
                   <td className="p-4 font-bold">{formatPrice(order.totalAmount)}</td>
                   <td className="p-4">
-                    <Badge variant={order.isPaid ? "default" : "destructive"}>
-                      {order.isPaid ? "PAID" : "PENDING"}
+                    <Badge variant={order.isPaid ? "default" : (order.isCredit || String(order.paymentId || "").toUpperCase().includes("CREDIT") ? "secondary" : "destructive")}>
+                      {order.isPaid ? "PAID" : (order.isCredit || String(order.paymentId || "").toUpperCase().includes("CREDIT") ? "CREDIT" : "PENDING")}
                     </Badge>
+                  </td>
+                  <td className="p-4 font-medium">
+                    {(order.isPaid || order.isCredit || String(order.paymentId || "").toUpperCase().includes("CREDIT"))
+                      ? String(order.paymentMethodName || order.paymentId || "Payment").replaceAll("_", " ")
+                      : "—"}
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex justify-end gap-2">

@@ -48,6 +48,7 @@ import {
 } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { openDirectionsFromCurrentLocation } from "@/lib/directions"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 
 interface TicketDetail {
   id: number
@@ -121,8 +122,13 @@ export default function TicketDetailPage() {
   const router = useRouter()
   const { user, hasPermission } = useAuth()
   const ticketId = params.id as string
-  const userRoleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
+  const userRoleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase()
+  const userDeptName = String((user as any)?.department?.name || "").trim().toLowerCase()
   const isFieldStaff = userRoleName.includes("field staff") || userRoleName.includes("field_staff")
+  const isTechnicalUser = userDeptName.includes("tech") || (!userDeptName && userRoleName.includes("tech"))
+  const isSupportUser = userDeptName.includes("support") || (!userDeptName && userRoleName.includes("support"))
+  const isTopAdmin = ["administrator", "admin", "super admin", "superadmin", "isp admin", "isp_admin", "global admin", "global_admin"].includes(userRoleName) && !isTechnicalUser
+  const isRestrictedCloseRole = isFieldStaff || isTechnicalUser || (!isSupportUser && !isTopAdmin)
 
   const [ticket, setTicket] = useState<TicketDetail | null>(null)
   const [loading, setLoading] = useState(true)
@@ -173,8 +179,14 @@ export default function TicketDetailPage() {
 
   const handleStatusChange = async (status: string) => {
     if (!ticket) return
-    if (status === "CLOSED" && isFieldStaff) {
-      toast({ title: "Access Denied", description: "Field Staff are not authorized to close tickets.", variant: "destructive" })
+    if (status === "CLOSED" && isRestrictedCloseRole) {
+      toast({
+        title: "Access Denied",
+        description: isTechnicalUser
+          ? "Technical department users can only resolve tickets, not close them. Only Support department can close tickets."
+          : "Only Support department or administrators are authorized to close tickets.",
+        variant: "destructive"
+      })
       return
     }
     try {
@@ -465,21 +477,25 @@ export default function TicketDetailPage() {
                           <SelectItem value="OPEN">Open</SelectItem>
                           <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
                           <SelectItem value="RESOLVED">Resolved</SelectItem>
-                          {!isFieldStaff && <SelectItem value="CLOSED">Closed</SelectItem>}
+                          {!isRestrictedCloseRole && <SelectItem value="CLOSED">Closed</SelectItem>}
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Assigned To</Label>
-                      <Select value={ticket.assignedTo ? String(ticket.assignedTo.id) : "none"} onValueChange={handleReassign}>
-                        <SelectTrigger className="h-10 text-xs rounded-xl"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="none">Unassigned</SelectItem>
-                          {assignableUsers.map(u => (
-                            <SelectItem key={u.id} value={String(u.id)}>{u.name || u.email}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <SearchableSelect
+                        options={[
+                          { value: "none", label: "Unassigned" },
+                          ...assignableUsers.map(u => ({
+                            value: String(u.id),
+                            label: `${u.name || u.email}${u.role?.name ? ` (${u.role.name})` : ""}`
+                          }))
+                        ]}
+                        value={ticket.assignedTo ? String(ticket.assignedTo.id) : "none"}
+                        onValueChange={(v) => handleReassign(Array.isArray(v) ? v[0] || "none" : v)}
+                        placeholder="Search user to assign..."
+                        className="w-full"
+                      />
                     </div>
                   </div>
                 )}

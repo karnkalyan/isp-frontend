@@ -80,6 +80,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import { useBranch } from "@/contexts/BranchContext"
+import { UserPlus } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { useWebSocket } from "@/contexts/WebSocketContext"
 import { openDirectionsFromCurrentLocation } from "@/lib/directions"
@@ -176,6 +177,11 @@ function TicketsContent() {
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [newComment, setNewComment] = useState("")
+
+  // Re-assign Modal State
+  const [reassignTicket, setReassignTicket] = useState<Ticket | null>(null)
+  const [reassignUserId, setReassignUserId] = useState<string>("none")
+  const [reassigning, setReassigning] = useState(false)
 
   // Edit State
   const [showEdit, setShowEdit] = useState(false)
@@ -460,14 +466,13 @@ function TicketsContent() {
   }
 
   const handleStatusChange = async (ticketId: number, status: string) => {
-    // Role-based close checks
-    if (status === "CLOSED") {
-      const roleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
-      const isRestricted = ["support", "admin", "field staff", "field_staff", "staff"].some(r => roleName.includes(r))
-      if (isRestricted) {
-        toast({ title: "Access Denied", description: "Support, Admin, and Field Staff roles can resolve tickets but cannot close them.", variant: "destructive" })
-        return
-      }
+    if (status === "CLOSED" && isRestrictedCloseRole) {
+      toast({
+        title: "Access Denied",
+        description: "Technical department and Field Staff can only resolve tickets. Only Support department can close tickets.",
+        variant: "destructive"
+      })
+      return
     }
 
     try {
@@ -715,9 +720,18 @@ function TicketsContent() {
     return { rtHours, ttrHours, slaStatus }
   }
 
+  const canDeleteTicket = useMemo(() => {
+    return hasPermission("ticket_delete") || hasPermission("tickets_delete")
+  }, [hasPermission])
+
   const isRestrictedCloseRole = useMemo(() => {
-    const roleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
-    return roleName.includes("field staff") || roleName.includes("field_staff")
+    const rName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase()
+    const deptName = String((user as any)?.department?.name || "").trim().toLowerCase()
+    const isField = rName.includes("field staff") || rName.includes("field_staff")
+    const isTechnical = deptName.includes("tech") || (!deptName && rName.includes("tech"))
+    const isSupport = deptName.includes("support") || (!deptName && rName.includes("support"))
+    const isTopAdmin = ["administrator", "admin", "super admin", "superadmin", "isp admin", "isp_admin", "global admin", "global_admin"].includes(rName) && !isTechnical
+    return isField || isTechnical || (!isSupport && !isTopAdmin)
   }, [user])
 
   return (
@@ -808,26 +822,31 @@ function TicketsContent() {
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1">
                           <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Department</Label>
-                          <Select value={departmentId} onValueChange={setDepartmentId}>
-                            <SelectTrigger className="rounded-lg shadow-sm"><SelectValue placeholder="Select department" /></SelectTrigger>
-                            <SelectContent>
-                              {departments.map(dep => <SelectItem key={dep.id} value={String(dep.id)}>{dep.name}</SelectItem>)}
-                            </SelectContent>
-                          </Select>
+                          <SearchableSelect
+                            options={[
+                              { value: "", label: "Select department" },
+                              ...departments.map(dep => ({ value: String(dep.id), label: dep.name }))
+                            ]}
+                            value={departmentId}
+                            onValueChange={(v) => setDepartmentId(Array.isArray(v) ? v[0] || "" : v)}
+                            placeholder="Search department..."
+                            className="w-full"
+                          />
                         </div>
                         {(!selectedSubject || !subjectBranchId) ? <div className="space-y-1">
                           <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                             <Building className="w-3.5 h-3.5"/> Target Branch
                           </Label>
-                          <Select value={newBranchId} onValueChange={setNewBranchId}>
-                            <SelectTrigger className="rounded-lg shadow-sm"><SelectValue placeholder="General / No branch" /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="none">General / No branch</SelectItem>
-                              {branches.map(b => (
-                                <SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <SearchableSelect
+                            options={[
+                              { value: "none", label: "General / No branch" },
+                              ...branches.map(b => ({ value: b.id.toString(), label: b.name }))
+                            ]}
+                            value={newBranchId}
+                            onValueChange={(v) => setNewBranchId(Array.isArray(v) ? v[0] || "none" : v)}
+                            placeholder="Search branch..."
+                            className="w-full"
+                          />
                         </div> : (
                           <div className="space-y-1 rounded-lg border bg-muted/40 p-3">
                             <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Branch Assignment</Label>
@@ -1003,24 +1022,29 @@ function TicketsContent() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Department</Label>
-                  <Select value={departmentId} onValueChange={setDepartmentId}>
-                    <SelectTrigger><SelectValue placeholder="Select department" /></SelectTrigger>
-                    <SelectContent>
-                      {departments.map(dep => <SelectItem key={dep.id} value={String(dep.id)}>{dep.name}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    options={[
+                      { value: "", label: "Select department" },
+                      ...departments.map(dep => ({ value: String(dep.id), label: dep.name }))
+                    ]}
+                    value={departmentId}
+                    onValueChange={(v) => setDepartmentId(Array.isArray(v) ? v[0] || "" : v)}
+                    placeholder="Search department..."
+                    className="w-full"
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Target Branch</Label>
-                  <Select value={newBranchId} onValueChange={setNewBranchId}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">General / No branch</SelectItem>
-                      {branches.map(b => (
-                        <SelectItem key={b.id} value={b.id.toString()}>{b.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SearchableSelect
+                    options={[
+                      { value: "none", label: "General / No branch" },
+                      ...branches.map(b => ({ value: b.id.toString(), label: b.name }))
+                    ]}
+                    value={newBranchId}
+                    onValueChange={(v) => setNewBranchId(Array.isArray(v) ? v[0] || "none" : v)}
+                    placeholder="Search branch..."
+                    className="w-full"
+                  />
                 </div>
               </div>
             </div>
@@ -1256,6 +1280,15 @@ function TicketsContent() {
                                   <DropdownMenuItem onClick={() => handleEditOpen(t)} className="flex items-center gap-2 cursor-pointer">
                                     <Edit className="h-3.5 w-3.5 text-muted-foreground" /> Edit Ticket
                                   </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setReassignTicket(t)
+                                      setReassignUserId(t.assignedTo?.id ? String(t.assignedTo.id) : "none")
+                                    }}
+                                    className="flex items-center gap-2 cursor-pointer text-indigo-600 font-medium"
+                                  >
+                                    <UserPlus className="h-3.5 w-3.5" /> Re-assign Ticket
+                                  </DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                   {t.status !== "OPEN" && (
                                     <DropdownMenuItem onClick={() => handleStatusChange(t.id, "OPEN")} className="flex items-center gap-2 text-blue-600 font-medium cursor-pointer">
@@ -1277,10 +1310,14 @@ function TicketsContent() {
                                       <XCircle className="h-3.5 w-3.5" /> Close Ticket
                                     </DropdownMenuItem>
                                   )}
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem onClick={() => handleDelete(t.id)} className="flex items-center gap-2 text-red-600 font-semibold cursor-pointer">
-                                    <Trash2 className="h-3.5 w-3.5" /> Delete Ticket
-                                  </DropdownMenuItem>
+                                  {canDeleteTicket && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem onClick={() => handleDelete(t.id)} className="flex items-center gap-2 text-red-600 font-semibold cursor-pointer">
+                                        <Trash2 className="h-3.5 w-3.5" /> Delete Ticket
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </td>
@@ -1408,9 +1445,11 @@ function TicketsContent() {
                           <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => handleEditOpen(selectedTicket)}>
                             <Edit className="h-4 w-4 text-slate-700" />
                           </Button>
-                          <Button size="icon" variant="ghost" className="text-red-650 h-8 w-8 hover:bg-red-50" onClick={() => handleDelete(selectedTicket.id)}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {canDeleteTicket && (
+                            <Button size="icon" variant="ghost" className="text-red-650 h-8 w-8 hover:bg-red-50" onClick={() => handleDelete(selectedTicket.id)}>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
                         </div>
                       </div>
                       {hasPermission("tasks_create") && <Button asChild variant="outline" className="w-full"><Link href={`/tasks?ticketId=${selectedTicket.id}&create=true`}>Schedule as Task</Link></Button>}
@@ -1446,7 +1485,16 @@ function TicketsContent() {
                           </>
                         )}
                         <div className="text-muted-foreground">Assigned To:</div>
-                        <Select value={selectedTicket.assignedTo ? String(selectedTicket.assignedTo.id) : "none"} onValueChange={value => handleReassign(selectedTicket.id, value)}><SelectTrigger className="h-8"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Unassigned</SelectItem>{assignableUsers.map(user => <SelectItem key={user.id} value={String(user.id)}>{user.name || user.email}</SelectItem>)}</SelectContent></Select>
+                        <SearchableSelect
+                          options={[
+                            { value: "none", label: "Unassigned" },
+                            ...assignableUsers.map(user => ({ value: String(user.id), label: user.name || user.email }))
+                          ]}
+                          value={selectedTicket.assignedTo ? String(selectedTicket.assignedTo.id) : "none"}
+                          onValueChange={value => handleReassign(selectedTicket.id, Array.isArray(value) ? value[0] || "none" : value)}
+                          placeholder="Search staff..."
+                          className="w-full"
+                        />
                         <div className="text-muted-foreground">Created:</div>
                         <div>{new Date(selectedTicket.createdAt).toLocaleString()}</div>
                         <div className="text-muted-foreground">SLA:</div>
@@ -1501,6 +1549,52 @@ function TicketsContent() {
             </div>
           </div>
         )}
+      {/* Re-assign Ticket Modal */}
+      <Dialog open={Boolean(reassignTicket)} onOpenChange={(open) => { if (!open && !reassigning) setReassignTicket(null) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-indigo-600" />
+              Re-assign Ticket {reassignTicket?.ticketNumber}
+            </DialogTitle>
+            <DialogDescription>
+              Search and select a staff member to handle &quot;{reassignTicket?.title}&quot;.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-3 space-y-2">
+            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Assignee Staff</Label>
+            <SearchableSelect
+              options={[
+                { value: "none", label: "Unassigned" },
+                ...assignableUsers.map(u => ({
+                  value: String(u.id),
+                  label: `${u.name || u.email}${u.role?.name ? ` (${u.role.name})` : ""}`
+                }))
+              ]}
+              value={reassignUserId}
+              onValueChange={(v) => setReassignUserId(Array.isArray(v) ? v[0] || "none" : v)}
+              placeholder="Search staff member..."
+              className="w-full"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReassignTicket(null)} disabled={reassigning}>Cancel</Button>
+            <Button
+              disabled={reassigning || !reassignTicket}
+              onClick={async () => {
+                if (!reassignTicket) return
+                setReassigning(true)
+                await handleReassign(reassignTicket.id, reassignUserId)
+                setReassigning(false)
+                setReassignTicket(null)
+              }}
+            >
+              {reassigning && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+              Save Re-assignment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       </div>
     </DashboardLayout>
   )
