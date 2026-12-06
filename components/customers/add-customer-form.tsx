@@ -723,7 +723,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
               placeholder={loadingInventory ? "Loading inventory..." : "Select from branch stock"}
               disabled={loadingInventory}
             />
-            <p className="text-[10px] text-muted-foreground">Only showing devices assigned to your user from your active branch.</p>
+            <p className="text-[10px] text-muted-foreground">Showing devices assigned to your user (Admin &amp; Global roles can also access branch and staff stock).</p>
           </div>
 
           {formData.deviceType === "DROPWIRE" && (
