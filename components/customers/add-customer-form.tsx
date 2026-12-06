@@ -2872,7 +2872,7 @@ export function AddCustomerForm() {
 
     setErrors(newErrors)
     return isValid
-  }, [selectedLead, isFiber, serviceDetails.connectionType, serviceDetails.subscribedPkgId, referenceDetails.customerTypeId, provisionDetails.splitterId, selectedDiscoveredOnt, matchedDeviceForOnt, wirelessCredentials, formValues.idNumber, customerLogin.username, usernameStatuses])
+  }, [selectedLead, isFiber, isInfraShare, devices, serviceDetails.connectionType, serviceDetails.subscribedPkgId, referenceDetails.customerTypeId, provisionDetails.splitterId, selectedDiscoveredOnt, matchedDeviceForOnt, wirelessCredentials, formValues.idNumber, customerLogin.username, usernameStatuses])
 
   const handleTabChange = useCallback((newTab: string) => {
     // Do not let users bypass the required identity field by clicking a tab.
