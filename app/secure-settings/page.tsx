@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertTriangle, Clock, Database, Download, Loader2, Mail, Save, ShieldAlert, Trash2 } from "lucide-react"
+import { AlertTriangle, Clock, Database, Download, Loader2, Mail, RefreshCw, Save, Search, ShieldAlert, Trash2, Code2, CheckCircle2, XCircle, Send } from "lucide-react"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { CardContainer } from "@/components/ui/card-container"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { TruncateDatabaseModal } from "@/components/master-settings/truncate-database-modal"
+import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { toast } from "react-hot-toast"
 
@@ -26,6 +31,91 @@ export default function SecureSettingsPage() {
     cronExpression: "0 2 * * *",
     email: "",
   })
+
+  // Accounting Revalidate / Push states
+  const [apiPath, setApiPath] = useState("/api/v1/sales-invoices?id={id}")
+  const [apiMethod, setApiMethod] = useState("PUT")
+  const [singleOrderId, setSingleOrderId] = useState("")
+  const [singleAccountingId, setSingleAccountingId] = useState("")
+  const [syncedSearch, setSyncedSearch] = useState("")
+  const [syncedFrom, setSyncedFrom] = useState("")
+  const [syncedTo, setSyncedTo] = useState("")
+  const [syncedInvoices, setSyncedInvoices] = useState<any[]>([])
+  const [loadingSynced, setLoadingSynced] = useState(false)
+  const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([])
+  const [revalidating, setRevalidating] = useState(false)
+  const [revalidateResults, setRevalidateResults] = useState<any[] | null>(null)
+  const [apiLogsTarget, setApiLogsTarget] = useState<{ orderId: number; label: string } | null>(null)
+
+  const fetchSyncedInvoices = async () => {
+    setLoadingSynced(true)
+    try {
+      const params = new URLSearchParams({ limit: "150" })
+      if (syncedSearch.trim()) params.set("search", syncedSearch.trim())
+      if (syncedFrom) params.set("startDate", syncedFrom)
+      if (syncedTo) params.set("endDate", syncedTo)
+      const res = await apiRequest<{ success: boolean; data: any[] }>(`/secure-settings/accounting/synced-invoices?${params.toString()}`)
+      setSyncedInvoices(Array.isArray(res?.data) ? res.data : [])
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load synced invoices")
+    } finally {
+      setLoadingSynced(false)
+    }
+  }
+
+  const handleSingleRevalidate = async () => {
+    if (!singleOrderId.trim() && !singleAccountingId.trim()) {
+      toast.error("Enter either a Local Order/Invoice ID or Nepurix Accounting ID")
+      return
+    }
+    setRevalidating(true)
+    setRevalidateResults(null)
+    try {
+      const res = await apiRequest<any>("/secure-settings/accounting/revalidate", {
+        method: "POST",
+        body: JSON.stringify({
+          apiPath: apiPath.trim(),
+          method: apiMethod,
+          ...(singleOrderId.trim() ? { orderId: singleOrderId.trim() } : {}),
+          ...(singleAccountingId.trim() ? { accountingInvoiceId: singleAccountingId.trim() } : {}),
+        }),
+      })
+      setRevalidateResults(Array.isArray(res?.results) ? res.results : [])
+      if (res?.succeeded > 0) toast.success("Accounting invoice updated cleanly")
+      if (res?.failed > 0) toast.error(res?.results?.[0]?.error || "Update failed")
+      await fetchSyncedInvoices()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to push invoice update")
+    } finally {
+      setRevalidating(false)
+    }
+  }
+
+  const handleBulkRevalidate = async () => {
+    if (selectedOrderIds.length === 0) {
+      toast.error("Select at least one synced invoice")
+      return
+    }
+    setRevalidating(true)
+    setRevalidateResults(null)
+    try {
+      const res = await apiRequest<any>("/secure-settings/accounting/revalidate", {
+        method: "POST",
+        body: JSON.stringify({
+          apiPath: apiPath.trim(),
+          method: apiMethod,
+          orderIds: selectedOrderIds,
+        }),
+      })
+      setRevalidateResults(Array.isArray(res?.results) ? res.results : [])
+      toast.success(`Processed ${res?.total || selectedOrderIds.length}: ${res?.succeeded || 0} succeeded, ${res?.failed || 0} failed`)
+      await fetchSyncedInvoices()
+    } catch (err: any) {
+      toast.error(err?.message || "Bulk revalidation failed")
+    } finally {
+      setRevalidating(false)
+    }
+  }
 
   const fetchLocalBackups = async () => {
     try {
@@ -147,10 +237,19 @@ export default function SecureSettingsPage() {
           <ShieldAlert className="h-6 w-6 text-amber-500" />
           <div>
             <h1 className="text-2xl font-bold">Secure Maintenance Settings</h1>
-            <p className="text-sm text-muted-foreground">Database backup automation, manual export, and controlled data reset.</p>
+            <p className="text-sm text-muted-foreground">Database backup automation, accounting invoice revalidation, and controlled data reset.</p>
           </div>
         </div>
 
+        <Tabs defaultValue="backup" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="backup">Backup &amp; Maintenance</TabsTrigger>
+            <TabsTrigger value="accounting" onClick={() => { if (syncedInvoices.length === 0) fetchSyncedInvoices() }}>
+              Accounting Revalidate / Push
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="backup" className="space-y-6">
         <CardContainer
           title="Database Backup & Daily Email Cron"
           description="Download a full database backup anytime or configure a cron schedule to email daily backups automatically."
@@ -269,6 +368,205 @@ export default function SecureSettingsPage() {
         </CardContainer>
 
         <TruncateDatabaseModal open={truncateOpen} onOpenChange={setTruncateOpen} />
+          </TabsContent>
+
+          <TabsContent value="accounting" className="space-y-6">
+            <CardContainer
+              title="Nepurix / Accounting Revalidate & Update Push"
+              description="Re-push local invoice items, taxes (TSC + VAT / VAT), Reseller mode, and FinTags to an already-synced accounting invoice ID without altering local invoice records."
+            >
+              <div className="space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                  <div className="md:col-span-3 space-y-1.5">
+                    <Label>Accounting Update API Path (use &#123;id&#125; for Accounting Invoice ID)</Label>
+                    <Input
+                      value={apiPath}
+                      onChange={(e) => setApiPath(e.target.value)}
+                      placeholder="/api/v1/sales-invoices?id={id}"
+                      className="font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>HTTP Method</Label>
+                    <Select value={apiMethod} onValueChange={setApiMethod}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PUT">PUT</SelectItem>
+                        <SelectItem value="POST">POST</SelectItem>
+                        <SelectItem value="PATCH">PATCH</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {/* Single Invoice Push */}
+                <div className="rounded-lg border p-4 space-y-3 bg-muted/20">
+                  <div className="text-sm font-semibold">Single Invoice Re-Push</div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Local Order / Invoice ID (e.g. 29143 or INV-29143)</Label>
+                      <Input
+                        value={singleOrderId}
+                        onChange={(e) => setSingleOrderId(e.target.value)}
+                        placeholder="Order ID or INV-..."
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Nepurix / Accounting ID (e.g. 27286)</Label>
+                      <Input
+                        value={singleAccountingId}
+                        onChange={(e) => setSingleAccountingId(e.target.value)}
+                        placeholder="Accounting Invoice ID"
+                      />
+                    </div>
+                    <Button type="button" onClick={handleSingleRevalidate} disabled={revalidating} className="gap-2">
+                      {revalidating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      Push Update
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Results Banner */}
+                {revalidateResults && revalidateResults.length > 0 && (
+                  <div className="rounded-lg border p-3 space-y-2 bg-muted/30 max-h-60 overflow-auto">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Push Results ({revalidateResults.length})
+                    </div>
+                    {revalidateResults.map((r, idx) => (
+                      <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded border bg-background px-3 py-2 text-xs">
+                        <div className="flex items-center gap-2">
+                          {r.success ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <XCircle className="h-4 w-4 text-rose-600" />}
+                          <span className="font-mono font-medium">{r.invoiceId || `Order #${r.orderId}`}</span>
+                          {r.accountingInvoiceId && <Badge variant="outline">#{r.accountingInvoiceId}</Badge>}
+                          {r.endpoint && <code className="text-[11px] text-muted-foreground">{r.endpoint}</code>}
+                        </div>
+                        {r.error && <span className="text-rose-600">{r.error}</span>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Bulk Synced Invoices Table */}
+                <div className="space-y-3 pt-2 border-t">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div className="flex flex-wrap items-end gap-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Search</Label>
+                        <div className="relative">
+                          <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                          <Input
+                            value={syncedSearch}
+                            onChange={(e) => setSyncedSearch(e.target.value)}
+                            placeholder="Invoice, Nepurix ID, customer..."
+                            className="pl-8 h-9 w-[220px] text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">From</Label>
+                        <Input type="date" value={syncedFrom} onChange={(e) => setSyncedFrom(e.target.value)} className="h-9 text-xs" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">To</Label>
+                        <Input type="date" value={syncedTo} onChange={(e) => setSyncedTo(e.target.value)} className="h-9 text-xs" />
+                      </div>
+                      <Button type="button" variant="outline" size="sm" className="h-9" onClick={fetchSyncedInvoices} disabled={loadingSynced}>
+                        <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loadingSynced ? "animate-spin" : ""}`} /> Load
+                      </Button>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={revalidating || selectedOrderIds.length === 0}
+                      onClick={handleBulkRevalidate}
+                      className="h-9 gap-1.5"
+                    >
+                      {revalidating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                      Push Selected ({selectedOrderIds.length})
+                    </Button>
+                  </div>
+
+                  <div className="rounded-md border overflow-auto max-h-[420px]">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-10">
+                            <Checkbox
+                              checked={syncedInvoices.length > 0 && selectedOrderIds.length === syncedInvoices.length}
+                              onCheckedChange={(checked) => {
+                                if (checked) setSelectedOrderIds(syncedInvoices.map((i) => i.orderId))
+                                else setSelectedOrderIds([])
+                              }}
+                            />
+                          </TableHead>
+                          <TableHead>Invoice</TableHead>
+                          <TableHead>Customer</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Accounting ID</TableHead>
+                          <TableHead className="text-right">Logs</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {loadingSynced ? (
+                          <TableRow><TableCell colSpan={6} className="py-8 text-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin inline mr-2" />Loading...</TableCell></TableRow>
+                        ) : syncedInvoices.length === 0 ? (
+                          <TableRow><TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">No synced invoices found. Click Load to fetch.</TableCell></TableRow>
+                        ) : syncedInvoices.map((inv) => {
+                          const checked = selectedOrderIds.includes(inv.orderId)
+                          return (
+                            <TableRow key={inv.orderId}>
+                              <TableCell>
+                                <Checkbox
+                                  checked={checked}
+                                  onCheckedChange={(val) => {
+                                    setSelectedOrderIds((prev) =>
+                                      val ? [...prev, inv.orderId] : prev.filter((id) => id !== inv.orderId)
+                                    )
+                                  }}
+                                />
+                              </TableCell>
+                              <TableCell className="text-xs font-mono">
+                                <div className="font-semibold">{inv.invoiceId}</div>
+                                <div className="text-[11px] text-muted-foreground">Order #{inv.orderId}</div>
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                <div>{inv.customerName}</div>
+                                <div className="text-[11px] text-muted-foreground">{inv.username}</div>
+                              </TableCell>
+                              <TableCell className="text-xs font-medium">NPR {Number(inv.totalAmount || 0).toLocaleString("en-NP")}</TableCell>
+                              <TableCell className="text-xs">
+                                <Badge variant="outline">{inv.accountingProvider} #{inv.accountingInvoiceId}</Badge>
+                                {inv.accountingSyncError && <div className="text-[11px] text-rose-600 mt-0.5 truncate max-w-[180px]">{inv.accountingSyncError}</div>}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => setApiLogsTarget({ orderId: inv.orderId, label: inv.invoiceId })}
+                                >
+                                  <Code2 className="mr-1 h-3.5 w-3.5" /> Logs
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          )
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              </div>
+            </CardContainer>
+
+            <AccountingApiLogsDialog
+              orderId={apiLogsTarget?.orderId ?? null}
+              invoiceLabel={apiLogsTarget?.label}
+              open={Boolean(apiLogsTarget)}
+              onOpenChange={(open) => { if (!open) setApiLogsTarget(null) }}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </DashboardLayout>
   )
