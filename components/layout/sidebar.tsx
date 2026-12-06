@@ -423,6 +423,7 @@ const menuCategories: MenuCategory[] = [
         icon: FileText,
         permission: "nav_reports",
         submenu: [
+          { title: "Billing Invoices Report", href: "/reports/invoices", permission: "nav_reports" },
           { title: "Collection & Recharge Report", href: "/reports/collection", permission: "nav_reports" },
           { title: "General Reports", href: "/reports", permission: "nav_reports" },
         ],

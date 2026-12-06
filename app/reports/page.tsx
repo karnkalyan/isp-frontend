@@ -18,6 +18,7 @@ type Branch = {
   id: number
   name: string
   code: string
+  parentId?: number | null
 }
 
 type User = {
@@ -27,6 +28,7 @@ type User = {
 }
 
 const REPORT_TYPES = [
+  { value: "invoices", label: "Billing Invoices Report", description: "Generate complete list of billing details with Invoice Number, Order ID, Amount, Organization, Branch, Date, Status, and Payment Mode." },
   { value: "collections", label: "Collection & Recharge Report", description: "Date-wise collection, today's recharges, New vs Renew, Organization, Branch, Plan, and Payment Mode exports." },
   { value: "leads", label: "Leads Report", description: "Export sales leads database, sources, and assignment logs." },
   { value: "customers", label: "Customers Report", description: "Export customer details, statuses, and RADIUS username links." },
@@ -59,7 +61,9 @@ export default function ReportsPage() {
     startDate: "",
     endDate: "",
     status: "ALL",
+    organizationId: "ALL",
     branchId: "ALL",
+    paymentMode: "ALL",
     drumStatus: "ALL",
     userId: "ALL"
   })
@@ -153,9 +157,11 @@ export default function ReportsPage() {
   }
 
   // Dynamic filter visibility checks
-  const hasDateFilter = ["collections", "leads", "tasks", "tickets", "sms-logs", "external-payments"].includes(selectedReport)
-  const hasStatusFilter = ["leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments"].includes(selectedReport)
-  const hasBranchFilter = ["collections", "leads", "customers", "tasks", "tickets", "users", "external-payments"].includes(selectedReport)
+  const hasDateFilter = ["invoices", "collections", "leads", "tasks", "tickets", "sms-logs", "external-payments"].includes(selectedReport)
+  const hasStatusFilter = ["invoices", "leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments"].includes(selectedReport)
+  const hasOrganizationFilter = ["invoices", "collections"].includes(selectedReport)
+  const hasBranchFilter = ["invoices", "collections", "leads", "customers", "tasks", "tickets", "users", "external-payments"].includes(selectedReport)
+  const hasPaymentModeFilter = ["invoices", "collections"].includes(selectedReport)
   const hasUserFilter = ["sms-logs"].includes(selectedReport)
 
   const handleExport = (format: string) => {
@@ -167,8 +173,14 @@ export default function ReportsPage() {
     if (hasStatusFilter) {
       params.status = selectedReport === "drums" ? filters.drumStatus : filters.status
     }
+    if (hasOrganizationFilter) {
+      params.organizationId = filters.organizationId
+    }
     if (hasBranchFilter) {
       params.branchId = filters.branchId
+    }
+    if (hasPaymentModeFilter) {
+      params.paymentMode = filters.paymentMode
     }
     if (hasUserFilter) {
       params.userId = filters.userId
@@ -183,7 +195,9 @@ export default function ReportsPage() {
       startDate: "",
       endDate: "",
       status: "ALL",
+      organizationId: "ALL",
       branchId: "ALL",
+      paymentMode: "ALL",
       drumStatus: "ALL",
       userId: "ALL"
     })
@@ -197,9 +211,15 @@ export default function ReportsPage() {
           description={`${overview?.isp?.companyName || overview?.isp?.name || "ISP"} reporting, audits, performance logs, and inventory exports`}
           actions={[
             {
+              label: "Open Billing Invoices Report",
+              href: "/reports/invoices",
+              icon: <FileText className="h-4 w-4" />,
+            },
+            {
               label: "Open Collection & Recharge Report",
               href: "/reports/collection",
               icon: <BarChart3 className="h-4 w-4" />,
+              variant: "outline",
             },
           ]}
         />
@@ -299,6 +319,15 @@ export default function ReportsPage() {
                           </SelectTrigger>
                           <SelectContent className="bg-popover border-border">
                             <SelectItem value="ALL">All Statuses</SelectItem>
+                            {selectedReport === "invoices" && (
+                              <>
+                                <SelectItem value="PAID">Paid</SelectItem>
+                                <SelectItem value="CREDIT">Credit</SelectItem>
+                                <SelectItem value="PENDING">Pending</SelectItem>
+                                <SelectItem value="OVERDUE">Overdue</SelectItem>
+                                <SelectItem value="CANCELLED">Cancelled</SelectItem>
+                              </>
+                            )}
                             {selectedReport === "leads" && (
                               <>
                                 <SelectItem value="NEW">New</SelectItem>
@@ -356,6 +385,28 @@ export default function ReportsPage() {
                     </div>
                   )}
 
+                  {/* Organization Filters */}
+                  {hasOrganizationFilter && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Organization</Label>
+                      <Select
+                        value={filters.organizationId}
+                        onValueChange={(v) => setFilters(prev => ({ ...prev, organizationId: v, branchId: "ALL" }))}
+                        disabled={loadingBranches}
+                      >
+                        <SelectTrigger className="h-9 border-slate-200 dark:border-slate-800 bg-background">
+                          <SelectValue placeholder="All Organizations" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-popover border-border">
+                          <SelectItem value="ALL">All Organizations</SelectItem>
+                          {branches.filter(b => !b.parentId).map(org => (
+                            <SelectItem key={org.id} value={String(org.id)}>{org.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
                   {/* Branch Filters */}
                   {hasBranchFilter && (
                     <div className="space-y-1.5">
@@ -366,9 +417,33 @@ export default function ReportsPage() {
                         </SelectTrigger>
                         <SelectContent className="bg-popover border-border">
                           <SelectItem value="ALL">All Branches</SelectItem>
-                          {branches.map(b => (
+                          {(filters.organizationId !== "ALL"
+                            ? branches.filter(b => String(b.parentId) === filters.organizationId)
+                            : branches
+                          ).map(b => (
                             <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
                           ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {/* Payment Mode Filter */}
+                  {hasPaymentModeFilter && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Payment Mode</Label>
+                      <Select value={filters.paymentMode} onValueChange={(v) => setFilters(prev => ({ ...prev, paymentMode: v }))}>
+                        <SelectTrigger className="h-9 border-slate-200 dark:border-slate-800 bg-background">
+                          <SelectValue placeholder="All Payment Modes" />
+                        </SelectTrigger>
+                        <SelectContent className="bg-popover border-border">
+                          <SelectItem value="ALL">All Payment Modes</SelectItem>
+                          <SelectItem value="CASH">Cash</SelectItem>
+                          <SelectItem value="CREDIT">Credit</SelectItem>
+                          <SelectItem value="ESEWA">eSewa</SelectItem>
+                          <SelectItem value="KHALTI">Khalti</SelectItem>
+                          <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                          <SelectItem value="RESELLER">Reseller Only</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
