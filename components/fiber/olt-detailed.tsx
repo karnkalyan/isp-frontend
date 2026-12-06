@@ -1259,17 +1259,34 @@ export function OLTDetailed() {
     status: 'active' as 'active' | 'inactive',
     gemIndex: 0,
   });
-  const [profileForm, setProfileForm] = useState({
+  const defaultProfileForm = {
     profileId: '',
     name: '',
     description: '',
-    type: 'line' as 'line' | 'service',
+    type: 'line' as 'dba' | 'line' | 'service',
     upstreamBandwidth: '',
     downstreamBandwidth: '',
+    dbaType: 'type4',
+    fixedBandwidth: '',
+    assuredBandwidth: '',
+    dbaProfileId: '',
+    createDbaIfMissing: true,
+    tcontId: '1',
+    gemId: '1',
+    ethPorts: 'adaptive',
+    potsPorts: 'adaptive',
+    wifiPorts: 'adaptive',
+    catvPorts: 'adaptive',
+    portVlanEth: '1',
+    portVlanTranslation: '',
+    portVlanUser: '',
+    autoSave: false,
+    pushToOlt: true,
     services: [] as string[],
     vlans: [] as string[],
     assignedOnts: [] as string[]
-  });
+  };
+  const [profileForm, setProfileForm] = useState(defaultProfileForm);
 
   // VLAN and Profile data states
   const [vlans, setVlans] = useState<any[]>([]);
@@ -1535,6 +1552,7 @@ export function OLTDetailed() {
   useEffect(() => {
     if (selectedProfile?.id) {
       setProfileForm({
+        ...defaultProfileForm,
         profileId: selectedProfile.profileId || '',
         name: selectedProfile.name || '',
         description: selectedProfile.description || '',
@@ -1546,10 +1564,10 @@ export function OLTDetailed() {
         assignedOnts: selectedProfile.assignedOnts || []
       });
     } else if (selectedProfile?.type) {
-      // New profile with type set
       setProfileForm({
-        ...profileForm,
-        type: selectedProfile.type
+        ...defaultProfileForm,
+        type: selectedProfile.type,
+        ...(selectedProfile.type === 'dba' ? { upstreamBandwidth: '1024000' } : {})
       });
     }
   }, [selectedProfile]);
@@ -6764,6 +6782,17 @@ export function OLTDetailed() {
                             </Button>
                             <Button
                               size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedProfile({ type: 'dba' });
+                                setShowProfileDialog(true);
+                              }}
+                            >
+                              <Plus className="h-4 w-4 mr-2" />
+                              Add DBA Profile
+                            </Button>
+                            <Button
+                              size="sm"
                               onClick={() => {
                                 setSelectedProfile({ type: 'line' });
                                 setShowProfileDialog(true);
@@ -6786,12 +6815,83 @@ export function OLTDetailed() {
                           </div>
                         </div>
 
-                        {/* Tabs for Line and Service Profiles */}
+                        {/* Tabs for DBA, Line and Service Profiles */}
                         <Tabs defaultValue="line" className="w-full">
-                          <TabsList className="grid w-full grid-cols-2">
+                          <TabsList className="grid w-full grid-cols-3">
+                            <TabsTrigger value="dba">DBA Profiles</TabsTrigger>
                             <TabsTrigger value="line">Line Profiles</TabsTrigger>
                             <TabsTrigger value="service">Service Profiles</TabsTrigger>
                           </TabsList>
+
+                          <TabsContent value="dba" className="space-y-4 pt-4">
+                            {(() => {
+                              const dbaProfiles = profiles.filter((p: any) => p.type === 'dba');
+                              return dbaProfiles.length === 0 ? (
+                                <div className="text-center py-8 border-2 border-dashed rounded-lg">
+                                  <Settings2 className="h-12 w-12 mx-auto text-gray-300" />
+                                  <p className="text-gray-500 mt-2">No DBA Profiles configured</p>
+                                  <p className="text-sm text-gray-500">Click "Add DBA Profile" to create a bandwidth profile</p>
+                                </div>
+                              ) : (
+                                <div className="rounded-md border">
+                                  <Table>
+                                    <TableHeader>
+                                      <TableRow>
+                                        <TableHead>Profile ID</TableHead>
+                                        <TableHead>Name</TableHead>
+                                        <TableHead>Description</TableHead>
+                                        <TableHead>Bandwidth</TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
+                                      </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                      {dbaProfiles.map((profile: any) => (
+                                        <TableRow key={profile.id}>
+                                          <TableCell className="font-mono">{profile.profileId}</TableCell>
+                                          <TableCell className="font-medium">{profile.name}</TableCell>
+                                          <TableCell>{profile.description || '-'}</TableCell>
+                                          <TableCell>{profile.upstreamBandwidth || '-'}</TableCell>
+                                          <TableCell className="text-right">
+                                            <div className="flex justify-end gap-2">
+                                              <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={() => {
+                                                  setSelectedProfile(profile);
+                                                  setShowProfileDialog(true);
+                                                }}
+                                              >
+                                                <Edit2 className="h-4 w-4" />
+                                              </Button>
+                                              <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                onClick={async () => {
+                                                  const isConfirmed = await confirm({
+                                                    title: "Delete DBA Profile",
+                                                    message: `Are you sure you want to delete DBA profile "${profile.name}"?`,
+                                                    type: "danger",
+                                                    confirmText: "Delete",
+                                                    cancelText: "Cancel"
+                                                  });
+                                                  if (isConfirmed) {
+                                                    await deleteProfile(profile.id);
+                                                  }
+                                                }}
+                                                className="hover:bg-red-50 hover:text-red-600"
+                                              >
+                                                <Trash2 className="h-4 w-4" />
+                                              </Button>
+                                            </div>
+                                          </TableCell>
+                                        </TableRow>
+                                      ))}
+                                    </TableBody>
+                                  </Table>
+                                </div>
+                              );
+                            })()}
+                          </TabsContent>
 
                           <TabsContent value="line" className="space-y-4 pt-4">
                             {(() => {
@@ -7207,17 +7307,48 @@ export function OLTDetailed() {
 
       {/* Profile Dialog */}
       <Dialog open={showProfileDialog} onOpenChange={setShowProfileDialog}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {selectedProfile?.id ? 'Edit Profile' : `Add New ${profileForm.type === 'line' ? 'Line' : 'Service'} Profile`}
+              {selectedProfile?.id
+                ? 'Edit Profile'
+                : `Add New ${profileForm.type === 'dba' ? 'DBA' : profileForm.type === 'line' ? 'Line' : 'Service'} Profile`}
             </DialogTitle>
             <DialogDescription>
-              {selectedProfile?.id ? 'Update profile configuration' : `Configure a new ${profileForm.type === 'line' ? 'line' : 'service'} profile`}
+              {selectedProfile?.id
+                ? 'Update profile configuration'
+                : `Configure a dynamic ${profileForm.type === 'dba' ? 'DBA' : profileForm.type === 'line' ? 'ONT line' : 'ONT service'} profile for ${selectedOLT?.vendor || 'OLT'}`}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
+            {!selectedProfile?.id && (
+              <div className="space-y-2">
+                <Label>Profile Type</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {([
+                    { value: 'dba', label: '1. DBA Profile' },
+                    { value: 'line', label: '2. ONT Line Profile' },
+                    { value: 'service', label: '3. ONT Service Profile' },
+                  ] as const).map((item) => (
+                    <Button
+                      key={item.value}
+                      type="button"
+                      size="sm"
+                      variant={profileForm.type === item.value ? 'default' : 'outline'}
+                      onClick={() => setProfileForm({
+                        ...profileForm,
+                        type: item.value,
+                        ...(item.value === 'dba' && !profileForm.upstreamBandwidth ? { upstreamBandwidth: '1024000' } : {})
+                      })}
+                    >
+                      {item.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="profile-id">Profile ID *</Label>
@@ -7225,9 +7356,10 @@ export function OLTDetailed() {
                   id="profile-id"
                   value={profileForm.profileId}
                   onChange={(e) => setProfileForm({ ...profileForm, profileId: e.target.value })}
-                  placeholder="PROFILE_001"
+                  placeholder={profileForm.type === 'dba' ? '12' : profileForm.type === 'line' ? '12' : '12'}
                   required
                 />
+                <p className="text-[11px] text-muted-foreground">Numeric profile ID recommended for Huawei/BDCOM (e.g. 10, 12)</p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="profile-name">Profile Name *</Label>
@@ -7235,47 +7367,246 @@ export function OLTDetailed() {
                   id="profile-name"
                   value={profileForm.name}
                   onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                  placeholder="High_Speed_Profile"
+                  placeholder={
+                    profileForm.type === 'dba'
+                      ? 'FTTH_DBA_1G'
+                      : profileForm.type === 'line'
+                        ? 'FTTH_LINE_12'
+                        : 'FTTH_SRV_12'
+                  }
                   required
                 />
               </div>
-              {profileForm.type === 'line' && (
-                <>
+            </div>
+
+            {profileForm.type === 'dba' && (
+              <div className="space-y-4 rounded-md border p-3 bg-muted/20">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label className="text-sm font-medium">DBA Bandwidth Configuration (kbps)</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: '100M', val: '102400' },
+                      { label: '500M', val: '512000' },
+                      { label: '1G', val: '1024000' },
+                      { label: '2.5G', val: '2560000' },
+                    ].map((preset) => (
+                      <Button
+                        key={preset.label}
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs px-2"
+                        onClick={() => setProfileForm({ ...profileForm, upstreamBandwidth: preset.val })}
+                      >
+                        {preset.label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="upstream-bandwidth">Upstream Bandwidth</Label>
+                    <Label htmlFor="dba-type">DBA Type</Label>
+                    <select
+                      id="dba-type"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      value={profileForm.dbaType}
+                      onChange={(e) => setProfileForm({ ...profileForm, dbaType: e.target.value })}
+                    >
+                      <option value="type1">Type 1 (Fixed)</option>
+                      <option value="type2">Type 2 (Assured)</option>
+                      <option value="type3">Type 3 (Assured + Max)</option>
+                      <option value="type4">Type 4 (Max / Best-Effort)</option>
+                      <option value="type5">Type 5 (Fixed + Assured + Max)</option>
+                    </select>
+                  </div>
+
+                  {(profileForm.dbaType === 'type3' || profileForm.dbaType === 'type4' || profileForm.dbaType === 'type5') && (
+                    <div className="space-y-2">
+                      <Label htmlFor="upstream-bandwidth">Max Bandwidth (kbps)</Label>
+                      <Input
+                        id="upstream-bandwidth"
+                        value={profileForm.upstreamBandwidth}
+                        onChange={(e) => setProfileForm({ ...profileForm, upstreamBandwidth: e.target.value })}
+                        placeholder="1024000"
+                      />
+                    </div>
+                  )}
+
+                  {(profileForm.dbaType === 'type1' || profileForm.dbaType === 'type5') && (
+                    <div className="space-y-2">
+                      <Label htmlFor="fixed-bandwidth">Fixed Bandwidth (kbps)</Label>
+                      <Input
+                        id="fixed-bandwidth"
+                        value={profileForm.fixedBandwidth}
+                        onChange={(e) => setProfileForm({ ...profileForm, fixedBandwidth: e.target.value })}
+                        placeholder="10240"
+                      />
+                    </div>
+                  )}
+
+                  {(profileForm.dbaType === 'type2' || profileForm.dbaType === 'type3' || profileForm.dbaType === 'type5') && (
+                    <div className="space-y-2">
+                      <Label htmlFor="assured-bandwidth">Assured Bandwidth (kbps)</Label>
+                      <Input
+                        id="assured-bandwidth"
+                        value={profileForm.assuredBandwidth}
+                        onChange={(e) => setProfileForm({ ...profileForm, assuredBandwidth: e.target.value })}
+                        placeholder="102400"
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {profileForm.type === 'line' && (
+              <div className="space-y-4 rounded-md border p-3 bg-muted/20">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="dba-profile-id">DBA Profile ID</Label>
+                    <Input
+                      id="dba-profile-id"
+                      list="existing-dba-profiles"
+                      value={profileForm.dbaProfileId}
+                      onChange={(e) => setProfileForm({ ...profileForm, dbaProfileId: e.target.value })}
+                      placeholder={profileForm.profileId || '12'}
+                    />
+                    <datalist id="existing-dba-profiles">
+                      {profiles.filter((p: any) => p.type === 'dba').map((p: any) => (
+                        <option key={p.id} value={p.profileId}>{p.name}</option>
+                      ))}
+                    </datalist>
+                    <p className="text-[11px] text-muted-foreground">Defaults to Profile ID if empty</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="tcont-id">T-CONT ID</Label>
+                    <Input
+                      id="tcont-id"
+                      value={profileForm.tcontId}
+                      onChange={(e) => setProfileForm({ ...profileForm, tcontId: e.target.value })}
+                      placeholder="1"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="gem-id">GEM Port ID</Label>
+                    <Input
+                      id="gem-id"
+                      value={profileForm.gemId}
+                      onChange={(e) => setProfileForm({ ...profileForm, gemId: e.target.value })}
+                      placeholder="1"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="line-vlans">GEM Mapping VLANs (comma-separated)</Label>
+                    <Input
+                      id="line-vlans"
+                      value={profileForm.vlans.join(', ')}
+                      onChange={(e) => setProfileForm({
+                        ...profileForm,
+                        vlans: e.target.value.split(',').map(v => v.trim()).filter(v => v)
+                      })}
+                      placeholder="e.g., 204 or 204, 205"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="upstream-bandwidth">DBA Bandwidth (kbps, if auto-creating DBA)</Label>
                     <Input
                       id="upstream-bandwidth"
                       value={profileForm.upstreamBandwidth}
                       onChange={(e) => setProfileForm({ ...profileForm, upstreamBandwidth: e.target.value })}
-                      placeholder="e.g., 100M"
+                      placeholder="1024000 (1G)"
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="downstream-bandwidth">Downstream Bandwidth</Label>
-                    <Input
-                      id="downstream-bandwidth"
-                      value={profileForm.downstreamBandwidth}
-                      onChange={(e) => setProfileForm({ ...profileForm, downstreamBandwidth: e.target.value })}
-                      placeholder="e.g., 1G"
-                    />
-                  </div>
-                </>
-              )}
-            </div>
+                </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="profile-description">Description</Label>
-              <Textarea
-                id="profile-description"
-                value={profileForm.description}
-                onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
-                placeholder="Enter profile description..."
-                rows={2}
-              />
-            </div>
+                <div className="flex items-center justify-between rounded border px-3 py-2 bg-background">
+                  <div>
+                    <p className="text-sm font-medium">Auto-create DBA profile if missing</p>
+                    <p className="text-xs text-muted-foreground">Runs dba-profile add before ont-lineprofile if bandwidth is set or DBA ID doesn't exist</p>
+                  </div>
+                  <Switch
+                    checked={profileForm.createDbaIfMissing}
+                    onCheckedChange={(checked) => setProfileForm({ ...profileForm, createDbaIfMissing: checked })}
+                  />
+                </div>
+              </div>
+            )}
 
             {profileForm.type === 'service' && (
-              <>
+              <div className="space-y-4 rounded-md border p-3 bg-muted/20">
+                <div className="grid gap-3 md:grid-cols-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="eth-ports">ETH Ports</Label>
+                    <Input
+                      id="eth-ports"
+                      value={profileForm.ethPorts}
+                      onChange={(e) => setProfileForm({ ...profileForm, ethPorts: e.target.value })}
+                      placeholder="adaptive or 4"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="pots-ports">POTS Ports</Label>
+                    <Input
+                      id="pots-ports"
+                      value={profileForm.potsPorts}
+                      onChange={(e) => setProfileForm({ ...profileForm, potsPorts: e.target.value })}
+                      placeholder="adaptive or 2"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="wifi-ports">Wi-Fi Ports</Label>
+                    <Input
+                      id="wifi-ports"
+                      value={profileForm.wifiPorts}
+                      onChange={(e) => setProfileForm({ ...profileForm, wifiPorts: e.target.value })}
+                      placeholder="adaptive or 1"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="catv-ports">CATV Ports</Label>
+                    <Input
+                      id="catv-ports"
+                      value={profileForm.catvPorts}
+                      onChange={(e) => setProfileForm({ ...profileForm, catvPorts: e.target.value })}
+                      placeholder="adaptive or 0"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="port-vlan-eth">Port VLAN ETH # (Optional)</Label>
+                    <Input
+                      id="port-vlan-eth"
+                      value={profileForm.portVlanEth}
+                      onChange={(e) => setProfileForm({ ...profileForm, portVlanEth: e.target.value })}
+                      placeholder="1"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="port-vlan-translation">Translation VLAN (Optional)</Label>
+                    <Input
+                      id="port-vlan-translation"
+                      value={profileForm.portVlanTranslation}
+                      onChange={(e) => setProfileForm({ ...profileForm, portVlanTranslation: e.target.value })}
+                      placeholder="e.g., 204"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="port-vlan-user">User VLAN (Optional)</Label>
+                    <Input
+                      id="port-vlan-user"
+                      value={profileForm.portVlanUser}
+                      onChange={(e) => setProfileForm({ ...profileForm, portVlanUser: e.target.value })}
+                      placeholder="e.g., 204"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-2">
                   <Label>Services</Label>
                   <div className="flex flex-wrap gap-2">
@@ -7298,7 +7629,7 @@ export function OLTDetailed() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="profile-vlans">VLANs (comma-separated)</Label>
+                  <Label htmlFor="profile-vlans">VLANs (comma-separated metadata)</Label>
                   <Input
                     id="profile-vlans"
                     value={profileForm.vlans.join(', ')}
@@ -7309,8 +7640,118 @@ export function OLTDetailed() {
                     placeholder="e.g., 100, 101, 102"
                   />
                 </div>
-              </>
+              </div>
             )}
+
+            <div className="space-y-2">
+              <Label htmlFor="profile-description">Description</Label>
+              <Textarea
+                id="profile-description"
+                value={profileForm.description}
+                onChange={(e) => setProfileForm({ ...profileForm, description: e.target.value })}
+                placeholder="Enter profile description..."
+                rows={2}
+              />
+            </div>
+
+            {!selectedProfile?.id && (
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="flex items-center justify-between rounded border px-3 py-2">
+                  <div>
+                    <p className="text-sm font-medium">Push to OLT</p>
+                    <p className="text-xs text-muted-foreground">Execute commands on live OLT via SSH</p>
+                  </div>
+                  <Switch
+                    checked={profileForm.pushToOlt}
+                    onCheckedChange={(checked) => setProfileForm({ ...profileForm, pushToOlt: checked })}
+                  />
+                </div>
+                <div className="flex items-center justify-between rounded border px-3 py-2">
+                  <div>
+                    <p className="text-sm font-medium">Save OLT Config</p>
+                    <p className="text-xs text-muted-foreground">Run save / write after creating profile</p>
+                  </div>
+                  <Switch
+                    checked={profileForm.autoSave}
+                    onCheckedChange={(checked) => setProfileForm({ ...profileForm, autoSave: checked })}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Live OLT CLI Preview */}
+            <div className="space-y-1.5">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">
+                OLT CLI Preview ({selectedOLT?.vendor || 'Huawei'})
+              </Label>
+              <pre className="rounded-md bg-slate-950 text-emerald-300 p-3 text-xs font-mono overflow-x-auto whitespace-pre-wrap">
+{(() => {
+  const pid = profileForm.profileId || '<id>';
+  const pname = profileForm.name || `PROFILE_${pid}`;
+  const isBdcom = (selectedOLT?.vendor || '').toLowerCase().includes('bdcom');
+  const lines: string[] = [];
+
+  if (isBdcom) {
+    lines.push('enable', 'config');
+    if (profileForm.type === 'dba') {
+      const bw = profileForm.upstreamBandwidth || '1024000';
+      lines.push(`gpon profile dba ${pid}`, `bandwidth max ${bw}`, 'exit');
+    } else if (profileForm.type === 'line') {
+      const dbaId = profileForm.dbaProfileId || pid;
+      const tcont = profileForm.tcontId || '1';
+      const gem = profileForm.gemId || '1';
+      lines.push(`gpon profile line ${pid}`, `tcont ${tcont} dba ${dbaId}`, `gemport ${gem} tcont ${tcont}`);
+      (profileForm.vlans.length ? profileForm.vlans : ['204']).forEach((v, idx) => {
+        lines.push(`gemport ${gem} mapping ${idx} vlan ${v}`);
+      });
+      lines.push('exit');
+    } else {
+      lines.push(`gpon profile srv ${pid}`, `uni eth 1-${profileForm.ethPorts === 'adaptive' ? '4' : profileForm.ethPorts}`, 'exit');
+    }
+    if (profileForm.autoSave) lines.push('write');
+  } else {
+    lines.push('enable', 'config');
+    if (profileForm.type === 'dba') {
+      const dt = profileForm.dbaType || 'type4';
+      const bw = profileForm.upstreamBandwidth || '1024000';
+      let params = `${dt} max ${bw}`;
+      if (dt === 'type1') params = `type1 fix ${profileForm.fixedBandwidth || bw}`;
+      else if (dt === 'type2') params = `type2 assure ${profileForm.assuredBandwidth || bw}`;
+      else if (dt === 'type3') params = `type3 assure ${profileForm.assuredBandwidth || bw} max ${bw}`;
+      else if (dt === 'type5') params = `type5 fix ${profileForm.fixedBandwidth || '10240'} assure ${profileForm.assuredBandwidth || bw} max ${bw}`;
+      lines.push(`dba-profile add profile-id ${pid} profile-name "${pname}" ${params}`);
+    } else if (profileForm.type === 'line') {
+      const dbaId = profileForm.dbaProfileId || pid;
+      const tcont = profileForm.tcontId || '1';
+      const gem = profileForm.gemId || '1';
+      if (profileForm.createDbaIfMissing && profileForm.upstreamBandwidth) {
+        lines.push(`dba-profile add profile-id ${dbaId} profile-name "${pname}_DBA" type4 max ${profileForm.upstreamBandwidth}`);
+      }
+      lines.push(
+        `ont-lineprofile gpon profile-id ${pid} profile-name "${pname}"`,
+        `tcont ${tcont} dba-profile-id ${dbaId}`,
+        `gem add ${gem} eth tcont ${tcont}`
+      );
+      (profileForm.vlans.length ? profileForm.vlans : ['<vlan-id>']).forEach((v, idx) => {
+        lines.push(`gem mapping ${gem} ${idx} vlan ${v}`);
+      });
+      lines.push('commit', 'quit');
+    } else {
+      lines.push(
+        `ont-srvprofile gpon profile-id ${pid} profile-name "${pname}"`,
+        `ont-port eth ${profileForm.ethPorts || 'adaptive'} pots ${profileForm.potsPorts || 'adaptive'} wifi ${profileForm.wifiPorts || 'adaptive'} catv ${profileForm.catvPorts || 'adaptive'}`
+      );
+      if (profileForm.portVlanTranslation) {
+        lines.push(`port vlan eth ${profileForm.portVlanEth || '1'} translation ${profileForm.portVlanTranslation} user-vlan ${profileForm.portVlanUser || profileForm.portVlanTranslation}`);
+      }
+      lines.push('commit', 'quit');
+    }
+    if (profileForm.autoSave) lines.push('save');
+  }
+  return lines.join('\n');
+})()}
+              </pre>
+            </div>
           </div>
 
           <DialogFooter>
@@ -7319,17 +7760,7 @@ export function OLTDetailed() {
               onClick={() => {
                 setShowProfileDialog(false);
                 setSelectedProfile(null);
-                setProfileForm({
-                  profileId: '',
-                  name: '',
-                  description: '',
-                  type: 'line',
-                  upstreamBandwidth: '',
-                  downstreamBandwidth: '',
-                  services: [],
-                  vlans: [],
-                  assignedOnts: []
-                });
+                setProfileForm(defaultProfileForm);
               }}
             >
               Cancel
@@ -7351,17 +7782,7 @@ export function OLTDetailed() {
                 if (result) {
                   setShowProfileDialog(false);
                   setSelectedProfile(null);
-                  setProfileForm({
-                    profileId: '',
-                    name: '',
-                    description: '',
-                    type: 'line',
-                    upstreamBandwidth: '',
-                    downstreamBandwidth: '',
-                    services: [],
-                    vlans: [],
-                    assignedOnts: []
-                  });
+                  setProfileForm(defaultProfileForm);
                   toast.success(`Profile ${selectedProfile?.id ? 'updated' : 'created'} successfully`);
                   fetchProfiles();
                 }
