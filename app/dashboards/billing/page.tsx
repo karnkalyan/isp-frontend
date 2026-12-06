@@ -61,8 +61,11 @@ export default function BillingDashboardPage() {
   const [loading, setLoading] = useState(true)
   const [branches, setBranches] = useState<any[]>([])
   const [financeData, setFinanceData] = useState<any>(null)
-  const [invoiceReport, setInvoiceReport] = useState<any>({ summary: {}, data: [] })
-  const [expiringCount, setExpiringCount] = useState<number>(0)
+  const [invoiceReport, setInvoiceReport] = useState<any>({ summary: {}, byOrgBranch: [], byPaymentMode: [], data: [] })
+  const [expiringKpis, setExpiringKpis] = useState<{ expired: number; expiringToday: number }>({
+    expired: 0,
+    expiringToday: 0,
+  })
 
   useEffect(() => {
     apiRequest<any>("/branches/my-access", { suppressToast: true })
@@ -85,9 +88,13 @@ export default function BillingDashboardPage() {
       const finParams = new URLSearchParams({ from: fromDate, to: toDate })
       if (organizationId !== "all") finParams.set("organizationId", organizationId)
 
-      const repParams = new URLSearchParams({ from: fromDate, to: toDate, limit: "250" })
-      if (organizationId !== "all") repParams.set("organizationId", organizationId)
-      if (branchId !== "all") repParams.set("branchId", branchId)
+      const repParams = new URLSearchParams({
+        startDate: fromDate,
+        endDate: toDate,
+        organizationId: organizationId === "all" ? "ALL" : organizationId,
+        branchId: branchId === "all" ? "ALL" : branchId,
+        limit: "250",
+      })
 
       const [finRes, repRes, expRes] = await Promise.all([
         apiRequest<any>(`/dashboard/finance?${finParams.toString()}`, { suppressToast: true }).catch(() => null),
@@ -96,11 +103,12 @@ export default function BillingDashboardPage() {
       ])
 
       setFinanceData(finRes?.data || null)
-      setInvoiceReport(repRes || { summary: {}, data: [] })
-      const expRows = Array.isArray(expRes?.data?.rows)
-        ? expRes.data.rows.length
-        : Number(expRes?.data?.counts?.expiredToday || expRes?.data?.total || 0)
-      setExpiringCount(expRows)
+      setInvoiceReport(repRes || { summary: {}, byOrgBranch: [], byPaymentMode: [], data: [] })
+      const expKpis = expRes?.data?.kpis || {}
+      setExpiringKpis({
+        expired: Number(expKpis.expired || 0),
+        expiringToday: Number(expKpis.expiringToday || 0),
+      })
     } catch (err) {
       console.error("Failed to load billing dashboard:", err)
     } finally {
@@ -114,29 +122,24 @@ export default function BillingDashboardPage() {
 
   const rows: any[] = useMemo(() => (Array.isArray(invoiceReport?.data) ? invoiceReport.data : []), [invoiceReport])
   const summary = invoiceReport?.summary || {}
+  const finKpis = financeData?.kpis || {}
 
-  // Compute rich billing KPIs from /reports/invoices + /dashboard/finance
   const metrics = useMemo(() => {
-    let cashTotal = 0
-    let cashCount = 0
-    let digitalTotal = 0
-    let digitalCount = 0
-    let creditTotal = 0
-    let creditCount = 0
     let renewTotal = 0
     let renewCount = 0
     let resellerTotal = 0
     let resellerCount = 0
+    let cashTotal = 0
+    let cashCount = 0
+    let digitalTotal = 0
+    let digitalCount = 0
 
     for (const row of rows) {
-      const amt = Number(row.amount || 0)
-      const status = String(row.status || "").toLowerCase()
-      const mode = String(row.paymentMethodName || "").toLowerCase()
+      const amt = Number(row.totalAmount ?? row.amount ?? 0)
+      const st = String(row.status || "").toUpperCase()
+      const mode = String(row.paymentMode || row.paymentMethodName || "").toLowerCase()
 
-      if (row.isCredit || status === "credit") {
-        creditTotal += amt
-        creditCount += 1
-      } else if (status === "paid") {
+      if (st === "PAID") {
         if (mode.includes("cash") || mode === "reseller") {
           cashTotal += amt
           cashCount += 1
@@ -145,8 +148,7 @@ export default function BillingDashboardPage() {
           digitalCount += 1
         }
       }
-
-      if (row.isRenewal || String(row.invoiceType || "").toLowerCase().includes("renew")) {
+      if (row.isRenewal || String(row.packageLabel || "").toLowerCase().includes("renew")) {
         renewTotal += amt
         renewCount += 1
       }
@@ -156,38 +158,50 @@ export default function BillingDashboardPage() {
       }
     }
 
+    const totalPaidAmount = Number(summary.paidAmount ?? finKpis.totalAmount ?? 0)
+    const finalCash = cashTotal > 0 ? cashTotal : Number(finKpis.cashAmount || 0)
+    const finalDigital = digitalTotal > 0 ? digitalTotal : Number(finKpis.onlineAmount || 0)
+
     return {
-      totalPaidAmount: Number(summary.paidAmount ?? financeData?.kpis?.totalCollection ?? 0),
-      totalVolume: Number(summary.totalAmount ?? 0),
-      totalCount: Number(summary.totalCount ?? rows.length),
+      totalPaidAmount,
       paidCount: Number(summary.paidCount ?? 0),
-      creditAmount: Number(summary.creditAmount ?? creditTotal),
-      creditCount: Number(summary.creditCount ?? creditCount),
-      pendingAmount: Number(summary.pendingAmount ?? 0),
+      creditAmount: Number(summary.creditAmount ?? 0),
+      creditCount: Number(summary.creditCount ?? 0),
+      pendingAmount: Number(summary.pendingAmount ?? finKpis.remainingBalance ?? 0),
       pendingCount: Number(summary.pendingCount ?? 0),
-      cashTotal,
+      cashTotal: finalCash,
       cashCount,
-      digitalTotal,
+      digitalTotal: finalDigital,
       digitalCount,
       renewTotal,
       renewCount,
       resellerTotal,
       resellerCount,
+      totalCount: Number(summary.totalCount ?? rows.length),
     }
-  }, [rows, summary, financeData])
+  }, [rows, summary, finKpis])
 
   const paymentModeChart = useMemo(() => {
-    const map = new Map<string, { name: string; amount: number; count: number }>()
-    for (const row of rows) {
-      if (String(row.status || "").toLowerCase() === "cancelled") continue
-      const label = row.paymentMethodName || (row.isCredit ? "Credit" : "Unpaid")
-      const entry = map.get(label) || { name: label, amount: 0, count: 0 }
-      entry.amount += Number(row.amount || 0)
-      entry.count += 1
-      map.set(label, entry)
+    if (Array.isArray(invoiceReport?.byPaymentMode) && invoiceReport.byPaymentMode.length > 0) {
+      return invoiceReport.byPaymentMode
+        .map((m: any) => ({
+          name: m.paymentMode || "Unpaid",
+          amount: Number(m.amount || 0),
+          count: Number(m.count || 0),
+        }))
+        .sort((a: any, b: any) => b.amount - a.amount)
     }
-    return Array.from(map.values()).sort((a, b) => b.amount - a.amount)
-  }, [rows])
+    if (Array.isArray(financeData?.byPaymentMethod) && financeData.byPaymentMethod.length > 0) {
+      return financeData.byPaymentMethod
+        .map((m: any) => ({
+          name: m.method || m.name || "Other",
+          amount: Number(m.amount || 0),
+          count: Number(m.count || 0),
+        }))
+        .sort((a: any, b: any) => b.amount - a.amount)
+    }
+    return []
+  }, [invoiceReport, financeData])
 
   const dailyTrendChart = useMemo(() => {
     if (Array.isArray(financeData?.dailyCollection) && financeData.dailyCollection.length > 0) {
@@ -198,10 +212,10 @@ export default function BillingDashboardPage() {
     }
     const map = new Map<string, number>()
     for (const row of rows) {
-      if (String(row.status || "").toLowerCase() === "cancelled") continue
-      const dt = String(row.date || "").slice(0, 10)
+      if (String(row.status || "").toUpperCase() === "CANCELLED") continue
+      const dt = String(row.orderDate || row.date || "").slice(0, 10)
       if (!dt) continue
-      map.set(dt, (map.get(dt) || 0) + Number(row.amount || 0))
+      map.set(dt, (map.get(dt) || 0) + Number(row.totalAmount ?? row.amount ?? 0))
     }
     return Array.from(map.entries())
       .sort(([a], [b]) => a.localeCompare(b))
@@ -209,29 +223,38 @@ export default function BillingDashboardPage() {
   }, [financeData, rows])
 
   const orgBranchBreakdown = useMemo(() => {
-    const map = new Map<string, { name: string; paid: number; credit: number; pending: number; count: number }>()
-    for (const row of rows) {
-      const label = row.branchName || row.organizationName || "Unassigned"
-      const entry = map.get(label) || { name: label, paid: 0, credit: 0, pending: 0, count: 0 }
-      const amt = Number(row.amount || 0)
-      const st = String(row.status || "").toLowerCase()
-      if (st === "paid") entry.paid += amt
-      else if (row.isCredit || st === "credit") entry.credit += amt
-      else if (st === "pending") entry.pending += amt
-      entry.count += 1
-      map.set(label, entry)
+    if (Array.isArray(invoiceReport?.byOrgBranch) && invoiceReport.byOrgBranch.length > 0) {
+      return invoiceReport.byOrgBranch
+        .map((item: any) => ({
+          name: item.label || item.branchName || item.organizationName || "Unassigned",
+          paid: Number(item.paidAmount || 0),
+          credit: Number(item.creditAmount || 0),
+          pending: Number(item.pendingAmount || 0),
+          count: Number(item.count || 0),
+        }))
+        .sort((a: any, b: any) => b.paid + b.credit - (a.paid + a.credit))
     }
-    return Array.from(map.values()).sort((a, b) => b.paid + b.credit - (a.paid + a.credit))
-  }, [rows])
+    if (Array.isArray(financeData?.orgCollection) && financeData.orgCollection.length > 0) {
+      return financeData.orgCollection.map((org: any) => ({
+        name: org.organizationName || "Unassigned",
+        paid: Number(org.total || 0),
+        credit: 0,
+        pending: Number(org.remainingBalance || 0),
+        count: 0,
+      }))
+    }
+    return []
+  }, [invoiceReport, financeData])
 
   const filteredRows = useMemo(() => {
     return rows.filter((row) => {
-      if (statusFilter !== "ALL" && String(row.status || "").toLowerCase() !== statusFilter.toLowerCase()) {
+      const rowStatus = String(row.status || "").toUpperCase()
+      if (statusFilter !== "ALL" && rowStatus !== statusFilter.toUpperCase()) {
         return false
       }
       if (search.trim()) {
         const q = search.trim().toLowerCase()
-        const hay = `${row.invoiceId || ""} ${row.customerName || ""} ${row.customerUsername || ""} ${row.organizationName || ""} ${row.branchName || ""} ${row.paymentMethodName || ""}`.toLowerCase()
+        const hay = `${row.invoiceId || ""} ${row.customerName || ""} ${row.username || ""} ${row.organizationName || ""} ${row.branchName || ""} ${row.paymentMode || ""}`.toLowerCase()
         if (!hay.includes(q)) return false
       }
       return true
@@ -241,7 +264,6 @@ export default function BillingDashboardPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        {/* Header & Presets */}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Billing & Collection Dashboard</h1>
@@ -271,7 +293,6 @@ export default function BillingDashboardPage() {
           </div>
         </div>
 
-        {/* Filters */}
         <Card>
           <CardContent className="pt-4">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -319,10 +340,10 @@ export default function BillingDashboardPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ALL">All Statuses</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                    <SelectItem value="credit">Credit</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="cancelled">Cancelled</SelectItem>
+                    <SelectItem value="PAID">Paid</SelectItem>
+                    <SelectItem value="CREDIT">Credit</SelectItem>
+                    <SelectItem value="PENDING">Pending</SelectItem>
+                    <SelectItem value="CANCELLED">Cancelled</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -330,7 +351,6 @@ export default function BillingDashboardPage() {
           </CardContent>
         </Card>
 
-        {/* KPI Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -378,22 +398,22 @@ export default function BillingDashboardPage() {
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Renewals / Reseller</CardTitle>
+              <CardTitle className="text-xs font-medium text-muted-foreground">Reseller / Pending</CardTitle>
               <Receipt className="h-4 w-4 text-violet-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-bold text-violet-600">{formatNpr(metrics.renewTotal)}</div>
-              <p className="text-xs text-muted-foreground mt-1">{metrics.renewCount} renewals • {metrics.resellerCount} reseller</p>
+              <div className="text-xl font-bold text-violet-600">{formatNpr(metrics.resellerTotal)}</div>
+              <p className="text-xs text-muted-foreground mt-1">{metrics.resellerCount} reseller • {metrics.pendingCount} pending</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-xs font-medium text-muted-foreground">Expired Today</CardTitle>
+              <CardTitle className="text-xs font-medium text-muted-foreground">Expiring / Expired</CardTitle>
               <AlertTriangle className="h-4 w-4 text-rose-500" />
             </CardHeader>
             <CardContent>
-              <div className="text-xl font-bold text-rose-600">{expiringCount}</div>
+              <div className="text-xl font-bold text-rose-600">{expiringKpis.expiringToday} / {expiringKpis.expired}</div>
               <Link href="/dashboards/expiring" className="text-xs text-primary hover:underline mt-1 inline-block">
                 View expiring accounts →
               </Link>
@@ -401,7 +421,6 @@ export default function BillingDashboardPage() {
           </Card>
         </div>
 
-        {/* Interactive Charts */}
         <div className="grid gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
@@ -435,7 +454,7 @@ export default function BillingDashboardPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie data={paymentModeChart} dataKey="amount" nameKey="name" cx="50%" cy="45%" innerRadius={48} outerRadius={82} paddingAngle={3}>
-                      {paymentModeChart.map((_, idx) => (
+                      {paymentModeChart.map((_: any, idx: number) => (
                         <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
                       ))}
                     </Pie>
@@ -450,7 +469,6 @@ export default function BillingDashboardPage() {
           </Card>
         </div>
 
-        {/* Organization & Branch Chart + Breakdown Table */}
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
@@ -496,7 +514,7 @@ export default function BillingDashboardPage() {
                 <TableBody>
                   {orgBranchBreakdown.length === 0 ? (
                     <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-6">No branch breakdown available</TableCell></TableRow>
-                  ) : orgBranchBreakdown.map((item) => (
+                  ) : orgBranchBreakdown.map((item: any) => (
                     <TableRow key={item.name}>
                       <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell className="text-right">{item.count}</TableCell>
@@ -510,7 +528,6 @@ export default function BillingDashboardPage() {
           </Card>
         </div>
 
-        {/* Detailed Invoices Table */}
         <Card>
           <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
             <div>
@@ -559,7 +576,7 @@ export default function BillingDashboardPage() {
                         <TableCell className="font-medium">{inv.invoiceId || `INV-${inv.id}`}</TableCell>
                         <TableCell>
                           <div>{inv.customerName || "Customer"}</div>
-                          {inv.customerUsername && <div className="text-xs text-muted-foreground">{inv.customerUsername}</div>}
+                          {inv.username && <div className="text-xs text-muted-foreground">{inv.username}</div>}
                         </TableCell>
                         <TableCell>
                           <div className="text-xs">{inv.organizationName || "—"}</div>
@@ -567,14 +584,14 @@ export default function BillingDashboardPage() {
                             <div className="text-xs text-muted-foreground">{inv.branchName}</div>
                           )}
                         </TableCell>
-                        <TableCell className="text-xs">{inv.packageName || "Subscription"}</TableCell>
-                        <TableCell>{inv.paymentMethodName || "—"}</TableCell>
+                        <TableCell className="text-xs">{inv.packageLabel || inv.packageName || "Subscription"}</TableCell>
+                        <TableCell>{inv.paymentMode || "—"}</TableCell>
                         <TableCell>
-                          <Badge variant={inv.status === "paid" ? "default" : inv.status === "credit" ? "secondary" : "outline"}>
-                            {inv.status || "pending"}
+                          <Badge variant={inv.status === "PAID" ? "default" : inv.status === "CREDIT" ? "secondary" : "outline"}>
+                            {inv.status || "PENDING"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-right font-medium">{formatNpr(inv.amount || 0)}</TableCell>
+                        <TableCell className="text-right font-medium">{formatNpr(inv.totalAmount ?? inv.amount ?? 0)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

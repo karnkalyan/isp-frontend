@@ -658,6 +658,8 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
         model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
         inventoryItemId: item.id,
+        inventoryItemCode: item.itemCode || item.code || null,
+        assignedToName: item.assignedTo?.name || item.branch?.name || null,
         accountingItemName: item.name || (prev as any).accountingItemName,
       }))
     }
@@ -4876,7 +4878,14 @@ export function AddCustomerForm() {
                             {devices.map((device, index) => (
                               <div key={index} className="flex items-start justify-between p-3 border rounded-lg">
                                 <div>
-                                  <div className="font-medium">{device.brand} {device.model}</div>
+                                  <div className="font-medium flex items-center gap-2 flex-wrap">
+                                    <span>{device.brand} {device.model}</span>
+                                    {(device.inventoryItemId || (device as any).inventoryItemCode) && (
+                                      <Badge variant="secondary" className="text-[10px]">
+                                        Assigned Inventory{(device as any).inventoryItemCode ? ` (${(device as any).inventoryItemCode})` : ""}
+                                      </Badge>
+                                    )}
+                                  </div>
                                   <div className="text-sm text-muted-foreground">
                                     {device.deviceType} • SN: {device.serialNumber} • MAC: {device.macAddress || "N/A"}
                                     {device.ponSerial && <span> • PON-SN: {device.ponSerial}</span>}
@@ -5021,7 +5030,14 @@ export function AddCustomerForm() {
                           {devices.map((device, index) => (
                             <div key={index} className="flex items-start justify-between p-3 border rounded-lg">
                               <div>
-                                <div className="font-medium">{device.brand} {device.model}</div>
+                                <div className="font-medium flex items-center gap-2 flex-wrap">
+                                  <span>{device.brand} {device.model}</span>
+                                  {(device.inventoryItemId || (device as any).inventoryItemCode) && (
+                                    <Badge variant="secondary" className="text-[10px]">
+                                      Assigned Inventory{(device as any).inventoryItemCode ? ` (${(device as any).inventoryItemCode})` : ""}
+                                    </Badge>
+                                  )}
+                                </div>
                                 <div className="text-sm text-muted-foreground">
                                   {device.deviceType} • SN: {device.serialNumber} • MAC: {device.macAddress || "N/A"}
                                   {device.ponSerial && <span> • PON-SN: {device.ponSerial}</span>}

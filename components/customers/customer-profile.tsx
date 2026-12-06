@@ -42,6 +42,7 @@ import {
   Award,
   Users,
   FileCheck,
+  XCircle,
   Link,
   Globe,
   HardDrive,
@@ -340,6 +341,10 @@ interface Customer {
   documents: Array<{
     id: number
     documentType: string
+    documentTag?: string | null
+    verificationStatus?: string | null
+    rejectionReason?: string | null
+    verifiedAt?: string | null
     fileName: string
     filePath?: string
     mimeType: string
@@ -1833,9 +1838,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     }).catch(() => undefined)
   }, [])
   const [documentUploadOpen, setDocumentUploadOpen] = useState(false)
-  const [documentType, setDocumentType] = useState("idProof")
+  const [documentType, setDocumentType] = useState("Citizenship")
+  const [customDocumentTag, setCustomDocumentTag] = useState("")
+  const [replaceDocumentId, setReplaceDocumentId] = useState<number | null>(null)
   const [documentFile, setDocumentFile] = useState<File | null>(null)
   const [documentUploading, setDocumentUploading] = useState(false)
+  const [verifyingDocId, setVerifyingDocId] = useState<number | null>(null)
+  const [rejectDialogDoc, setRejectDialogDoc] = useState<any | null>(null)
+  const [rejectReason, setRejectReason] = useState("")
 
   // ========== Radius Login Details ==========
   const [radiusAuthLogs, setRadiusAuthLogs] = useState<any[]>([])
@@ -3650,19 +3660,78 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       toast.error("Select a document to upload")
       return
     }
+    const isCustom = documentType === "custom"
+    const resolvedTag = isCustom ? customDocumentTag.trim() : documentType
+    if (!resolvedTag) {
+      toast.error("Please enter a document tag name")
+      return
+    }
+    const standardFields = new Set(["idProof", "addressProof", "photo"])
+    const fieldName = standardFields.has(documentType) ? documentType : "otherDocuments"
+    const tagLabels: Record<string, string> = {
+      idProof: "ID Proof",
+      addressProof: "Address Proof",
+      photo: "Customer Photo",
+    }
     try {
       setDocumentUploading(true)
       const formData = new FormData()
-      formData.append(documentType, documentFile)
+      formData.append(fieldName, documentFile)
+      formData.append("documentTag", tagLabels[documentType] || resolvedTag)
+      formData.append("documentType", documentType)
+      if (replaceDocumentId) {
+        formData.append("replaceDocumentId", String(replaceDocumentId))
+      }
       await apiRequest(`/customer/${customerId}/documents`, { method: "POST", body: formData })
-      toast.success("Document uploaded successfully")
+      toast.success(replaceDocumentId ? "Document re-uploaded successfully" : "Document uploaded successfully")
       setDocumentUploadOpen(false)
       setDocumentFile(null)
+      setReplaceDocumentId(null)
+      setCustomDocumentTag("")
       await fetchCustomerData()
     } catch (error: any) {
       toast.error(error.message || "Failed to upload document")
     } finally {
       setDocumentUploading(false)
+    }
+  }
+
+  const isAdminOrGlobalDocVerifier = useMemo(() => {
+    const rawRole = typeof user?.role === "string" ? user.role : (user?.role?.name || "")
+    const clean = String(rawRole || "").trim().toLowerCase()
+    return [
+      "administrator",
+      "admin",
+      "super admin",
+      "superadmin",
+      "super_admin",
+      "isp_admin",
+      "isp admin",
+      "system admin",
+      "system administrator",
+      "global admin",
+      "global_admin",
+      "global support",
+      "global_support",
+      "global manager",
+    ].includes(clean) || clean.startsWith("global ") || clean.startsWith("global_")
+  }, [user])
+
+  const handleVerifyDocument = async (docId: number, status: "APPROVED" | "REJECTED", reason?: string) => {
+    try {
+      setVerifyingDocId(docId)
+      await apiRequest(`/customer/${customerId}/documents/${docId}/verify`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, rejectionReason: reason }),
+      })
+      toast.success(`Document ${status === "APPROVED" ? "approved" : "rejected"}`)
+      setRejectDialogDoc(null)
+      setRejectReason("")
+      await fetchCustomerData()
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update verification status")
+    } finally {
+      setVerifyingDocId(null)
     }
   }
 
@@ -4379,14 +4448,75 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         </DialogContent>
       </Dialog>
 
-      <Dialog open={documentUploadOpen} onOpenChange={setDocumentUploadOpen}>
+      <Dialog open={documentUploadOpen} onOpenChange={(open) => { setDocumentUploadOpen(open); if (!open) { setReplaceDocumentId(null); setDocumentFile(null) } }}>
         <DialogContent className="w-[95vw] sm:max-w-md">
-          <DialogHeader><DialogTitle>Upload Customer Document</DialogTitle><DialogDescription>Upload an image, PDF, Word document, or other supported customer record.</DialogDescription></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{replaceDocumentId ? "Re-upload Customer Document" : "Upload Customer Document"}</DialogTitle>
+            <DialogDescription>Tag and upload an image, PDF, Word document, or other supported customer record.</DialogDescription>
+          </DialogHeader>
           <div className="space-y-4 py-3">
-            <div className="space-y-2"><Label>Document Type</Label><Select value={documentType} onValueChange={setDocumentType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="idProof">ID Proof</SelectItem><SelectItem value="addressProof">Address Proof</SelectItem><SelectItem value="photo">Customer Photo</SelectItem><SelectItem value="otherDocuments">Other Document</SelectItem></SelectContent></Select></div>
+            <div className="space-y-2">
+              <Label>Document Tag / Type</Label>
+              <Select value={documentType} onValueChange={setDocumentType}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Citizenship">Citizenship</SelectItem>
+                  <SelectItem value="NID">NID (National ID)</SelectItem>
+                  <SelectItem value="Voter Card">Voter Card</SelectItem>
+                  <SelectItem value="Passport">Passport</SelectItem>
+                  <SelectItem value="PAN Card">PAN Card</SelectItem>
+                  <SelectItem value="Driving License">Driving License</SelectItem>
+                  <SelectItem value="idProof">ID Proof</SelectItem>
+                  <SelectItem value="addressProof">Address Proof</SelectItem>
+                  <SelectItem value="photo">Customer Photo</SelectItem>
+                  <SelectItem value="custom">Custom Tag...</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {documentType === "custom" && (
+              <div className="space-y-2">
+                <Label htmlFor="custom-doc-tag">Custom Tag Name *</Label>
+                <Input
+                  id="custom-doc-tag"
+                  placeholder="e.g. House Rent Agreement, Company Reg..."
+                  value={customDocumentTag}
+                  onChange={(e) => setCustomDocumentTag(e.target.value)}
+                />
+              </div>
+            )}
             <div className="space-y-2"><Label htmlFor="customer-document">File *</Label><Input id="customer-document" type="file" accept=".jpg,.jpeg,.png,.pdf,.doc,.docx" onChange={(e) => setDocumentFile(e.target.files?.[0] || null)} /></div>
           </div>
-          <DialogFooter><Button type="button" variant="outline" onClick={() => setDocumentUploadOpen(false)}>Cancel</Button><Button type="button" onClick={handleDocumentUpload} disabled={documentUploading}>{documentUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Upload</Button></DialogFooter>
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setDocumentUploadOpen(false)}>Cancel</Button><Button type="button" onClick={handleDocumentUpload} disabled={documentUploading}>{documentUploading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{replaceDocumentId ? "Re-upload" : "Upload"}</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!rejectDialogDoc} onOpenChange={(open) => { if (!open) { setRejectDialogDoc(null); setRejectReason("") } }}>
+        <DialogContent className="w-[95vw] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject Document</DialogTitle>
+            <DialogDescription>Provide a reason so staff/customer knows what to re-upload for "{rejectDialogDoc?.documentTag || rejectDialogDoc?.documentType}".</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="doc-reject-reason">Rejection Reason *</Label>
+            <Input
+              id="doc-reject-reason"
+              placeholder="e.g. Image blurry, back side missing..."
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setRejectDialogDoc(null)}>Cancel</Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!rejectReason.trim() || verifyingDocId === rejectDialogDoc?.id}
+              onClick={() => rejectDialogDoc && handleVerifyDocument(rejectDialogDoc.id, "REJECTED", rejectReason.trim())}
+            >
+              {verifyingDocId === rejectDialogDoc?.id && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Reject Document
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
@@ -7672,84 +7802,131 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             onConfirm={handleRebootAcsDevice}
           />
 
-          <CardContainer title="Assigned Hardware" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <div className="flex items-center justify-between mb-4">
-              <div className="text-sm text-muted-foreground">{customer.devices.length} device{customer.devices.length === 1 ? "" : "s"} assigned</div>
-              <Button onClick={() => { setHardwareDialogMode("add"); setChangeOltDeviceId(null); setAssignHardwareOpen(true) }}>
-                <Plus className="mr-2 h-4 w-4" /> Add Hardware
-              </Button>
-            </div>
-            {customer.devices.length > 0 ? (
-              <div className="space-y-3">
-                {customer.devices.map((device, index) => {
-                  const hasInv = hasInventoryItem(device);
-                  const deviceKey = String(device.serialNumber || device.id)
-                  const isRemoving = removingDeviceKey === deviceKey
-                  return (
-                    <div key={`${device.serialNumber || device.macAddress || index}`} className={`flex flex-col gap-3 rounded-lg border p-4 transition-opacity sm:flex-row sm:items-center sm:justify-between ${isRemoving ? "pointer-events-none opacity-60" : ""}`}>
-                      <div className="space-y-1">
-                        <div className="font-medium flex items-center gap-2 flex-wrap">
-                          {device.deviceType || "Device"} {device.brand || ""} {device.model || ""}
-                          <Badge variant={device.provisioningStatus === "active" ? "default" : "secondary"}>
-                            {device.provisioningStatus?.toUpperCase() || "PENDING"}
-                          </Badge>
-                          {isRemoving && <Badge variant="secondary"><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Removing...</Badge>}
+          {(() => {
+            const unmatchedInventoryItems = (customer.inventoryItems || []).filter((item: any) =>
+              !customer.devices.some((d) =>
+                (d.serialNumber && item.serialNumber && d.serialNumber === item.serialNumber) ||
+                (d.macAddress && item.macAddress && d.macAddress === item.macAddress)
+              )
+            );
+            const totalAssignedCount = customer.devices.length + unmatchedInventoryItems.length;
+            return (
+              <CardContainer title="Assigned Hardware & Items" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="text-sm text-muted-foreground">{totalAssignedCount} item{totalAssignedCount === 1 ? "" : "s"} assigned</div>
+                  <Button onClick={() => { setHardwareDialogMode("add"); setChangeOltDeviceId(null); setAssignHardwareOpen(true) }}>
+                    <Plus className="mr-2 h-4 w-4" /> Add Hardware
+                  </Button>
+                </div>
+                {totalAssignedCount > 0 ? (
+                  <div className="space-y-3">
+                    {customer.devices.map((device, index) => {
+                      const hasInv = hasInventoryItem(device);
+                      const deviceKey = String(device.serialNumber || device.id)
+                      const isRemoving = removingDeviceKey === deviceKey
+                      return (
+                        <div key={`${device.serialNumber || device.macAddress || index}`} className={`flex flex-col gap-3 rounded-lg border p-4 transition-opacity sm:flex-row sm:items-center sm:justify-between ${isRemoving ? "pointer-events-none opacity-60" : ""}`}>
+                          <div className="space-y-1">
+                            <div className="font-medium flex items-center gap-2 flex-wrap">
+                              {device.deviceType || "Device"} {device.brand || ""} {device.model || ""}
+                              <Badge variant={device.provisioningStatus === "active" ? "default" : "secondary"}>
+                                {device.provisioningStatus?.toUpperCase() || "PENDING"}
+                              </Badge>
+                              {hasInv && <Badge variant="outline" className="text-xs">Inventory Linked</Badge>}
+                              {isRemoving && <Badge variant="secondary"><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Removing...</Badge>}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              Serial: <span className="font-mono">{device.serialNumber || "N/A"}</span> | MAC: <span className="font-mono">{device.macAddress || "N/A"}</span>
+                              {device.ponSerial && ` | PON-SN: ${device.ponSerial}`}
+                            </div>
+                            {device.notes && <div className="text-xs text-muted-foreground italic">Note: {device.notes}</div>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {device.deviceType === "ONT" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 text-xs gap-1.5"
+                                onClick={() => {
+                                  setHardwareDialogMode("change-olt")
+                                  setChangeOltDeviceId(device.id)
+                                  setAssignHardwareOpen(true)
+                                }}
+                                disabled={actionLoading || isRemoving}
+                              >
+                                <Network className="h-3.5 w-3.5" />
+                                Change OLT/PON
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                setEditingDevice(device)
+                                setEditDeviceOpen(true)
+                              }}
+                              disabled={actionLoading || isRemoving}
+                            >
+                              <Pencil className="h-4 w-4" />
+                              <span className="sr-only">Edit</span>
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              onClick={() => handleReturnOrDeleteDevice(device)}
+                              disabled={actionLoading || isRemoving}
+                            >
+                              {isRemoving ? <Loader2 className="h-4 w-4 animate-spin" /> : hasInv ? <RotateCcw className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+                              <span className="sr-only">{hasInv ? "Return" : "Delete"}</span>
+                            </Button>
+                          </div>
                         </div>
-                        <div className="text-xs text-muted-foreground">
-                          Serial: <span className="font-mono">{device.serialNumber || "N/A"}</span> | MAC: <span className="font-mono">{device.macAddress || "N/A"}</span>
-                          {device.ponSerial && ` | PON-SN: ${device.ponSerial}`}
+                      );
+                    })}
+                    {unmatchedInventoryItems.map((item: any) => (
+                      <div key={`inv-${item.id}`} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-1">
+                          <div className="font-medium flex items-center gap-2 flex-wrap">
+                            {item.name || item.type || "Inventory Item"} {item.model ? `(${item.model})` : ""}
+                            <Badge variant="outline">Inventory Assigned</Badge>
+                            {item.type && <Badge variant="secondary">{item.type}</Badge>}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            Code: <span className="font-mono">{item.itemCode || `INV-${item.id}`}</span>
+                            {item.serialNumber && <> | SN: <span className="font-mono">{item.serialNumber}</span></>}
+                            {item.macAddress && <> | MAC: <span className="font-mono">{item.macAddress}</span></>}
+                            {item.quantity !== undefined && item.quantity !== null && <> | Qty: {item.quantity} {item.unit || ""}</>}
+                          </div>
                         </div>
-                        {device.notes && <div className="text-xs text-muted-foreground italic">Note: {device.notes}</div>}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {device.deviceType === "ONT" && (
+                        <div className="flex items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
-                            className="h-8 text-xs gap-1.5"
-                            onClick={() => {
-                              setHardwareDialogMode("change-olt")
-                              setChangeOltDeviceId(device.id)
-                              setAssignHardwareOpen(true)
+                            className="h-8 text-xs text-destructive"
+                            onClick={async () => {
+                              try {
+                                await apiRequest(`/inventory/${item.id}/return`, { method: "POST" })
+                                toast.success(`${item.name || "Item"} returned to stock`)
+                                await fetchCustomerData()
+                              } catch (err: any) {
+                                toast.error(err?.message || "Failed to return item")
+                              }
                             }}
-                            disabled={actionLoading || isRemoving}
                           >
-                            <Network className="h-3.5 w-3.5" />
-                            Change OLT/PON
+                            <RotateCcw className="mr-1 h-3.5 w-3.5" /> Return
                           </Button>
-                        )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                          onClick={() => {
-                            setEditingDevice(device)
-                            setEditDeviceOpen(true)
-                          }}
-                          disabled={actionLoading || isRemoving}
-                        >
-                          <Pencil className="h-4 w-4" />
-                          <span className="sr-only">Edit</span>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => handleReturnOrDeleteDevice(device)}
-                          disabled={actionLoading || isRemoving}
-                        >
-                          {isRemoving ? <Loader2 className="h-4 w-4 animate-spin" /> : hasInv ? <RotateCcw className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-                          <span className="sr-only">{hasInv ? "Return" : "Delete"}</span>
-                        </Button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">No hardware assigned yet.</div>
-            )}
-          </CardContainer>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">No hardware or inventory items assigned yet.</div>
+                )}
+              </CardContainer>
+            );
+          })()}
 
           {(() => {
             const acsOntDevices = customer.devices.filter((d) => {
@@ -7839,52 +8016,112 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </div>
               {customer.documents.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {customer.documents.map((doc) => (
-                    <div key={doc.id} className="overflow-hidden rounded-lg border border-slate-200 bg-background dark:border-slate-700">
-                      <div className="h-40 bg-slate-100 dark:bg-slate-800">
-                        {isImageDocument(doc) && getDocumentPreviewUrl(doc) ? (
-                          <img src={getDocumentPreviewUrl(doc)} alt={doc.fileName} className="h-full w-full object-cover" />
-                        ) : isPdfDocument(doc) ? (
-                          <iframe src={getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true)} title={doc.fileName} className="h-full w-full bg-white" />
-                        ) : (
-                          <div className="flex h-full items-center justify-center text-muted-foreground">
-                            <FileCheck className="h-10 w-10" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="p-4">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              {isImageDocument(doc) ? <ImageIcon className="h-4 w-4 text-primary" /> : <FileText className="h-4 w-4 text-primary" />}
-                              <div className="truncate font-medium">{doc.fileName}</div>
+                  {customer.documents.map((doc) => {
+                    const vStatus = String(doc.verificationStatus || "PENDING").toUpperCase();
+                    const vBadgeClass =
+                      vStatus === "APPROVED"
+                        ? "border-emerald-500 text-emerald-600 bg-emerald-500/10"
+                        : vStatus === "REJECTED"
+                        ? "border-rose-500 text-rose-600 bg-rose-500/10"
+                        : "border-amber-500 text-amber-600 bg-amber-500/10";
+                    return (
+                      <div key={doc.id} className="overflow-hidden rounded-lg border border-slate-200 bg-background dark:border-slate-700">
+                        <div className="h-40 bg-slate-100 dark:bg-slate-800">
+                          {isImageDocument(doc) && getDocumentPreviewUrl(doc) ? (
+                            <img src={getDocumentPreviewUrl(doc)} alt={doc.fileName} className="h-full w-full object-cover" />
+                          ) : isPdfDocument(doc) ? (
+                            <iframe src={getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true)} title={doc.fileName} className="h-full w-full bg-white" />
+                          ) : (
+                            <div className="flex h-full items-center justify-center text-muted-foreground">
+                              <FileCheck className="h-10 w-10" />
                             </div>
-                            <div className="text-sm text-muted-foreground capitalize">{doc.documentType}</div>
+                          )}
+                        </div>
+                        <div className="p-4 space-y-2">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                {isImageDocument(doc) ? <ImageIcon className="h-4 w-4 text-primary shrink-0" /> : <FileText className="h-4 w-4 text-primary shrink-0" />}
+                                <div className="truncate font-medium">{doc.fileName}</div>
+                              </div>
+                              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                <Badge variant="secondary" className="text-xs">{doc.documentTag || doc.documentType}</Badge>
+                                <Badge variant="outline" className={`text-xs ${vBadgeClass}`}>{vStatus}</Badge>
+                              </div>
+                            </div>
                           </div>
-                          <Badge variant="outline" className={doc.isDeleted ? "border-red-500 text-red-500" : "border-green-500 text-green-500"}>
-                            {doc.isDeleted ? "Deleted" : "Active"}
-                          </Badge>
-                        </div>
-                        <div className="mt-2 text-xs text-muted-foreground">
-                          Uploaded: {formatDate(doc.uploadedAt)}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          Size: {formatFileSize(doc.size)} | Type: {doc.mimeType}
-                        </div>
-                        <div className="mt-3 flex gap-2">
-                          <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => window.open(getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true), "_blank")}>
-                            <ExternalLink className="mr-1 h-3.5 w-3.5" /> Preview
-                          </Button>
-                          <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => {
-                            window.open(getDocumentDownloadUrl(doc), "_blank")
-                            toast.success(`Opening ${doc.fileName}`)
-                          }}>
-                            <Download className="mr-1 h-3.5 w-3.5" /> Download
-                          </Button>
+                          {vStatus === "REJECTED" && doc.rejectionReason && (
+                            <div className="rounded bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-600">
+                              Reason: {doc.rejectionReason}
+                            </div>
+                          )}
+                          <div className="text-xs text-muted-foreground">
+                            Uploaded: {formatDate(doc.uploadedAt)} • {formatFileSize(doc.size)}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => window.open(getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true), "_blank")}>
+                              <ExternalLink className="mr-1 h-3.5 w-3.5" /> Preview
+                            </Button>
+                            <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => {
+                              window.open(getDocumentDownloadUrl(doc), "_blank")
+                              toast.success(`Opening ${doc.fileName}`)
+                            }}>
+                              <Download className="mr-1 h-3.5 w-3.5" /> Download
+                            </Button>
+                          </div>
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            {vStatus === "REJECTED" && (
+                              <Button
+                                size="sm"
+                                variant="default"
+                                className="h-8 flex-1 text-xs"
+                                onClick={() => {
+                                  setReplaceDocumentId(doc.id);
+                                  const knownTypes = ["Citizenship", "NID", "Voter Card", "Passport", "PAN Card", "Driving License", "idProof", "addressProof", "photo"];
+                                  const tagVal = doc.documentTag || doc.documentType;
+                                  if (knownTypes.includes(tagVal)) {
+                                    setDocumentType(tagVal);
+                                  } else {
+                                    setDocumentType("custom");
+                                    setCustomDocumentTag(tagVal);
+                                  }
+                                  setDocumentUploadOpen(true);
+                                }}
+                              >
+                                <Upload className="mr-1 h-3.5 w-3.5" /> Re-upload
+                              </Button>
+                            )}
+                            {isAdminOrGlobalDocVerifier && (
+                              <>
+                                {vStatus !== "APPROVED" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 flex-1 text-xs border-emerald-500 text-emerald-600 hover:bg-emerald-500/10"
+                                    disabled={verifyingDocId === doc.id}
+                                    onClick={() => handleVerifyDocument(doc.id, "APPROVED")}
+                                  >
+                                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
+                                  </Button>
+                                )}
+                                {vStatus !== "REJECTED" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-8 flex-1 text-xs border-rose-500 text-rose-600 hover:bg-rose-500/10"
+                                    disabled={verifyingDocId === doc.id}
+                                    onClick={() => { setRejectDialogDoc(doc); setRejectReason("") }}
+                                  >
+                                    <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
+                                  </Button>
+                                )}
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-center p-4 text-muted-foreground">No documents uploaded for this customer</div>
