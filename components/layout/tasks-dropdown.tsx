@@ -19,6 +19,7 @@ import { apiRequest } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { Badge } from "@/components/ui/badge"
 import { useWebSocket } from "@/contexts/WebSocketContext"
+import { toast } from "react-hot-toast"
 
 interface TasksDropdownProps {
   className?: string
@@ -63,17 +64,49 @@ export function TasksDropdown({ className }: TasksDropdownProps) {
   }, [user])
 
   useEffect(() => {
-    const unsubscribeNotification = on("system.notification", () => {
-      fetchTasks()
-    })
-    const unsubscribeData = on("data.updated", () => {
-      fetchTasks()
-    })
-    return () => {
-      unsubscribeNotification()
-      unsubscribeData()
+    const upsertTask = (task: any) => {
+      if (!task?.id || !user) return
+      const isAssignedActive =
+        (task.assignedToId === user.id || task.assignedTo?.id === user.id) &&
+        ["PENDING", "ACCEPTED", "IN_PROGRESS"].includes(task.status)
+
+      setTasks((prev) => {
+        const exists = prev.some((t) => t.id === task.id)
+        if (!isAssignedActive) {
+          return exists ? prev.filter((t) => t.id !== task.id) : prev
+        }
+        if (exists) {
+          return prev.map((t) => (t.id === task.id ? { ...t, ...task } : t))
+        }
+        return [task, ...prev]
+      })
     }
-  }, [on])
+
+    const unsubscribeAssigned = on("task.assigned", (data: any) => {
+      const task = data?.task || data
+      if (!task?.id || !user) return
+      const isForMe =
+        task.assignedToId === user.id ||
+        task.assignedTo?.id === user.id ||
+        data?.userId === user.id
+      if (!isForMe) return
+
+      upsertTask(task)
+      toast.success(`New task assigned: ${task.title || `Task #${task.id}`}`, {
+        id: `task-assigned-${task.id}`,
+      })
+    })
+
+    const unsubscribeUpdated = on("task.updated", (data: any) => {
+      const task = data?.task || data
+      upsertTask(task)
+    })
+
+    return () => {
+      unsubscribeAssigned()
+      unsubscribeUpdated()
+    }
+  }, [on, user?.id])
 
   const activeCount = tasks.length
 

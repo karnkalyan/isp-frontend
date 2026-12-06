@@ -19,6 +19,7 @@ import { apiRequest } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { Badge } from "@/components/ui/badge"
 import { useWebSocket } from "@/contexts/WebSocketContext"
+import { toast } from "react-hot-toast"
 
 interface TicketsDropdownProps {
   className?: string
@@ -63,17 +64,50 @@ export function TicketsDropdown({ className }: TicketsDropdownProps) {
   }, [user])
 
   useEffect(() => {
-    const unsubscribeNotification = on("system.notification", () => {
-      fetchTickets()
-    })
-    const unsubscribeData = on("data.updated", () => {
-      fetchTickets()
-    })
-    return () => {
-      unsubscribeNotification()
-      unsubscribeData()
+    const upsertTicket = (ticket: any) => {
+      if (!ticket?.id || !user) return
+      const isAssignedActive =
+        (ticket.assignedToId === user.id || ticket.assignedTo?.id === user.id) &&
+        ["OPEN", "IN_PROGRESS"].includes(ticket.status)
+
+      setTickets((prev) => {
+        const exists = prev.some((t) => t.id === ticket.id)
+        if (!isAssignedActive) {
+          return exists ? prev.filter((t) => t.id !== ticket.id) : prev
+        }
+        if (exists) {
+          return prev.map((t) => (t.id === ticket.id ? { ...t, ...ticket } : t))
+        }
+        return [ticket, ...prev]
+      })
     }
-  }, [on])
+
+    const unsubscribeAssigned = on("ticket.assigned", (data: any) => {
+      const ticket = data?.ticket || data
+      if (!ticket?.id || !user) return
+      const isForMe =
+        ticket.assignedToId === user.id ||
+        ticket.assignedTo?.id === user.id ||
+        data?.userId === user.id
+      if (!isForMe) return
+
+      upsertTicket(ticket)
+      const label = ticket.ticketNumber ? `${ticket.ticketNumber} - ` : ""
+      toast.success(`New ticket assigned: ${label}${ticket.title || `Ticket #${ticket.id}`}`, {
+        id: `ticket-assigned-${ticket.id}`,
+      })
+    })
+
+    const unsubscribeUpdated = on("ticket.updated", (data: any) => {
+      const ticket = data?.ticket || data
+      upsertTicket(ticket)
+    })
+
+    return () => {
+      unsubscribeAssigned()
+      unsubscribeUpdated()
+    }
+  }, [on, user?.id])
 
   const activeCount = tickets.length
 
