@@ -280,9 +280,9 @@ export function CustomerFilters({
   return (
     <CardContainer title="" gradientColor="#3B82F6" forceDarkMode={false}>
       <div className="relative z-10 rounded-lg border p-4 shadow-sm theme-critical bg-gradient-to-b from-white to-gray-50 border-gray-200 dark:from-slate-800 dark:to-slate-900 dark:border-slate-700">
-        <div className="flex flex-col space-y-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:space-y-0 sm:space-x-4 relative z-10">
+        <div className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between relative z-10">
           {/* Search Input */}
-          <div className="relative flex-1">
+          <div className="relative w-full xl:min-w-[260px] xl:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by name, ID, phone, email, username..."

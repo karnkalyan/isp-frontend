@@ -157,6 +157,7 @@ function TicketsContent() {
   // Dashboard Filters
   const [dashboardDateRange, setDashboardDateRange] = useState("7days") // today, 7days, 30days, all
   const [dashboardType, setDashboardType] = useState("all")
+  const [dashboardSearch, setDashboardSearch] = useState("")
 
   // Paginated List State
   const [tickets, setTickets] = useState<Ticket[]>([])
@@ -346,21 +347,33 @@ function TicketsContent() {
   useEffect(() => {
     const fetchUsers = async () => {
       try {
-        const users = await apiRequest<any[]>("/users")
-        const branchId = newBranchId !== "none" ? Number(newBranchId) : selectedBranchId
-        setAssignableUsers((users || []).filter((user: any) => {
-          const roleName = String(user.role?.name || "").toLowerCase()
-          if (roleName === "customer") return false
-          if (!branchId) return true
-          return user.branchId === branchId || user.branch?.id === branchId || user.userBranches?.some((ub: any) => ub.branch?.id === branchId)
-        }))
+        const res = await apiRequest<any>("/users")
+        const rawUsers = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : [])
+        const nonCustomerUsers = rawUsers.filter((u: any) => String(u.role?.name || "").toLowerCase() !== "customer")
+
+        const rawBranchId =
+          reassignTicket?.branchId ??
+          (newBranchId !== "none" ? newBranchId : (selectedBranchId && selectedBranchId !== "all" ? selectedBranchId : null))
+        const parsedBranchId = rawBranchId !== null && rawBranchId !== undefined && rawBranchId !== "" ? Number(rawBranchId) : null
+
+        if (!parsedBranchId || isNaN(parsedBranchId)) {
+          setAssignableUsers(nonCustomerUsers)
+          return
+        }
+
+        const branchMatched = nonCustomerUsers.filter((u: any) =>
+          Number(u.branchId) === parsedBranchId ||
+          Number(u.branch?.id) === parsedBranchId ||
+          u.userBranches?.some((ub: any) => Number(ub.branchId ?? ub.branch?.id) === parsedBranchId)
+        )
+        setAssignableUsers(branchMatched.length > 0 ? branchMatched : nonCustomerUsers)
       } catch (error) {
         console.error("Failed to fetch assignable users", error)
         setAssignableUsers([])
       }
     }
     fetchUsers()
-  }, [showCreate, showEdit, newBranchId, selectedBranchId])
+  }, [showCreate, showEdit, newBranchId, selectedBranchId, reassignTicket])
 
   const fetchTickets = useCallback(async () => {
     setLoading(true)
@@ -625,8 +638,18 @@ function TicketsContent() {
       list = list.filter(t => String(t.ticketTypeId) === dashboardType)
     }
 
+    // Search filter
+    if (dashboardSearch.trim()) {
+      const q = dashboardSearch.trim().toLowerCase()
+      list = list.filter((t: any) => {
+        const custName = t.subject ? `${t.subject.firstName || ""} ${t.subject.lastName || ""}`.trim() : ""
+        const haystack = `${t.ticketNumber || ""} ${t.title || ""} ${t.description || ""} ${custName} ${t.subject?.uniqueId || ""} ${t.subject?.phoneNumber || ""} ${t.assignedTo?.name || ""} ${t.branch?.name || ""} ${t.status || ""} ${t.priority || ""}`.toLowerCase()
+        return haystack.includes(q)
+      })
+    }
+
     return list
-  }, [allTickets, dashboardDateRange, dashboardType])
+  }, [allTickets, dashboardDateRange, dashboardType, dashboardSearch])
 
   // Aggregate Chart Values
   const widgetStats = useMemo(() => {
@@ -1066,6 +1089,16 @@ function TicketsContent() {
           <div className="space-y-6">
             {/* Dashboard Filters */}
             <div className="flex gap-4 items-center bg-white dark:bg-slate-900 border p-4 rounded-xl shadow-sm flex-wrap">
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search ticket no, subject, customer, phone, assignee..."
+                  value={dashboardSearch}
+                  onChange={(e) => setDashboardSearch(e.target.value)}
+                  className="pl-9 h-9 text-sm"
+                />
+              </div>
+
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-muted-foreground">Range:</span>
                 <select
