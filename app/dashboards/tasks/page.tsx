@@ -1,13 +1,38 @@
 "use client"
 
-import React, { useEffect, useState, useCallback } from "react"
+import React, { useEffect, useState, useCallback, useMemo } from "react"
 import Link from "next/link"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { apiRequest } from "@/lib/api"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Loader2, RefreshCw, ListChecks, Clock, CheckCircle2, PlayCircle, ArrowRight } from "lucide-react"
+import {
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+} from "recharts"
+
+const COLORS = ["#f59e0b", "#3b82f6", "#10b981", "#ef4444", "#8b5cf6"]
+
+function formatTaskCustomer(task: any): string {
+  if (task?.customer && typeof task.customer === "object") {
+    if (typeof task.customer.name === "string" && task.customer.name.trim()) return task.customer.name
+    const fullName = [task.customer.firstName, task.customer.lastName].filter(Boolean).join(" ").trim()
+    if (fullName) return fullName
+    if (task.customer.customerUniqueId) return String(task.customer.customerUniqueId)
+  }
+  return ""
+}
 
 export default function TaskDashboardPage() {
   const [loading, setLoading] = useState(true)
@@ -33,6 +58,24 @@ export default function TaskDashboardPage() {
   const pendingCount = tasks.filter((t) => String(t.status || "").toUpperCase() === "PENDING").length
   const activeCount = tasks.filter((t) => ["ACCEPTED", "IN_PROGRESS"].includes(String(t.status || "").toUpperCase())).length
   const completedCount = tasks.filter((t) => String(t.status || "").toUpperCase() === "COMPLETED").length
+
+  const statusChartData = useMemo(() => {
+    const counts: Record<string, number> = {}
+    tasks.forEach((t) => {
+      const st = String(t.status || "PENDING").toUpperCase()
+      counts[st] = (counts[st] || 0) + 1
+    })
+    return Object.entries(counts).map(([name, value]) => ({ name: name.replace(/_/g, " "), value }))
+  }, [tasks])
+
+  const typeChartData = useMemo(() => {
+    const counts: Record<string, number> = {}
+    tasks.forEach((t) => {
+      const type = String(t.type || "GENERAL").toUpperCase()
+      counts[type] = (counts[type] || 0) + 1
+    })
+    return Object.entries(counts).map(([name, count]) => ({ name, count }))
+  }, [tasks])
 
   return (
     <DashboardLayout>
@@ -86,6 +129,54 @@ export default function TaskDashboardPage() {
           </Card>
         </div>
 
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Tasks by Status</CardTitle>
+              <CardDescription>Distribution across pending, active, and completed</CardDescription>
+            </CardHeader>
+            <CardContent className="h-[260px]">
+              {statusChartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={statusChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={50} outerRadius={85} paddingAngle={3}>
+                      {statusChartData.map((_, i) => (
+                        <Cell key={i} fill={COLORS[i % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No chart data</div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Tasks by Type</CardTitle>
+              <CardDescription>Breakdown by task category</CardDescription>
+            </CardHeader>
+            <CardContent className="h-[260px]">
+              {typeChartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={typeChartData}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                    <XAxis dataKey="name" fontSize={12} />
+                    <YAxis allowDecimals={false} fontSize={12} />
+                    <Tooltip />
+                    <Bar dataKey="count" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">No chart data</div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Recent Tasks</CardTitle>
@@ -99,20 +190,23 @@ export default function TaskDashboardPage() {
               <div className="py-8 text-center text-sm text-muted-foreground">No tasks found.</div>
             ) : (
               <div className="space-y-3">
-                {tasks.slice(0, 12).map((task) => (
-                  <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                    <div className="min-w-0">
-                      <div className="font-medium truncate">{task.title || task.type || `Task #${task.id}`}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {task.assignedTo?.name || "Unassigned"} {task.customer?.name ? `• ${task.customer.name}` : ""}
+                {tasks.slice(0, 12).map((task) => {
+                  const custLabel = formatTaskCustomer(task)
+                  return (
+                    <div key={task.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                      <div className="min-w-0">
+                        <div className="font-medium truncate">{typeof task.title === "string" ? task.title : (typeof task.type === "string" ? task.type : `Task #${task.id}`)}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {task.assignedTo?.name || "Unassigned"} {custLabel ? `• ${custLabel}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {typeof task.priority === "string" && <Badge variant="outline">{task.priority}</Badge>}
+                        <Badge variant="secondary">{typeof task.status === "string" ? task.status : "PENDING"}</Badge>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {task.priority && <Badge variant="outline">{task.priority}</Badge>}
-                      <Badge variant="secondary">{task.status || "PENDING"}</Badge>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </CardContent>
