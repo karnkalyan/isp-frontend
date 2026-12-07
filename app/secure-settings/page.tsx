@@ -34,7 +34,7 @@ export default function SecureSettingsPage() {
 
   // Accounting Revalidate / Push states
   const [apiPath, setApiPath] = useState("/api/v1/update-sales-invoices")
-  const [apiMethod, setApiMethod] = useState("PUT")
+  const [apiMethod, setApiMethod] = useState("POST")
   const [singleOrderId, setSingleOrderId] = useState("")
   const [singleAccountingId, setSingleAccountingId] = useState("")
   const [syncedSearch, setSyncedSearch] = useState("")
