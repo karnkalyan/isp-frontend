@@ -91,6 +91,7 @@ import { TR069DeviceNeighbors } from "@/components/tr069/device-neighbors"
 import { RealtimeUsageChart } from "@/components/customers/realtime-charts"
 import { CustomerBillingManagement } from "@/components/customers/customer-billing-management"
 import { NetTVDeviceOrderDialog, NetTVDialog } from "@/components/customers/add-customer-form"
+import { InvoiceItemSelector } from "@/components/finance/invoice-item-selector"
 
 import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -1686,6 +1687,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [adjustOrderTarget, setAdjustOrderTarget] = useState<any | null>(null)
   const [adjustItemName, setAdjustItemName] = useState("")
   const [adjustItemPrice, setAdjustItemPrice] = useState("")
+  const [adjustItemRef, setAdjustItemRef] = useState<string | null>(null)
   const [adjustDiscountType, setAdjustDiscountType] = useState<"flat" | "percent">("flat")
   const [adjustDiscountValue, setAdjustDiscountValue] = useState("")
   const [adjustDiscountLabel, setAdjustDiscountLabel] = useState("")
@@ -5320,13 +5322,22 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
 
             <div className="border-t pt-3 space-y-3">
               <h4 className="text-sm font-semibold">Add Custom Item / Charge</h4>
+              <InvoiceItemSelector
+                branchId={customer?.subBranchId || customer?.branchId || null}
+                disabled={adjustSubmitting}
+                onSelectItem={({ itemName, itemPrice, referenceId }) => {
+                  setAdjustItemName(itemName)
+                  if (itemPrice) setAdjustItemPrice(itemPrice)
+                  setAdjustItemRef(referenceId ?? null)
+                }}
+              />
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label className="text-xs">Item Name</Label>
                   <Input
                     placeholder="e.g. Router Charge, Drop Wire"
                     value={adjustItemName}
-                    onChange={(e) => setAdjustItemName(e.target.value)}
+                    onChange={(e) => { setAdjustItemName(e.target.value); setAdjustItemRef(null) }}
                     disabled={adjustSubmitting}
                   />
                 </div>
@@ -5360,12 +5371,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                         orderId: adjustOrderTarget.id,
                         itemName: adjustItemName.trim(),
                         itemPrice: priceNum,
+                        ...(adjustItemRef ? { referenceId: adjustItemRef } : {}),
                       }),
                     })
                     toast.success("Item added")
                     setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
                     setAdjustItemName("")
                     setAdjustItemPrice("")
+                    setAdjustItemRef(null)
                     const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
                     if (updatedCustomer) setCustomer(updatedCustomer)
                   } catch (err: any) {

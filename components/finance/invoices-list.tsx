@@ -24,6 +24,7 @@ import { apiRequest } from "@/lib/api"
 import { allocateLineDiscountsUI } from "@/lib/discount-calc"
 import { toast } from "react-hot-toast"
 import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
+import { InvoiceItemSelector } from "@/components/finance/invoice-item-selector"
 
 const numberToWords = (amount: number) => {
   const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"]
@@ -537,6 +538,7 @@ export function InvoicesList() {
   const [discountSubmitting, setDiscountSubmitting] = useState(false)
   const [newItemName, setNewItemName] = useState("")
   const [newItemPrice, setNewItemPrice] = useState("")
+  const [newItemRef, setNewItemRef] = useState<string | null>(null)
   const [adjustmentSubmitting, setAdjustmentSubmitting] = useState(false)
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
   const [editingItemPrice, setEditingItemPrice] = useState("")
@@ -854,7 +856,8 @@ export function InvoicesList() {
         body: JSON.stringify({
           orderId: adjustingInvoice.id,
           itemName: newItemName.trim(),
-          itemPrice: priceNum
+          itemPrice: priceNum,
+          ...(newItemRef ? { referenceId: newItemRef } : {}),
         })
       })
       toast.success("Adjustment added successfully")
@@ -867,6 +870,7 @@ export function InvoicesList() {
       }))
       setNewItemName("")
       setNewItemPrice("")
+      setNewItemRef(null)
       fetchInvoices()
     } catch (err: any) {
       toast.error(err.message || "Failed to add adjustment")
@@ -1546,15 +1550,24 @@ export function InvoicesList() {
               )}
             </div>
 
-            <div className="border-t border-border pt-4">
-              <h4 className="text-sm font-semibold mb-3 text-foreground">Add Custom Item / Charge</h4>
+            <div className="border-t border-border pt-4 space-y-3">
+              <h4 className="text-sm font-semibold text-foreground">Add Custom Item / Charge</h4>
+              <InvoiceItemSelector
+                addonCharges={addonCharges}
+                disabled={adjustmentSubmitting}
+                onSelectItem={({ itemName, itemPrice, referenceId }) => {
+                  setNewItemName(itemName)
+                  if (itemPrice) setNewItemPrice(itemPrice)
+                  setNewItemRef(referenceId ?? null)
+                }}
+              />
               <div className="grid grid-cols-2 gap-3 mb-3">
                 <div className="space-y-1">
                   <label className="text-xs font-medium text-muted-foreground">Item Name</label>
                   <Input
                     placeholder="e.g. Router Charge, Setup Fee"
                     value={newItemName}
-                    onChange={(e) => setNewItemName(e.target.value)}
+                    onChange={(e) => { setNewItemName(e.target.value); setNewItemRef(null) }}
                     disabled={adjustmentSubmitting}
                   />
                 </div>

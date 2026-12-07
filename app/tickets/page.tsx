@@ -165,6 +165,7 @@ function TicketsContent() {
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [priorityFilter, setPriorityFilter] = useState<string>("all")
+  const [branchFilter, setBranchFilter] = useState<string>("all")
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -383,6 +384,7 @@ function TicketsContent() {
       if (search) params.set("search", search)
       if (statusFilter !== "all") params.set("status", statusFilter)
       if (priorityFilter !== "all") params.set("priority", priorityFilter)
+      if (branchFilter !== "all") params.set("branchId", branchFilter)
 
       const res = await apiRequest<any>(`/tickets?${params.toString()}`)
       setTickets(res?.data || [])
@@ -394,7 +396,7 @@ function TicketsContent() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, statusFilter, priorityFilter])
+  }, [page, search, statusFilter, priorityFilter, branchFilter])
 
   useEffect(() => {
     fetchTickets()
@@ -639,6 +641,11 @@ function TicketsContent() {
       list = list.filter(t => String(t.ticketTypeId) === dashboardType)
     }
 
+    // Branch filter
+    if (branchFilter !== "all") {
+      list = list.filter(t => String((t as any).branchId || t.branch?.id || "") === branchFilter)
+    }
+
     // Search filter
     if (dashboardSearch.trim()) {
       const q = dashboardSearch.trim().toLowerCase()
@@ -650,7 +657,7 @@ function TicketsContent() {
     }
 
     return list
-  }, [allTickets, dashboardDateRange, dashboardType, dashboardSearch])
+  }, [allTickets, dashboardDateRange, dashboardType, branchFilter, dashboardSearch])
 
   // Aggregate Chart Values
   const widgetStats = useMemo(() => {
@@ -1128,6 +1135,22 @@ function TicketsContent() {
                 </select>
               </div>
 
+              {branches.length > 0 && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-muted-foreground">Branch:</span>
+                  <select
+                    className="rounded-md border border-slate-200 dark:border-slate-800 bg-background text-foreground p-1.5 text-xs font-semibold"
+                    value={branchFilter}
+                    onChange={(e) => { setBranchFilter(e.target.value); setPage(1) }}
+                  >
+                    <option value="all">All Branches</option>
+                    {branches.map(b => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               <div className="ml-auto">
                 <Button size="sm" variant="ghost" className="h-8 gap-1.5" onClick={() => { fetchAllTickets(); fetchTickets(); }}>
                   <RefreshCw className="h-3.5 w-3.5" /> Reload Stats
@@ -1406,6 +1429,17 @@ function TicketsContent() {
                   <SelectItem value="CRITICAL">Urgent</SelectItem>
                 </SelectContent>
               </Select>
+              {branches.length > 0 && (
+                <Select value={branchFilter} onValueChange={v => { setBranchFilter(v); setPage(1) }}>
+                  <SelectTrigger className="w-[180px]"><Building className="h-4 w-4 mr-2" /><SelectValue placeholder="All Branches" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Branches</SelectItem>
+                    {branches.map(b => (
+                      <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               <Button variant="outline" size="icon" onClick={fetchTickets}>
                 <RefreshCw className="h-4 w-4" />
               </Button>
@@ -1449,6 +1483,10 @@ function TicketsContent() {
                             </Link>
                           )}
                           {ticket.assignedTo && <span className="truncate">→ {ticket.assignedTo.name}</span>}
+                          <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1">
+                            <Building className="h-2.5 w-2.5" />
+                            {ticket.branch?.name || "Global / Main"}
+                          </Badge>
                           {ticket._count && <span className="flex items-center gap-1 ml-auto shrink-0"><MessageSquare className="h-3 w-3" />{ticket._count.comments}</span>}
                         </div>
                       </div>
