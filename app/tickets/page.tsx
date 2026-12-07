@@ -641,6 +641,11 @@ function TicketsContent() {
       list = list.filter(t => String(t.ticketTypeId) === dashboardType)
     }
 
+    // Status filter
+    if (statusFilter !== "all") {
+      list = list.filter(t => String(t.status || "").toUpperCase() === statusFilter)
+    }
+
     // Branch filter
     if (branchFilter !== "all") {
       list = list.filter(t => String((t as any).branchId || t.branch?.id || "") === branchFilter)
@@ -657,7 +662,7 @@ function TicketsContent() {
     }
 
     return list
-  }, [allTickets, dashboardDateRange, dashboardType, branchFilter, dashboardSearch])
+  }, [allTickets, dashboardDateRange, dashboardType, statusFilter, branchFilter, dashboardSearch])
 
   // Aggregate Chart Values
   const widgetStats = useMemo(() => {
@@ -1132,6 +1137,21 @@ function TicketsContent() {
                   {ticketTypes.map(t => (
                     <option key={t.id} value={String(t.id)}>{t.name}</option>
                   ))}
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-muted-foreground">Status:</span>
+                <select
+                  className="rounded-md border border-slate-200 dark:border-slate-800 bg-background text-foreground p-1.5 text-xs font-semibold"
+                  value={statusFilter}
+                  onChange={(e) => { setStatusFilter(e.target.value); setPage(1) }}
+                >
+                  <option value="all">All Status</option>
+                  <option value="OPEN">Open</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="RESOLVED">Resolved</option>
+                  <option value="CLOSED">Closed</option>
                 </select>
               </div>
 
