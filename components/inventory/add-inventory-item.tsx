@@ -50,7 +50,17 @@ export function AddInventoryItem() {
     async function fetchBranches() {
       try {
         const data = await apiRequest("/branches/my-access") // Hierarchical branches
-        setBranches(Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [])
+        const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []
+        setBranches(list)
+        if (list.length > 0) {
+          const savedBranch = typeof window !== "undefined" ? localStorage.getItem("selected-branch-id") : null
+          const matchedSaved = savedBranch && savedBranch !== "all" ? list.find((b: any) => String(b.id) === String(savedBranch)) : null
+          if (matchedSaved) {
+            setFormData(prev => prev.branchId === "none" ? { ...prev, branchId: String(matchedSaved.id) } : prev)
+          } else if (list.length === 1 || list.some((b: any) => b.isReseller)) {
+            setFormData(prev => prev.branchId === "none" ? { ...prev, branchId: String(list[0].id) } : prev)
+          }
+        }
       } catch (err: any) {
         console.error("Failed to load branches:", err)
         // Fallback to all branches if my-access fails or not implemented

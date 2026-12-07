@@ -1687,6 +1687,18 @@ export function AddCustomerForm() {
   const [loadingLeadDetails, setLoadingLeadDetails] = useState(false)
   const processedLeadIdRef = useRef<number | null>(null)
 
+  const isResellerBranch = useMemo(() => {
+    const nodes = [
+      selectedLead?.subBranch,
+      selectedLead?.subBranch?.parent,
+      selectedLead?.subBranch?.parent?.parent,
+      selectedLead?.branch,
+      selectedLead?.branch?.parent,
+      selectedLead?.branch?.parent?.parent,
+    ].filter(Boolean)
+    return nodes.some((n: any) => n?.isReseller === true)
+  }, [selectedLead])
+
   // ========== Form State ==========
   const [formValues, setFormValues] = useState({
     firstName: "",
@@ -2832,10 +2844,31 @@ export function AddCustomerForm() {
       }
     }
 
-    // For Infra Share, user must select at least one device
-    if (isInfraShare && devices.length === 0) {
-      newErrors.devices = "Please select at least one device for Infra Share provisioning"
-      isValid = false
+    // Compulsory ONT & Drop Wire for non-reseller branches (reseller branches can assign devices per own requirement)
+    if (!isResellerBranch) {
+      if (isInfraShare) {
+        if (devices.length === 0) {
+          newErrors.devices = "Please select at least one device for Infra Share provisioning"
+          isValid = false
+        }
+      } else {
+        const hasOnt = devices.some(d =>
+          ["ONT", "ONU"].includes(String(d.deviceType || "").toUpperCase()) &&
+          (Boolean(d.inventoryItemId) || Boolean(String(d.serialNumber || d.ponSerial || "").trim()))
+        )
+        const hasDropWire = devices.some(d =>
+          String(d.deviceType || "").toUpperCase() === "DROPWIRE" &&
+          (Boolean(d.inventoryItemId) || Boolean(String((d as any).accountingItemName || d.model || "").trim()))
+        )
+        if (!hasOnt || !hasDropWire) {
+          newErrors.devices = !hasOnt && !hasDropWire
+            ? "Both an ONT device and a Drop Wire item from inventory are compulsory"
+            : !hasOnt
+              ? "Please select an ONT device from inventory"
+              : "Please select a Drop Wire item from inventory"
+          isValid = false
+        }
+      }
     }
 
     // Validate portal login username availability if provided
@@ -2877,7 +2910,7 @@ export function AddCustomerForm() {
 
     setErrors(newErrors)
     return isValid
-  }, [selectedLead, isFiber, isInfraShare, devices, serviceDetails.connectionType, serviceDetails.subscribedPkgId, referenceDetails.customerTypeId, provisionDetails.splitterId, selectedDiscoveredOnt, matchedDeviceForOnt, wirelessCredentials, formValues.idNumber, customerLogin.username, usernameStatuses])
+  }, [selectedLead, isFiber, isInfraShare, isResellerBranch, devices, serviceDetails.connectionType, serviceDetails.subscribedPkgId, referenceDetails.customerTypeId, provisionDetails.splitterId, selectedDiscoveredOnt, matchedDeviceForOnt, wirelessCredentials, formValues.idNumber, customerLogin.username, usernameStatuses])
 
   const handleTabChange = useCallback((newTab: string) => {
     // Do not let users bypass the required identity field by clicking a tab.
@@ -4866,13 +4899,19 @@ export function AddCustomerForm() {
 
                       {/* Devices Section */}
                       <div className="space-y-4">
-                        <div className="flex items-center justify-between">
-                          <Label>Customer Devices</Label>
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2">
+                            <Label>Customer Devices</Label>
+                            <Badge variant={isResellerBranch ? "secondary" : "outline"} className="text-[10px]">
+                              {isResellerBranch ? "Reseller Branch: Optional" : "ONT & Drop Wire Compulsory"}
+                            </Badge>
+                          </div>
                           <Button type="button" variant="outline" size="sm" onClick={() => setDeviceDialogOpen(true)}>
                             <Plus className="h-4 w-4 mr-2" />
                             Add Device
                           </Button>
                         </div>
+                        {errors.devices && <p className="text-sm text-red-500">{errors.devices}</p>}
 
                         {devices.length === 0 ? (
                           <p className="text-sm text-muted-foreground italic">No devices added yet.</p>
