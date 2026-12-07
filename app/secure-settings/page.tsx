@@ -119,7 +119,7 @@ export default function SecureSettingsPage() {
         return
       }
 
-      const batchSize = 50
+      const batchSize = 15
       let offset = 0
       let processed = 0
       let succeeded = 0
@@ -504,7 +504,7 @@ export default function SecureSettingsPage() {
                   <div className="space-y-1">
                     <div className="text-sm font-semibold">Resync All Synced Nepurix Invoices</div>
                     <p className="text-xs text-muted-foreground">
-                      Automatically pushes updated items, taxes, Reseller mode, and FinTags in batches of 50 for every invoice that already has a Nepurix ID.
+                      Automatically pushes updated items, taxes, Reseller mode, and FinTags in batches of 15 for every invoice that already has a Nepurix ID.
                     </p>
                     {resyncProgress && (
                       <div className="text-xs font-medium text-foreground pt-1">
