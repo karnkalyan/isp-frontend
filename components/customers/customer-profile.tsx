@@ -7925,14 +7925,10 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             variant="outline"
                             size="sm"
                             className="h-8 text-xs text-destructive"
-                            onClick={async () => {
-                              try {
-                                await apiRequest(`/inventory/${item.id}/return`, { method: "POST" })
-                                toast.success(`${item.name || "Item"} returned to stock`)
-                                await fetchCustomerData()
-                              } catch (err: any) {
-                                toast.error(err?.message || "Failed to return item")
-                              }
+                            disabled={actionLoading}
+                            onClick={() => {
+                              setReturnHardwareItem(item)
+                              setReturnHardwareOpen(true)
                             }}
                           >
                             <RotateCcw className="mr-1 h-3.5 w-3.5" /> Return
