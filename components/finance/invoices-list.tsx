@@ -498,11 +498,33 @@ export function InvoicesList() {
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [cancelPreview, setCancelPreview] = useState<any | null>(null)
   const [cancelDeductionAmount, setCancelDeductionAmount] = useState<string>("0")
+  const [cancelAdjustNextDates, setCancelAdjustNextDates] = useState(true)
+  const [cancelNextStartDate, setCancelNextStartDate] = useState("")
+  const [cancelNextEndDate, setCancelNextEndDate] = useState("")
+
+  const toNepalDateInput = (val: any): string => {
+    if (!val) return ""
+    const d = new Date(val)
+    if (Number.isNaN(d.getTime())) return ""
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kathmandu",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d)
+    } catch {
+      return d.toISOString().slice(0, 10)
+    }
+  }
 
   useEffect(() => {
     if (!cancelTargetInvoice?.id) {
       setCancelPreview(null)
       setCancelDeductionAmount("0")
+      setCancelAdjustNextDates(true)
+      setCancelNextStartDate("")
+      setCancelNextEndDate("")
       return
     }
     let alive = true
@@ -511,11 +533,21 @@ export function InvoicesList() {
         if (!alive) return
         setCancelPreview(res)
         setCancelDeductionAmount(String(res?.suggestedDeduction ?? 0))
+        if (res?.nextActiveOrder) {
+          setCancelAdjustNextDates(true)
+          setCancelNextStartDate(toNepalDateInput(res.nextActiveOrder.suggestedStart || res.nextActiveOrder.currentPackageStart))
+          setCancelNextEndDate(toNepalDateInput(res.nextActiveOrder.suggestedEnd || res.nextActiveOrder.currentPackageEnd))
+        } else {
+          setCancelNextStartDate("")
+          setCancelNextEndDate("")
+        }
       })
       .catch(() => {
         if (!alive) return
         setCancelPreview(null)
         setCancelDeductionAmount("0")
+        setCancelNextStartDate("")
+        setCancelNextEndDate("")
       })
     return () => { alive = false }
   }, [cancelTargetInvoice?.id])
@@ -1769,6 +1801,52 @@ export function InvoicesList() {
               )
             })()}
 
+            {cancelPreview?.nextActiveOrder && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/25 p-3 space-y-2.5 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-amber-900 dark:text-amber-200">
+                      Next Active Invoice Date Adjustment (#{cancelPreview.nextActiveOrder.id}{cancelPreview.nextActiveOrder.invoiceId ? ` • Inv ${cancelPreview.nextActiveOrder.invoiceId}` : ""})
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {cancelPreview.nextActiveOrder.packageName || "Active renewal"} currently runs{" "}
+                      {toNepalDateInput(cancelPreview.nextActiveOrder.currentPackageStart) || "—"} to{" "}
+                      {toNepalDateInput(cancelPreview.nextActiveOrder.currentPackageEnd) || "—"}.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={cancelAdjustNextDates}
+                    disabled={cancelSubmitting}
+                    onCheckedChange={(checked) => setCancelAdjustNextDates(Boolean(checked))}
+                  />
+                </div>
+                {cancelAdjustNextDates && (
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <div className="space-y-1">
+                      <Label htmlFor="invoices-cancel-next-start" className="text-xs">New Start Date</Label>
+                      <Input
+                        id="invoices-cancel-next-start"
+                        type="date"
+                        value={cancelNextStartDate}
+                        onChange={(e) => setCancelNextStartDate(e.target.value)}
+                        disabled={cancelSubmitting}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="invoices-cancel-next-end" className="text-xs">New End Date</Label>
+                      <Input
+                        id="invoices-cancel-next-end"
+                        type="date"
+                        value={cancelNextEndDate}
+                        onChange={(e) => setCancelNextEndDate(e.target.value)}
+                        disabled={cancelSubmitting}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="invoices-cancel-reason">Cancellation Reason</Label>
               <Input
@@ -1781,7 +1859,9 @@ export function InvoicesList() {
             </div>
 
             <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-2.5 text-xs text-red-700 dark:text-red-300">
-              Customer&apos;s subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS.
+              {cancelPreview?.nextActiveOrder
+                ? "Remaining active invoice dates and customer RADIUS expiration will be synced safely without wiping newer paid periods."
+                : "Customer's subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS."}
             </div>
           </div>
           <DialogFooter className="gap-2">
@@ -1807,11 +1887,18 @@ export function InvoicesList() {
                       reason: cancelReason.trim() || "Cancelled by administrator",
                       releaseInvoiceNumber: cancelReleaseInvoiceNo,
                       deductionAmount: Math.max(0, Number(cancelDeductionAmount || 0) || 0),
+                      ...(cancelPreview?.nextActiveOrder ? {
+                        adjustNextInvoiceDates: cancelAdjustNextDates,
+                        nextOrderId: cancelPreview.nextActiveOrder.id,
+                        ...(cancelAdjustNextDates && cancelNextStartDate ? { nextPackageStart: cancelNextStartDate } : {}),
+                        ...(cancelAdjustNextDates && cancelNextEndDate ? { nextPackageEnd: cancelNextEndDate } : {}),
+                      } : {}),
                     }),
                   })
                   const freedMsg = res?.releasedInvoiceNumber ? ` (Invoice #${res.releasedInvoiceNumber} freed for reuse)` : ""
+                  const adjMsg = res?.adjustedNextOrder ? ` • Order #${res.adjustedNextOrder.id} updated` : ""
                   const refundMsg = res?.walletRefund?.refunded ? ` • Refunded NPR ${Number(res.walletRefund.refundableAmount || 0).toFixed(2)} to wallet` : ""
-                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}${refundMsg}`)
+                  toast.success(`Invoice cancelled & expiry synced${freedMsg}${adjMsg}${refundMsg}`)
                   setCancelTargetInvoice(null)
                   setCancelReason("")
                   setCancelReleaseInvoiceNo(true)

@@ -1706,11 +1706,38 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [cancelPreview, setCancelPreview] = useState<any | null>(null)
   const [cancelDeductionAmount, setCancelDeductionAmount] = useState<string>("0")
+  const [cancelAdjustNextDates, setCancelAdjustNextDates] = useState(true)
+  const [cancelNextStartDate, setCancelNextStartDate] = useState("")
+  const [cancelNextEndDate, setCancelNextEndDate] = useState("")
+  const [adjustDatesOrderTarget, setAdjustDatesOrderTarget] = useState<any | null>(null)
+  const [adjustStartDate, setAdjustStartDate] = useState("")
+  const [adjustEndDate, setAdjustEndDate] = useState("")
+  const [adjustSyncSub, setAdjustSyncSub] = useState(true)
+  const [adjustDatesSaving, setAdjustDatesSaving] = useState(false)
+
+  const toNepalDateInput = (val: any): string => {
+    if (!val) return ""
+    const d = new Date(val)
+    if (Number.isNaN(d.getTime())) return ""
+    try {
+      return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kathmandu",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(d)
+    } catch {
+      return d.toISOString().slice(0, 10)
+    }
+  }
 
   useEffect(() => {
     if (!cancelOrderTarget?.id) {
       setCancelPreview(null)
       setCancelDeductionAmount("0")
+      setCancelAdjustNextDates(true)
+      setCancelNextStartDate("")
+      setCancelNextEndDate("")
       return
     }
     let alive = true
@@ -1719,11 +1746,21 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         if (!alive) return
         setCancelPreview(res)
         setCancelDeductionAmount(String(res?.suggestedDeduction ?? 0))
+        if (res?.nextActiveOrder) {
+          setCancelAdjustNextDates(true)
+          setCancelNextStartDate(toNepalDateInput(res.nextActiveOrder.suggestedStart || res.nextActiveOrder.currentPackageStart))
+          setCancelNextEndDate(toNepalDateInput(res.nextActiveOrder.suggestedEnd || res.nextActiveOrder.currentPackageEnd))
+        } else {
+          setCancelNextStartDate("")
+          setCancelNextEndDate("")
+        }
       })
       .catch(() => {
         if (!alive) return
         setCancelPreview(null)
         setCancelDeductionAmount("0")
+        setCancelNextStartDate("")
+        setCancelNextEndDate("")
       })
     return () => { alive = false }
   }, [cancelOrderTarget?.id])
@@ -5591,6 +5628,53 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               )
             })()}
 
+            {cancelPreview?.nextActiveOrder && (
+              <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:border-amber-800/60 dark:bg-amber-950/25 p-3 space-y-2.5 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-amber-900 dark:text-amber-200">
+                      Next Active Invoice Date Adjustment (#{cancelPreview.nextActiveOrder.id}{cancelPreview.nextActiveOrder.invoiceId ? ` • Inv ${cancelPreview.nextActiveOrder.invoiceId}` : ""})
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {cancelPreview.nextActiveOrder.packageName || "Active renewal"} currently runs{" "}
+                      {toNepalDateInput(cancelPreview.nextActiveOrder.currentPackageStart) || "—"} to{" "}
+                      {toNepalDateInput(cancelPreview.nextActiveOrder.currentPackageEnd) || "—"}.
+                      Adjust its dates below instead of wiping out its duration.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={cancelAdjustNextDates}
+                    disabled={cancelSubmitting}
+                    onCheckedChange={(checked) => setCancelAdjustNextDates(Boolean(checked))}
+                  />
+                </div>
+                {cancelAdjustNextDates && (
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <div className="space-y-1">
+                      <Label htmlFor="profile-cancel-next-start" className="text-xs">New Start Date</Label>
+                      <Input
+                        id="profile-cancel-next-start"
+                        type="date"
+                        value={cancelNextStartDate}
+                        onChange={(e) => setCancelNextStartDate(e.target.value)}
+                        disabled={cancelSubmitting}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="profile-cancel-next-end" className="text-xs">New End Date</Label>
+                      <Input
+                        id="profile-cancel-next-end"
+                        type="date"
+                        value={cancelNextEndDate}
+                        onChange={(e) => setCancelNextEndDate(e.target.value)}
+                        disabled={cancelSubmitting}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="space-y-1.5">
               <Label htmlFor="profile-cancel-reason">Cancellation Reason</Label>
               <Input
@@ -5603,7 +5687,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             </div>
 
             <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-2.5 text-xs text-red-700 dark:text-red-300">
-              Customer&apos;s subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS.
+              {cancelPreview?.nextActiveOrder
+                ? "Remaining active invoice dates and customer RADIUS expiration will be synced safely without wiping newer paid periods."
+                : "Customer's subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS."}
             </div>
           </div>
           <DialogFooter className="gap-2">
@@ -5629,11 +5715,18 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       reason: cancelReason.trim() || "Cancelled by administrator",
                       releaseInvoiceNumber: cancelReleaseInvoiceNo,
                       deductionAmount: Math.max(0, Number(cancelDeductionAmount || 0) || 0),
+                      ...(cancelPreview?.nextActiveOrder ? {
+                        adjustNextInvoiceDates: cancelAdjustNextDates,
+                        nextOrderId: cancelPreview.nextActiveOrder.id,
+                        ...(cancelAdjustNextDates && cancelNextStartDate ? { nextPackageStart: cancelNextStartDate } : {}),
+                        ...(cancelAdjustNextDates && cancelNextEndDate ? { nextPackageEnd: cancelNextEndDate } : {}),
+                      } : {}),
                     }),
                   })
                   const freedMsg = res?.releasedInvoiceNumber ? ` (Invoice #${res.releasedInvoiceNumber} freed for reuse)` : ""
+                  const adjMsg = res?.adjustedNextOrder ? ` • Order #${res.adjustedNextOrder.id} updated` : ""
                   const refundMsg = res?.walletRefund?.refunded ? ` • Refunded NPR ${Number(res.walletRefund.refundableAmount || 0).toFixed(2)} to wallet` : ""
-                  toast.success(`Invoice cancelled & expiry reversed${freedMsg}${refundMsg}`)
+                  toast.success(`Invoice cancelled & expiry synced${freedMsg}${adjMsg}${refundMsg}`)
                   setCancelOrderTarget(null)
                   setCancelReason("")
                   setCancelReleaseInvoiceNo(true)
@@ -5648,6 +5741,96 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
             >
               {cancelSubmitting ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
               Confirm Cancel Invoice
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(adjustDatesOrderTarget)}
+        onOpenChange={(open) => {
+          if (!open && !adjustDatesSaving) setAdjustDatesOrderTarget(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Adjust Package Dates — Order #{adjustDatesOrderTarget?.id}</DialogTitle>
+            <DialogDescription>
+              Update the package start and end dates for this invoice and optionally sync customer subscription &amp; FreeRADIUS expiration.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="adjust-order-start">Package Start Date</Label>
+                <Input
+                  id="adjust-order-start"
+                  type="date"
+                  value={adjustStartDate}
+                  onChange={(e) => setAdjustStartDate(e.target.value)}
+                  disabled={adjustDatesSaving}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="adjust-order-end">Package End Date</Label>
+                <Input
+                  id="adjust-order-end"
+                  type="date"
+                  value={adjustEndDate}
+                  onChange={(e) => setAdjustEndDate(e.target.value)}
+                  disabled={adjustDatesSaving}
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border p-3 text-sm">
+              <div>
+                <p className="font-medium">Sync Subscription &amp; RADIUS Expiry</p>
+                <p className="text-xs text-muted-foreground">Also updates CustomerSubscription &amp; FreeRADIUS Expiration.</p>
+              </div>
+              <Switch
+                checked={adjustSyncSub}
+                disabled={adjustDatesSaving}
+                onCheckedChange={(checked) => setAdjustSyncSub(Boolean(checked))}
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={adjustDatesSaving}
+              onClick={() => setAdjustDatesOrderTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={adjustDatesSaving || !adjustStartDate || !adjustEndDate}
+              onClick={async () => {
+                if (!adjustDatesOrderTarget) return
+                try {
+                  setAdjustDatesSaving(true)
+                  await apiRequest(`/billing/orders/${adjustDatesOrderTarget.id}/dates`, {
+                    method: "PUT",
+                    body: JSON.stringify({
+                      packageStart: adjustStartDate,
+                      packageEnd: adjustEndDate,
+                      syncSubscription: adjustSyncSub,
+                    }),
+                  })
+                  toast.success(`Order #${adjustDatesOrderTarget.id} dates updated & synced`)
+                  setAdjustDatesOrderTarget(null)
+                  const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                  if (updatedCustomer) setCustomer(updatedCustomer)
+                } catch (err: any) {
+                  toast.error(err?.message || "Failed to update package dates")
+                } finally {
+                  setAdjustDatesSaving(false)
+                }
+              }}
+            >
+              {adjustDatesSaving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
+              Save Dates
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -7200,6 +7383,23 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                 >
                                   <RefreshCw className={`h-3 w-3 mr-1 ${syncingBillingOrderId === order.id ? "animate-spin" : ""}`} />
                                   Sync Billing
+                                </Button>
+                              )}
+                              {!isCancelledOrder && (canPayInvoice || canAdjustInvoice || canCancelInvoice) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 px-2 text-xs border-indigo-600 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
+                                  onClick={() => {
+                                    setAdjustDatesOrderTarget(order)
+                                    setAdjustStartDate(toNepalDateInput(order.packageStart || order.orderDate))
+                                    setAdjustEndDate(toNepalDateInput(order.packageEnd))
+                                    setAdjustSyncSub(true)
+                                  }}
+                                >
+                                  <Calendar className="h-3 w-3 mr-1" />
+                                  Adjust Dates
                                 </Button>
                               )}
                               {!isCancelledOrder && canCancelInvoice && (
