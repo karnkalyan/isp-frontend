@@ -44,6 +44,13 @@ export default function SecureSettingsPage() {
   const [loadingSynced, setLoadingSynced] = useState(false)
   const [selectedOrderIds, setSelectedOrderIds] = useState<number[]>([])
   const [revalidating, setRevalidating] = useState(false)
+  const [resyncProgress, setResyncProgress] = useState<{
+    active: boolean
+    processed: number
+    total: number
+    succeeded: number
+    failed: number
+  } | null>(null)
   const [revalidateResults, setRevalidateResults] = useState<any[] | null>(null)
   const [apiLogsTarget, setApiLogsTarget] = useState<{ orderId: number; label: string } | null>(null)
 
@@ -87,6 +94,72 @@ export default function SecureSettingsPage() {
     } catch (err: any) {
       toast.error(err?.message || "Failed to push invoice update")
     } finally {
+      setRevalidating(false)
+    }
+  }
+
+  const handleResyncAllNepurix = async () => {
+    setRevalidating(true)
+    setRevalidateResults(null)
+    try {
+      const preview = await apiRequest<any>("/secure-settings/accounting/temp-push-all-nepurix", {
+        method: "POST",
+        body: JSON.stringify({
+          dryRun: true,
+          apiPath: apiPath.trim(),
+          method: apiMethod,
+        }),
+      })
+      const total = Number(preview?.total || 0)
+      if (!total) {
+        toast("No synced Nepurix invoices found.")
+        return
+      }
+      if (!window.confirm(`Re-push ALL ${total} already-synced Nepurix invoices via ${apiMethod} ${apiPath}?`)) {
+        return
+      }
+
+      const batchSize = 50
+      let offset = 0
+      let processed = 0
+      let succeeded = 0
+      let failed = 0
+      const allResults: any[] = []
+
+      setResyncProgress({ active: true, processed: 0, total, succeeded: 0, failed: 0 })
+
+      while (offset < total) {
+        const batchRes = await apiRequest<any>("/secure-settings/accounting/temp-push-all-nepurix", {
+          method: "POST",
+          body: JSON.stringify({
+            apiPath: apiPath.trim(),
+            method: apiMethod,
+            limit: batchSize,
+            offset,
+          }),
+        })
+        const batchRows = Array.isArray(batchRes?.results) ? batchRes.results : []
+        processed += batchRows.length
+        succeeded += Number(batchRes?.succeeded || 0)
+        failed += Number(batchRes?.failed || 0)
+        allResults.push(...batchRows)
+        setResyncProgress({ active: true, processed, total, succeeded, failed })
+        // Show failures + latest 100 entries in UI so large runs stay fast
+        const failures = allResults.filter((r) => !r.success)
+        const recent = allResults.slice(-100)
+        const merged = [...failures, ...recent.filter((r) => r.success)].slice(0, 200)
+        setRevalidateResults(merged)
+        if (batchRows.length === 0) break
+        offset += batchSize
+      }
+
+      setResyncProgress({ active: false, processed, total, succeeded, failed })
+      toast.success(`Resync All completed: ${succeeded} succeeded, ${failed} failed out of ${total}`)
+      await fetchSyncedInvoices()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to resync all Nepurix invoices")
+    } finally {
+      setResyncProgress((prev) => (prev ? { ...prev, active: false } : null))
       setRevalidating(false)
     }
   }
@@ -424,6 +497,39 @@ export default function SecureSettingsPage() {
                       Push Update
                     </Button>
                   </div>
+                </div>
+
+                {/* Resync ALL Synced Nepurix Invoices */}
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="text-sm font-semibold">Resync All Synced Nepurix Invoices</div>
+                    <p className="text-xs text-muted-foreground">
+                      Automatically pushes updated items, taxes, Reseller mode, and FinTags in batches of 50 for every invoice that already has a Nepurix ID.
+                    </p>
+                    {resyncProgress && (
+                      <div className="text-xs font-medium text-foreground pt-1">
+                        Progress: {resyncProgress.processed} / {resyncProgress.total} processed
+                        {" · "}
+                        <span className="text-emerald-600">{resyncProgress.succeeded} succeeded</span>
+                        {resyncProgress.failed > 0 && (
+                          <>
+                            {" · "}
+                            <span className="text-rose-600">{resyncProgress.failed} failed</span>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="default"
+                    disabled={revalidating}
+                    onClick={handleResyncAllNepurix}
+                    className="gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    {resyncProgress?.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    {resyncProgress?.active ? `Resyncing (${resyncProgress.processed}/${resyncProgress.total})...` : "Resync All Nepurix Invoices"}
+                  </Button>
                 </div>
 
                 {/* Results Banner */}
