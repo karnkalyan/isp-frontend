@@ -112,7 +112,7 @@ function PrintableInvoice({
         isTaxable: item.isTaxable !== false,
         isTscApplicable: item.isTscApplicable === true,
       }))
-    : [{ itemName: invoice?.packageName || "Internet Package", referenceId: null, itemPrice: Number(invoice?.amount || 0), isTaxable: true, isTscApplicable: invoice?.isTscApplicable || false }]
+    : [{ itemName: "Internet", referenceId: null, itemPrice: Number(invoice?.amount || 0), isTaxable: true, isTscApplicable: invoice?.isTscApplicable || false }]
   
   const itemsSum = items.reduce((sum: number, item: any) => sum + Number(item.itemPrice || 0), 0)
   const invoiceTotalAmount = Number(invoice?.amount || 0)
@@ -297,7 +297,16 @@ function PrintableInvoice({
               const rateVal = Number(item.rate ?? item.preTaxPrice ?? 0)
               const discVal = Number(item.lineDiscount || 0)
               const amountVal = discountTotal > 0 ? Number(item.discountedTotal ?? (rateVal - discVal)) : rateVal
-              const isInternet = !item.referenceId || item.itemName?.toUpperCase().includes('INTERNET');
+              const normPkg = (s?: string) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+              const itemNorm = normPkg(item.itemName)
+              const isPkgNameItem = Boolean(
+                itemNorm && (
+                  (invoice?.packageName && itemNorm === normPkg(invoice.packageName)) ||
+                  (invoice?.planName && itemNorm === normPkg(invoice.planName))
+                )
+              )
+              const isInternet = !item.referenceId || item.itemName?.toUpperCase().includes('INTERNET') || isPkgNameItem;
+              const displayParticulars = isPkgNameItem ? "Internet" : (item.itemName || "Internet");
               const itemDesc = isInternet && invoice?.packageStart && invoice?.packageEnd
                 ? `INTERNET CHARGE FOR ${invoice.planName || invoice.packageName || "Internet"} EFFECTIVE FROM ${invoice.packageStart} TO ${invoice.packageEnd}`
                 : (item.description || item.itemName || "Internet service package");
@@ -306,7 +315,7 @@ function PrintableInvoice({
                 <tr key={item.id || index}>
                   <td className="border-x border-black p-1 align-top">{index + 1}</td>
                   <td className="border-x border-black p-1 align-top"></td>
-                  <td className="border-x border-black p-1 align-top">{item.itemName || invoice?.packageName || "Internet"}</td>
+                  <td className="border-x border-black p-1 align-top">{displayParticulars}</td>
                   <td className="border-x border-black p-1 align-top">{itemDesc}</td>
                   <td className="border-x border-black p-1 align-top">1</td>
                   <td className="border-x border-black p-1 text-right align-top">{rateVal.toFixed(2)}</td>
