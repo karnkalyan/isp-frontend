@@ -33,7 +33,7 @@ export default function SecureSettingsPage() {
   })
 
   // Accounting Revalidate / Push states
-  const [apiPath, setApiPath] = useState("/api/v1/sales-invoices?id={id}")
+  const [apiPath, setApiPath] = useState("/api/v1/update-sales-invoices")
   const [apiMethod, setApiMethod] = useState("PUT")
   const [singleOrderId, setSingleOrderId] = useState("")
   const [singleAccountingId, setSingleAccountingId] = useState("")
@@ -382,7 +382,7 @@ export default function SecureSettingsPage() {
                     <Input
                       value={apiPath}
                       onChange={(e) => setApiPath(e.target.value)}
-                      placeholder="/api/v1/sales-invoices?id={id}"
+                      placeholder="/api/v1/update-sales-invoices"
                       className="font-mono text-xs"
                     />
                   </div>
