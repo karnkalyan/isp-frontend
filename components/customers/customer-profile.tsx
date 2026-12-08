@@ -8714,11 +8714,11 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                 const replyText = String(log.reply || "N/A").trim();
                                 const replyLower = replyText.toLowerCase();
                                 const badgeClass =
-                                  replyLower === "access-accept"
+                                  replyLower === "access-accept" || replyLower === "accounting (active)"
                                     ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
-                                    : replyLower === "access-reject" || replyLower === "expired" || replyLower === "disabled"
+                                    : replyLower === "access-reject" || replyLower === "expired" || replyLower === "disabled" || replyLower === "session ended"
                                       ? "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800 hover:bg-red-100"
-                                      : replyLower === "not dialed" || replyLower === "not provisioned"
+                                      : replyLower === "not dialed" || replyLower === "not provisioned" || replyLower.includes("stale")
                                         ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800 hover:bg-amber-100"
                                         : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
                                 return (
