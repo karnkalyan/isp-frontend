@@ -361,6 +361,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Extend Subscription (Show Extend Button)", perms: ["sub_extend_subscription"] },
       { label: "Add Bonus Days", perms: ["sub_add_bonus_days"] },
       { label: "Set Subscription Expiry Date", perms: ["sub_set_expiry_date"] },
+      { label: "Adjust Package / Invoice Dates", perms: ["sub_adjust_order_dates"] },
       { label: "Hold / Resume Subscription", perms: ["sub_hold_resume"] },
       { label: "Normal Trial Period", perms: ["sub_trial_period"] },
       { label: "* Subscription / Invoice Read Only", perms: ["sub_readonly"], danger: true },

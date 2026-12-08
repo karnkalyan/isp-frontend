@@ -1582,6 +1582,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
+  const canAdjustOrderDates = isAdminUser || hasPermission("sub_adjust_order_dates")
   const canReadServices = isAdminUser || hasPermission("services_read")
 
   // Customer Profile Action Button permissions
@@ -5862,7 +5863,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog
-        open={Boolean(adjustDatesOrderTarget)}
+        open={Boolean(adjustDatesOrderTarget) && canAdjustOrderDates}
         onOpenChange={(open) => {
           if (!open && !adjustDatesSaving) setAdjustDatesOrderTarget(null)
         }}
@@ -7501,7 +7502,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                                   Sync Billing
                                 </Button>
                               )}
-                              {!isCancelledOrder && (canPayInvoice || canAdjustInvoice || canCancelInvoice) && (
+                              {!isCancelledOrder && canAdjustOrderDates && (
                                 <Button
                                   type="button"
                                   size="sm"
