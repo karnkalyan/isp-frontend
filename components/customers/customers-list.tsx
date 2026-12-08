@@ -98,6 +98,8 @@ interface Customer {
     createdAt: string
     updatedAt: string
   }>
+  macAddress?: string | null
+  radiusMacAddress?: string | null
   serviceDetails: Array<{
     id: number
     oltId: number
@@ -946,7 +948,12 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                           </div>
                         </td>
                         <td className="p-4 align-middle font-mono text-xs">
-                          {customer.connectionUsers?.[0]?.username || 'N/A'}
+                          <div>{customer.connectionUsers?.[0]?.username || 'N/A'}</div>
+                          {(customer.macAddress || customer.devices?.[0]?.macAddress) && (
+                            <div className="text-[11px] text-muted-foreground mt-0.5">
+                              MAC: {customer.macAddress || customer.devices?.[0]?.macAddress}
+                            </div>
+                          )}
                         </td>
                         <td className="p-4 align-middle">
                           <div className="text-sm font-medium">

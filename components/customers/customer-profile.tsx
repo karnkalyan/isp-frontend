@@ -72,7 +72,9 @@ import {
   Upload,
   ExternalLink,
   ImageIcon,
-  History
+  History,
+  StickyNote,
+  Pin
 } from "lucide-react"
 import { apiRequest, buildApiAssetUrl, getDynamicBaseUrl } from "@/lib/api"
 import { makeVoipCall } from "@/lib/voip"
@@ -1715,6 +1717,16 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const [adjustSyncSub, setAdjustSyncSub] = useState(true)
   const [adjustDatesSaving, setAdjustDatesSaving] = useState(false)
 
+  // Sticky Notes state
+  const [customerNotes, setCustomerNotes] = useState<any[]>([])
+  const [notesLoading, setNotesLoading] = useState(false)
+  const [noteTitle, setNoteTitle] = useState("")
+  const [noteContent, setNoteContent] = useState("")
+  const [noteColor, setNoteColor] = useState<"yellow" | "amber" | "blue" | "green" | "pink" | "purple">("yellow")
+  const [notePinned, setNotePinned] = useState(false)
+  const [editingNoteId, setEditingNoteId] = useState<number | null>(null)
+  const [savingNote, setSavingNote] = useState(false)
+
   const toNepalDateInput = (val: any): string => {
     if (!val) return ""
     const d = new Date(val)
@@ -2422,6 +2434,16 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     }
   }, [hwProvisionDetails, matchedDeviceForOnt, selectedDiscoveredOnt, findUltimateOltForSplitter, getSplitterPath, splitters, olts, customer, getOntSerialForRegistration])
 
+  const normalizeAutofindOltPort = useCallback((rawInterface: any): string => {
+    const str = String(rawInterface || "").trim()
+    if (!str) return ""
+    const threePart = str.match(/(\d+\/\d+\/\d+)/)
+    if (threePart) return threePart[1]
+    const twoPart = str.match(/(?:GPON|EPON)?\s*(\d+\/\d+)/i)
+    if (twoPart) return `0/${twoPart[1]}`
+    return ""
+  }, [])
+
   const handleSelectDiscoveredOnt = useCallback((ontId: string, customOntList?: any[]) => {
     const list = customOntList || discoveredOnts
     const ont = list.find(o => o.ont_id_details === ontId)
@@ -2430,6 +2452,13 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     if (!ont) {
       setMatchedDeviceForOnt(null)
       return
+    }
+
+    if (!hwProvisionDetails.useSplitter) {
+      const resolvedPort = normalizeAutofindOltPort(ont.interface || ont.fsp)
+      if (resolvedPort && resolvedPort !== hwProvisionDetails.oltPort) {
+        setHwProvisionDetails(prev => ({ ...prev, oltPort: resolvedPort }))
+      }
     }
 
     const availableDevices = hwDevices.length > 0 ? hwDevices : (customer?.devices || [])
@@ -2532,7 +2561,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     // No match found
     setMatchedDeviceForOnt(null)
     toast.error("No matching device found for selected ONT")
-  }, [hwDevices, customer, hwProvisionDetails.splitterId, splitters, findUltimateOltForSplitter, discoveredOnts, convertToPonHex, hardwareDialogMode, toast])
+  }, [hwDevices, customer, hwProvisionDetails.splitterId, hwProvisionDetails.useSplitter, hwProvisionDetails.oltPort, splitters, findUltimateOltForSplitter, discoveredOnts, convertToPonHex, hardwareDialogMode, normalizeAutofindOltPort, toast])
 
   const handleAutoFindOnt = useCallback(async () => {
     const selectedSplitter = hwProvisionDetails.splitterId ? splitters.find(s => s.id.toString() === hwProvisionDetails.splitterId.toString()) : null
@@ -2557,7 +2586,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           autofindParams = parts
         }
       }
-    } else if (hwProvisionDetails.oltPort) {
+    } else if (hwProvisionDetails.oltPort && hwProvisionDetails.oltPort.trim()) {
       const parts = hwProvisionDetails.oltPort.split('/').map(Number)
       if (parts.length !== 3 || parts.some(isNaN)) {
         toast.error("OLT port must be in format frame/slot/port (e.g., 0/0/1)")
@@ -2585,7 +2614,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       if (response?.success && response.data) {
         setDiscoveredOnts(response.data)
         if (response.data.length === 0) {
-          setAutoFindError("No unconfigured ONTs found on this PON port.")
+          setAutoFindError("No unconfigured ONTs found on this OLT/port.")
         } else if (response.data.length === 1) {
           // If only 1 discovered ONT, automatically match/select it
           handleSelectDiscoveredOnt(response.data[0].ont_id_details, response.data)
@@ -2870,6 +2899,92 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const params = useParams()
   const router = useRouter()
   const customerId = customerIdProp || (params.id as string)
+
+  const fetchCustomerNotes = useCallback(async () => {
+    if (!customerId) return
+    setNotesLoading(true)
+    try {
+      const res = await apiRequest<any>(`/customer/${customerId}/notes`, { suppressToast: true })
+      setCustomerNotes(Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []))
+    } catch {
+      setCustomerNotes([])
+    } finally {
+      setNotesLoading(false)
+    }
+  }, [customerId])
+
+  useEffect(() => {
+    fetchCustomerNotes()
+  }, [fetchCustomerNotes])
+
+  const handleSaveCustomerNote = async () => {
+    if (!noteContent.trim() || !customerId) return
+    try {
+      setSavingNote(true)
+      if (editingNoteId) {
+        await apiRequest(`/customer/${customerId}/notes/${editingNoteId}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            title: noteTitle.trim() || null,
+            content: noteContent.trim(),
+            color: noteColor,
+            isPinned: notePinned,
+          }),
+        })
+        toast.success("Sticky note updated")
+      } else {
+        await apiRequest(`/customer/${customerId}/notes`, {
+          method: "POST",
+          body: JSON.stringify({
+            title: noteTitle.trim() || null,
+            content: noteContent.trim(),
+            color: noteColor,
+            isPinned: notePinned,
+          }),
+        })
+        toast.success("Sticky note added")
+      }
+      setNoteTitle("")
+      setNoteContent("")
+      setNoteColor("yellow")
+      setNotePinned(false)
+      setEditingNoteId(null)
+      await fetchCustomerNotes()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save sticky note")
+    } finally {
+      setSavingNote(false)
+    }
+  }
+
+  const handleToggleCustomerNotePin = async (note: any) => {
+    try {
+      await apiRequest(`/customer/${customerId}/notes/${note.id}`, {
+        method: "PUT",
+        body: JSON.stringify({ isPinned: !note.isPinned }),
+      })
+      await fetchCustomerNotes()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update pin")
+    }
+  }
+
+  const handleDeleteCustomerNote = async (noteId: number) => {
+    try {
+      await apiRequest(`/customer/${customerId}/notes/${noteId}`, { method: "DELETE" })
+      toast.success("Sticky note removed")
+      if (editingNoteId === noteId) {
+        setEditingNoteId(null)
+        setNoteTitle("")
+        setNoteContent("")
+        setNoteColor("yellow")
+        setNotePinned(false)
+      }
+      await fetchCustomerNotes()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to delete sticky note")
+    }
+  }
 
   const [networkSettings, setNetworkSettings] = useState({
     dnd: false,
@@ -6209,6 +6324,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           {canSeeTabRadius && <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>}
           {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
           {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
+          <TabsTrigger value="notes" className="flex-1 flex-shrink-0"><StickyNote className="mr-2 h-4 w-4" />Notes{customerNotes.length > 0 ? ` (${customerNotes.length})` : ""}</TabsTrigger>
           {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
           <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>
         </TabsList>
@@ -7878,14 +7994,18 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           </div>
                         )}
 
-                        {hwProvisionDetails.useDirectOLT && hwProvisionDetails.oltPort && (
+                        {hwProvisionDetails.useDirectOLT && hwProvisionDetails.oltPort ? (
                           <div className="text-xs text-muted-foreground">
                             Using entered OLT port:{' '}
                             <code className="bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded font-mono">
                               {hwProvisionDetails.oltPort}
                             </code>
                           </div>
-                        )}
+                        ) : hwProvisionDetails.useDirectOLT && !hwProvisionDetails.useSplitter ? (
+                          <div className="text-xs text-muted-foreground">
+                            No OLT port specified — Autofind will scan all service boards/ports and auto-fill standard f/s/p when an ONT is selected.
+                          </div>
+                        ) : null}
 
                         {autoFindError && (
                           <Alert variant="destructive" className="py-2.5">
@@ -9018,6 +9138,170 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                         </div>
                       </div>
                     );
+                  })}
+                </div>
+              )}
+            </div>
+          </CardContainer>
+        </TabsContent>
+
+        <TabsContent value="notes" className="space-y-4">
+          <CardContainer title="Sticky Notes" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+            <div className="space-y-6">
+              <div className="rounded-xl border border-amber-200/70 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-950/15 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 font-semibold text-sm">
+                    <StickyNote className="h-4 w-4 text-amber-600" />
+                    {editingNoteId ? "Edit Sticky Note" : "Add New Sticky Note"}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {(["yellow", "amber", "blue", "green", "pink", "purple"] as const).map((clr) => {
+                      const dotClasses: Record<string, string> = {
+                        yellow: "bg-yellow-300 border-yellow-500",
+                        amber: "bg-amber-300 border-amber-500",
+                        blue: "bg-sky-300 border-sky-500",
+                        green: "bg-emerald-300 border-emerald-500",
+                        pink: "bg-rose-300 border-rose-500",
+                        purple: "bg-violet-300 border-violet-500",
+                      }
+                      return (
+                        <button
+                          key={clr}
+                          type="button"
+                          onClick={() => setNoteColor(clr)}
+                          className={`h-5 w-5 rounded-full border-2 transition-transform ${dotClasses[clr]} ${noteColor === clr ? "scale-125 ring-2 ring-offset-1 ring-slate-600" : "opacity-70 hover:opacity-100"}`}
+                          title={`Color: ${clr}`}
+                        />
+                      )
+                    })}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={notePinned ? "default" : "outline"}
+                      className="ml-2 h-7 px-2 text-xs"
+                      onClick={() => setNotePinned(p => !p)}
+                    >
+                      <Pin className="h-3.5 w-3.5 mr-1" />
+                      {notePinned ? "Pinned" : "Pin"}
+                    </Button>
+                  </div>
+                </div>
+
+                <Input
+                  placeholder="Optional title (e.g. Call back at 4 PM, ONT location on roof...)"
+                  value={noteTitle}
+                  onChange={(e) => setNoteTitle(e.target.value)}
+                  disabled={savingNote}
+                />
+                <Textarea
+                  placeholder="Write a sticky note for this customer..."
+                  rows={3}
+                  value={noteContent}
+                  onChange={(e) => setNoteContent(e.target.value)}
+                  disabled={savingNote}
+                />
+                <div className="flex justify-end gap-2">
+                  {editingNoteId && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={savingNote}
+                      onClick={() => {
+                        setEditingNoteId(null)
+                        setNoteTitle("")
+                        setNoteContent("")
+                        setNoteColor("yellow")
+                        setNotePinned(false)
+                      }}
+                    >
+                      Cancel Edit
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingNote || !noteContent.trim()}
+                    onClick={handleSaveCustomerNote}
+                  >
+                    {savingNote ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Plus className="h-4 w-4 mr-1.5" />}
+                    {editingNoteId ? "Update Note" : "Add Sticky Note"}
+                  </Button>
+                </div>
+              </div>
+
+              {notesLoading ? (
+                <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  Loading sticky notes...
+                </div>
+              ) : customerNotes.length === 0 ? (
+                <div className="text-center py-10 text-sm text-muted-foreground border border-dashed rounded-lg">
+                  No sticky notes yet. Add a note above to keep quick reminders on this customer profile.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {customerNotes.map((note: any) => {
+                    const cardTheme: Record<string, string> = {
+                      yellow: "bg-yellow-100/90 border-yellow-300 text-yellow-950 dark:bg-yellow-900/30 dark:border-yellow-700/60 dark:text-yellow-100",
+                      amber: "bg-amber-100/90 border-amber-300 text-amber-950 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-100",
+                      blue: "bg-sky-100/90 border-sky-300 text-sky-950 dark:bg-sky-900/30 dark:border-sky-700/60 dark:text-sky-100",
+                      green: "bg-emerald-100/90 border-emerald-300 text-emerald-950 dark:bg-emerald-900/30 dark:border-emerald-700/60 dark:text-emerald-100",
+                      pink: "bg-rose-100/90 border-rose-300 text-rose-950 dark:bg-rose-900/30 dark:border-rose-700/60 dark:text-rose-100",
+                      purple: "bg-violet-100/90 border-violet-300 text-violet-950 dark:bg-violet-900/30 dark:border-violet-700/60 dark:text-violet-100",
+                    }
+                    const theme = cardTheme[note.color] || cardTheme.yellow
+                    return (
+                      <div
+                        key={note.id}
+                        className={`relative rounded-xl border-2 p-4 shadow-sm flex flex-col justify-between gap-3 transition-shadow hover:shadow-md ${theme}`}
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2 mb-1.5">
+                            <h4 className="font-semibold text-sm leading-snug break-words">
+                              {note.title || "Sticky Note"}
+                            </h4>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleCustomerNotePin(note)}
+                                className={`p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${note.isPinned ? "text-amber-700 dark:text-amber-300" : "opacity-50"}`}
+                                title={note.isPinned ? "Unpin" : "Pin to top"}
+                              >
+                                <Pin className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingNoteId(note.id)
+                                  setNoteTitle(note.title || "")
+                                  setNoteContent(note.content || "")
+                                  setNoteColor(note.color || "yellow")
+                                  setNotePinned(Boolean(note.isPinned))
+                                }}
+                                className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 opacity-75 hover:opacity-100"
+                                title="Edit note"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCustomerNote(note.id)}
+                                className="p-1 rounded hover:bg-red-500/20 text-red-700 dark:text-red-300"
+                                title="Delete note"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-sm whitespace-pre-wrap break-words opacity-90">{note.content}</p>
+                        </div>
+                        <div className="pt-2 border-t border-black/10 dark:border-white/10 flex items-center justify-between text-[11px] opacity-75">
+                          <span>{note.createdBy?.name || note.createdBy?.email || "Staff"}</span>
+                          <span>{note.updatedAt ? new Date(note.updatedAt).toLocaleString() : ""}</span>
+                        </div>
+                      </div>
+                    )
                   })}
                 </div>
               )}

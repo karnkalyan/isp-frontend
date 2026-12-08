@@ -130,8 +130,8 @@ interface Ticket {
     phoneNumber?: string;
     address?: string;
   }
-  assignedTo?: { id: number; name: string; email: string }
-  createdBy?: { id: number; name: string; email: string }
+  assignedTo?: { id: number; name: string; email: string; role?: { name: string } | null }
+  createdBy?: { id: number; name: string; email: string; role?: { name: string } | null; branch?: { id: number; name: string } | null }
   branch?: { id: number; name: string }
   _count?: { comments: number }
   comments?: any[]
@@ -363,11 +363,14 @@ function TicketsContent() {
           return
         }
 
-        const branchMatched = nonCustomerUsers.filter((u: any) =>
-          Number(u.branchId) === parsedBranchId ||
-          Number(u.branch?.id) === parsedBranchId ||
-          u.userBranches?.some((ub: any) => Number(ub.branchId ?? ub.branch?.id) === parsedBranchId)
-        )
+        const branchMatched = nonCustomerUsers.filter((u: any) => {
+          const uRole = String(u.role?.name || "").trim().toLowerCase()
+          const isGlobalStaff = uRole.startsWith("global") || ["administrator", "admin", "super admin", "isp admin"].includes(uRole)
+          return isGlobalStaff ||
+            Number(u.branchId) === parsedBranchId ||
+            Number(u.branch?.id) === parsedBranchId ||
+            u.userBranches?.some((ub: any) => Number(ub.branchId ?? ub.branch?.id) === parsedBranchId)
+        })
         setAssignableUsers(branchMatched.length > 0 ? branchMatched : nonCustomerUsers)
       } catch (error) {
         console.error("Failed to fetch assignable users", error)
@@ -1323,6 +1326,10 @@ function TicketsContent() {
                             <td className="p-4">
                               <div className="font-medium">{t.assignedTo?.name || "Unassigned"}</div>
                               <div className="text-xs text-muted-foreground">{departments.find(d => d.id === t.departmentId)?.name || "General"}</div>
+                              <div className="text-[11px] text-muted-foreground mt-0.5">
+                                Created by: <span className="font-medium text-foreground/80">{t.createdBy?.name || "System"}</span>
+                                {t.createdBy?.role?.name ? ` (${t.createdBy.role.name})` : ""}
+                              </div>
                             </td>
                             <td className="p-4 max-w-[200px]">
                               <div className="text-xs uppercase font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 px-1 py-0.5 rounded w-max">{typeName}</div>
@@ -1591,6 +1598,11 @@ function TicketsContent() {
                           placeholder="Search staff..."
                           className="w-full"
                         />
+                        <div className="text-muted-foreground">Created By:</div>
+                        <div>
+                          <span className="font-medium">{selectedTicket.createdBy?.name || "System"}</span>
+                          {selectedTicket.createdBy?.role?.name ? <span className="text-xs text-muted-foreground ml-1">({selectedTicket.createdBy.role.name})</span> : null}
+                        </div>
                         <div className="text-muted-foreground">Created:</div>
                         <div>{new Date(selectedTicket.createdAt).toLocaleString()}</div>
                         <div className="text-muted-foreground">SLA:</div>

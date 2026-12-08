@@ -285,7 +285,7 @@ export function CustomerFilters({
           <div className="relative w-full xl:min-w-[260px] xl:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search by name, ID, phone, email, username..."
+              placeholder="Search by name, ID, phone, email, username, MAC..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-9 pr-8 bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white"

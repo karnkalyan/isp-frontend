@@ -2485,6 +2485,16 @@ export function AddCustomerForm() {
     })
   }, [])
 
+  const normalizeAutofindOltPort = useCallback((rawInterface: any): string => {
+    const str = String(rawInterface || "").trim()
+    if (!str) return ""
+    const threePart = str.match(/(\d+\/\d+\/\d+)/)
+    if (threePart) return threePart[1]
+    const twoPart = str.match(/(?:GPON|EPON)?\s*(\d+\/\d+)/i)
+    if (twoPart) return `0/${twoPart[1]}`
+    return ""
+  }, [])
+
   // ========== Autofind ONT Function ==========
   const handleAutoFindOnt = useCallback(async () => {
     if (!provisionDetails.oltId) {
@@ -2503,7 +2513,7 @@ export function AddCustomerForm() {
           autofindParams = parts;
         }
       }
-    } else if (provisionDetails.oltPort) {
+    } else if (provisionDetails.oltPort && provisionDetails.oltPort.trim()) {
       const parts = provisionDetails.oltPort.split('/').map(Number);
       if (parts.length !== 3 || parts.some(isNaN)) {
         toast.error("OLT port must be in format frame/slot/port (e.g., 0/0/1)");
@@ -2530,11 +2540,14 @@ export function AddCustomerForm() {
 
       if (response.success && response.data) {
         setDiscoveredOnts(response.data);
+        if (Array.isArray(response.data) && response.data.length === 0) {
+          setAutoFindError("No unconfigured ONTs found on this OLT/port.");
+        }
       } else {
         setAutoFindError(response.error || "Failed to discover ONTs");
       }
-    } catch (error) {
-      setAutoFindError("Error during autofind");
+    } catch (error: any) {
+      setAutoFindError(error?.message || "Error during autofind");
     } finally {
       setIsAutoFinding(false);
     }
@@ -2565,7 +2578,7 @@ export function AddCustomerForm() {
     return clean
   }, [])
 
-  // When user selects a discovered ONT from dropdown, check for match
+  // When user selects a discovered ONT from dropdown, check for match & auto-fill standard f/s/p port on Direct OLT
   const handleSelectDiscoveredOnt = useCallback((ontId: string) => {
     const ont = discoveredOnts.find(o => o.ont_id_details === ontId)
     setSelectedDiscoveredOnt(ont)
@@ -2573,6 +2586,13 @@ export function AddCustomerForm() {
     if (!ont) {
       setMatchedDeviceForOnt(null)
       return
+    }
+
+    if (!provisionDetails.useSplitter) {
+      const resolvedPort = normalizeAutofindOltPort(ont.interface || ont.fsp)
+      if (resolvedPort && resolvedPort !== provisionDetails.oltPort) {
+        handleProvisionChange("oltPort", resolvedPort)
+      }
     }
 
     if (!devices.length) {
@@ -2635,7 +2655,7 @@ export function AddCustomerForm() {
     // No match found
     setMatchedDeviceForOnt(null)
     toast.error("No matching device found")
-  }, [devices, provisionDetails.splitterId, splitters, findUltimateOltForSplitter, discoveredOnts, convertToPonHex])
+  }, [devices, provisionDetails.splitterId, provisionDetails.useSplitter, provisionDetails.oltPort, splitters, findUltimateOltForSplitter, discoveredOnts, convertToPonHex, normalizeAutofindOltPort, handleProvisionChange])
 
   // Helper to get serial for OLT registration
   const getOntSerialForRegistration = useCallback((device: CustomerDevice, isEpon: boolean, selectedOnt?: any): string => {
@@ -4980,14 +5000,18 @@ export function AddCustomerForm() {
                             </div>
                           )}
 
-                          {provisionDetails.useDirectOLT && provisionDetails.oltPort && (
+                          {provisionDetails.useDirectOLT && provisionDetails.oltPort ? (
                             <div className="text-sm text-muted-foreground">
                               Using entered OLT port:{' '}
                               <code className="bg-gray-100 px-1 py-0.5 rounded">
                                 {provisionDetails.oltPort}
                               </code>
                             </div>
-                          )}
+                          ) : provisionDetails.useDirectOLT && !provisionDetails.useSplitter ? (
+                            <div className="text-xs text-muted-foreground">
+                              No OLT port specified — Autofind will scan all service boards/ports and auto-fill standard f/s/p when an ONT is selected.
+                            </div>
+                          ) : null}
 
                           {autoFindError && (
                             <Alert variant="destructive">

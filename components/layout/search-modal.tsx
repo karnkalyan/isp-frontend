@@ -75,12 +75,14 @@ export function SearchModal({ open, onOpenChange, initialQuery = "" }: SearchMod
         const username = c.connectionUsers?.[0]?.username || c.username || ""
         const initials = `${firstName[0] || ""}${lastName[0] || ""}`.toUpperCase() || fullName.slice(0, 2).toUpperCase()
         const st = String(c.status || "").toLowerCase()
+        const mac = c.macAddress || c.devices?.[0]?.macAddress || ""
         return {
           id: `customer-${c.id}`,
           title: fullName,
           description: [
             c.customerUniqueId ? `ID: ${c.customerUniqueId}` : null,
             username ? `@${username}` : null,
+            mac ? `MAC: ${mac}` : null,
             c.phoneNumber || "No phone",
             c.email || null,
             c.status ? `Status: ${c.status}` : null,
@@ -208,7 +210,7 @@ export function SearchModal({ open, onOpenChange, initialQuery = "" }: SearchMod
             <div className="relative w-full">
               <CommandInput
                 ref={inputRef}
-                placeholder="Search customers or leads by name, username, email or phone..."
+                placeholder="Search customers or leads by name, username, email, phone or MAC..."
                 className="flex h-10 w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50 border-none"
                 value={query}
                 onValueChange={handleQueryChange}
