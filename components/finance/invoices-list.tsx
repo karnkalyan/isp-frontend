@@ -613,6 +613,7 @@ export function InvoicesList({
   const [newPaymentMethodId, setNewPaymentMethodId] = useState("")
   const [dialogView, setDialogView] = useState<"invoice" | "receipt">("invoice")
   const [accountingSyncingId, setAccountingSyncingId] = useState<number | null>(null)
+  const [accountingRepushingId, setAccountingRepushingId] = useState<number | null>(null)
   const [billingSyncingId, setBillingSyncingId] = useState<number | null>(null)
   const [creditMarkingId, setCreditMarkingId] = useState<number | null>(null)
 
@@ -730,6 +731,36 @@ export function InvoicesList({
       toast.error(error.message || "Failed to send invoice to accounting", { id: "accounting-sync" })
     } finally {
       setAccountingSyncingId(null)
+    }
+  }
+
+  const handleRepushToAccounting = async (invoice: any) => {
+    if (!invoice?.id || !invoice?.accountingInvoiceId) return
+    try {
+      setAccountingRepushingId(invoice.id)
+      toast.loading("Updating synced invoice in accounting...", { id: "accounting-repush" })
+      const res = await apiRequest<{ success?: boolean; results?: Array<{ success?: boolean; error?: string }> }>(
+        "/secure-settings/accounting/revalidate",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            orderId: invoice.id,
+            accountingInvoiceId: invoice.accountingInvoiceId,
+            apiPath: "/api/v1/update-sales-invoices",
+            method: "POST"
+          })
+        }
+      )
+      const firstResult = res?.results?.[0]
+      if (firstResult && firstResult.success === false) {
+        throw new Error(firstResult.error || "Failed to update accounting invoice")
+      }
+      toast.success(`Updated Accounting #${invoice.accountingInvoiceId}`, { id: "accounting-repush" })
+      await fetchInvoices()
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to update invoice in accounting", { id: "accounting-repush" })
+    } finally {
+      setAccountingRepushingId(null)
     }
   }
 
@@ -1160,6 +1191,15 @@ export function InvoicesList({
                             {canViewAccountingUrl && invoice.accountingInvoiceId && invoice.accountingProvider === "NEPURIX" && invoice.accountingInvoiceUrl && (
                               <DropdownMenuItem className="cursor-pointer text-purple-600 focus:text-purple-600" onClick={() => window.open(invoice.accountingInvoiceUrl, "_blank")}>
                                 Print Nepurix Invoice
+                              </DropdownMenuItem>
+                            )}
+                            {isAdminUser && invoice.accountingInvoiceId && (
+                              <DropdownMenuItem
+                                className="cursor-pointer text-indigo-600 focus:text-indigo-600"
+                                disabled={accountingRepushingId === invoice.id}
+                                onClick={() => handleRepushToAccounting(invoice)}
+                              >
+                                {accountingRepushingId === invoice.id ? "Updating Accounting..." : "Update / Re-Push to Accounting"}
                               </DropdownMenuItem>
                             )}
                             {!invoice.accountingInvoiceId && !invoice.isTrialInvoice && Number(invoice.amount) > 0 && (
