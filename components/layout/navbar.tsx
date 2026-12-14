@@ -35,12 +35,12 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [inquiryDialogOpen, setInquiryDialogOpen] = useState(false);
   const [walletQrOpen, setWalletQrOpen] = useState(false);
-  const nepalPayStatus = useNepalPayStatus();
+  const { user } = useAuth();
+  const nepalPayStatus = useNepalPayStatus(user?.branchId ?? null);
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
   const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk" | null>(null);
   const activeAsteriskCallIdsRef = useRef<Set<string>>(new Set());
-  const { user } = useAuth();
   const { on } = useWebSocket();
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
   const normalizedRole = String(roleName || "").toLowerCase();

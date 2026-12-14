@@ -22,7 +22,7 @@ export interface NepalPayStatusData {
   loading: boolean;
 }
 
-export function useNepalPayStatus(): NepalPayStatusData {
+export function useNepalPayStatus(branchScopeKey?: number | string | null): NepalPayStatusData {
   const [status, setStatus] = useState<NepalPayStatusData>({
     enabled: false,
     configured: false,
@@ -59,7 +59,7 @@ export function useNepalPayStatus(): NepalPayStatusData {
     return () => {
       active = false;
     };
-  }, []);
+  }, [branchScopeKey]);
 
   return status;
 }
