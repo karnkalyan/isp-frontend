@@ -1,16 +1,18 @@
 "use client"
 
 import { useEffect, useMemo } from "react"
-import { useRouter } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useAuth } from "@/contexts/AuthContext"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { BranchSettings } from "@/components/branch/branch-settings"
 import { Building } from "lucide-react"
 import { PageHeader } from "@/components/ui/page-header"
 
-export default function BranchSettingsPage({ params }: { params: { id: string } }) {
+export default function BranchSettingsPage() {
+  const routeParams = useParams()
   const router = useRouter()
   const { user, loading } = useAuth()
+  const branchId = Number(routeParams?.id)
 
   const isGlobal = useMemo(() => {
     if (!user) return false
@@ -43,10 +45,14 @@ export default function BranchSettingsPage({ params }: { params: { id: string } 
           breadcrumbs={[
             { label: "Dashboard", href: "/" },
             { label: "Branches", href: "/branch" },
-            { label: "Settings", href: `/branch/${params.id}/settings` },
+            { label: "Settings", href: `/branch/${branchId || ""}/settings` },
           ]}
         />
-        <BranchSettings branchId={parseInt(params.id)} />
+        {branchId && !Number.isNaN(branchId) ? (
+          <BranchSettings branchId={branchId} />
+        ) : (
+          <div className="text-sm text-muted-foreground">Invalid branch ID.</div>
+        )}
       </div>
     </DashboardLayout>
   )

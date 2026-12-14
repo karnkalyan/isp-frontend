@@ -17,19 +17,22 @@ export function BranchSwitcher({ className }: { className?: string }) {
   const { branches, selectedBranchId, setSelectedBranchId, loading } = useBranch();
   const { user } = useAuth();
 
-  // Admin / HQ / Global roles see ALL data — no branch switching needed
+  // Admin / Global roles see ALL data — no branch switching needed
   const roleName = (user?.role?.name || '').toLowerCase();
-  const isGlobalRole = roleName === 'administrator' || 
-                       roleName === 'global manager' || 
+  const isGlobalRole = roleName === 'administrator' ||
+                       roleName === 'admin' ||
+                       roleName === 'super admin' ||
+                       roleName === 'superadmin' ||
+                       roleName === 'isp_admin' ||
+                       roleName === 'isp admin' ||
+                       roleName === 'global manager' ||
+                       roleName === 'global admin' ||
                        roleName.startsWith('global ');
-
-  // HQ users: they have a branch assigned AND that branch has no parent (root/HQ branch)
-  const isHQUser = !!user?.branchId && !user?.branch?.parentId;
 
   if (loading) return <div className="h-9 w-32 animate-pulse bg-muted rounded-md" />;
   
-  // Hide switcher for global/admin roles AND HQ users (they see everything)
-  if (isGlobalRole || isHQUser) return null;
+  // Hide switcher for global/admin roles (they see everything)
+  if (isGlobalRole) return null;
   
   // Hide switcher if user has only 1 or fewer branches
   if (branches.length <= 1) return null;

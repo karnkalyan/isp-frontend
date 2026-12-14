@@ -1566,17 +1566,6 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     hasPermission("finance_discount_up_to_80") ||
     hasPermission("finance_discount_up_to_90") ||
     hasPermission("finance_discount_100_no_invoice")
-  const maxAllowedDiscountPct = useMemo(() => {
-    if (isAdminUser) return 100
-    if (hasPermission("finance_discount_100_no_invoice")) return 100
-    if (hasPermission("finance_discount_up_to_90")) return 90
-    if (hasPermission("finance_discount_up_to_80")) return 80
-    if (hasPermission("finance_discount_up_to_70")) return 70
-    if (hasPermission("finance_discount_up_to_60")) return 60
-    if (hasPermission("finance_discount_up_to_50")) return 50
-    if (hasPermission("finance_enable_discount_in_invoice")) return 49.99
-    return 0
-  }, [isAdminUser, hasPermission])
   const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
@@ -1644,6 +1633,28 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const isFieldStaff = roleName.includes("field staff") || roleName.includes("field_staff")
   const [activeTab, setActiveTab] = useState("overview")
   const [customer, setCustomer] = useState<Customer | null>(null)
+  const maxAllowedDiscountPct = useMemo(() => {
+    let roleCap = 0
+    if (isAdminUser) roleCap = 100
+    else if (hasPermission("finance_discount_100_no_invoice")) roleCap = 100
+    else if (hasPermission("finance_discount_up_to_90")) roleCap = 90
+    else if (hasPermission("finance_discount_up_to_80")) roleCap = 80
+    else if (hasPermission("finance_discount_up_to_70")) roleCap = 70
+    else if (hasPermission("finance_discount_up_to_60")) roleCap = 60
+    else if (hasPermission("finance_discount_up_to_50")) roleCap = 50
+    else if (hasPermission("finance_enable_discount_in_invoice")) roleCap = 49.99
+
+    const subBranchObj = (customer as any)?.subBranch
+    const branchObj = (customer as any)?.branch
+    const pctLimitBranch =
+      (subBranchObj?.commissionLimitEnabled ? subBranchObj : null) ||
+      (branchObj?.commissionLimitEnabled ? branchObj : null) ||
+      (subBranchObj?.parent?.commissionLimitEnabled ? subBranchObj.parent : null)
+    if (pctLimitBranch && String(pctLimitBranch.commissionType || "PERCENTAGE").toUpperCase() === "PERCENTAGE") {
+      return Math.min(roleCap, Math.max(0, Number(pctLimitBranch.commissionValue || 0)))
+    }
+    return roleCap
+  }, [isAdminUser, hasPermission, customer])
   const [billingTscPercentage, setBillingTscPercentage] = useState(10)
 
   const [auditLogs, setAuditLogs] = useState<any[]>([])
