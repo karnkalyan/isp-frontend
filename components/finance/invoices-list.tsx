@@ -50,6 +50,10 @@ const getDisplayPaymentMethod = (pm: string): string => {
   }
   const cleaned = raw.toUpperCase()
   if (cleaned === "CREDIT") return "Credit"
+  if (cleaned.includes("FONEPAY")) return "Fonepay"
+  if (cleaned.includes("NEPALPAY")) return "NepalPay"
+  if (cleaned.includes("CONNECTIPS")) return "ConnectIPS"
+  if (cleaned.includes("IMEPAY") || cleaned.includes("IME_PAY")) return "IME Pay"
   if (cleaned.includes("ESEWA")) return "eSewa"
   if (cleaned.includes("KHALTI")) return "Khalti"
   if (cleaned.includes("EPAY")) return "ePay"
