@@ -459,7 +459,18 @@ function PrintableReceipt({
   )
 }
 
-export function InvoicesList() {
+export function InvoicesList({
+  externalFilters,
+  onExternalFiltersChange,
+}: {
+  externalFilters?: {
+    search?: string
+    status?: string
+    startDate?: string
+    endDate?: string
+  }
+  onExternalFiltersChange?: (patch: { search?: string; status?: string }) => void
+} = {}) {
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
@@ -555,10 +566,28 @@ export function InvoicesList() {
       })
     return () => { alive = false }
   }, [cancelTargetInvoice?.id])
-  const [search, setSearch] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
-  const [status, setStatus] = useState("all")
+  const [search, setSearch] = useState(externalFilters?.search ?? "")
+  const [debouncedSearch, setDebouncedSearch] = useState(externalFilters?.search ?? "")
+  const [status, setStatus] = useState(externalFilters?.status ?? "all")
   const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    if (externalFilters?.search !== undefined && externalFilters.search !== search) {
+      setSearch(externalFilters.search)
+      setPage(1)
+    }
+  }, [externalFilters?.search])
+
+  useEffect(() => {
+    if (externalFilters?.status !== undefined && externalFilters.status !== status) {
+      setStatus(externalFilters.status)
+      setPage(1)
+    }
+  }, [externalFilters?.status])
+
+  useEffect(() => {
+    setPage(1)
+  }, [externalFilters?.startDate, externalFilters?.endDate])
   const [totalPages, setTotalPages] = useState(1)
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null)
   const [paymentInvoice, setPaymentInvoice] = useState<any>(null)
@@ -593,6 +622,8 @@ export function InvoicesList() {
       let url = `/billing/invoices?page=${page}&limit=10`
       if (debouncedSearch.trim()) url += `&search=${encodeURIComponent(debouncedSearch.trim())}`
       if (status !== "all") url += `&status=${status}`
+      if (externalFilters?.startDate) url += `&startDate=${encodeURIComponent(externalFilters.startDate)}`
+      if (externalFilters?.endDate) url += `&endDate=${encodeURIComponent(externalFilters.endDate)}`
       
       const res = await apiRequest(url)
       if (res.success) {
@@ -605,7 +636,7 @@ export function InvoicesList() {
     } finally {
       setLoading(false)
     }
-  }, [page, debouncedSearch, status])
+  }, [page, debouncedSearch, status, externalFilters?.startDate, externalFilters?.endDate])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 350)
@@ -978,13 +1009,25 @@ export function InvoicesList() {
           <Input
             placeholder="Search by invoice number or name..."
             value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            onChange={(e) => {
+              const val = e.target.value
+              setSearch(val)
+              setPage(1)
+              onExternalFiltersChange?.({ search: val })
+            }}
             className="rounded-lg border-slate-300 bg-white pl-9 text-slate-900 placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500"
           />
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         </div>
         <div className="flex gap-2 items-center w-full md:w-auto">
-          <Select value={status} onValueChange={(val) => { setStatus(val); setPage(1); }}>
+          <Select
+            value={status}
+            onValueChange={(val) => {
+              setStatus(val)
+              setPage(1)
+              onExternalFiltersChange?.({ status: val })
+            }}
+          >
             <SelectTrigger className="w-full border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 md:w-40">
               <SelectValue placeholder="Filter by status" />
             </SelectTrigger>
