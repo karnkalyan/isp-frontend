@@ -1310,8 +1310,13 @@ function TicketsContent() {
                               <Link href={`/tickets/${t.id}`} className="text-primary hover:underline">{t.ticketNumber}</Link>
                             </td>
                             <td className="p-4">
-                              <div className="font-semibold text-slate-700 dark:text-slate-300">{new Date(t.createdAt).toLocaleDateString()}</div>
-                              <div className="text-xs text-muted-foreground">{t.branch?.name || "Global / Main"}</div>
+                              <div className="font-semibold text-slate-700 dark:text-slate-300">
+                                Created: {new Date(t.createdAt).toLocaleString()}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                Updated: {new Date(t.updatedAt).toLocaleString()}
+                              </div>
+                              <div className="text-xs text-muted-foreground mt-0.5">{t.branch?.name || "Global / Main"}</div>
                             </td>
                             <td className="p-4">
                               {t.subject && t.subject.type !== "GUEST" ? (
@@ -1499,7 +1504,10 @@ function TicketsContent() {
                             <Badge className={`${getStatusColor(ticket.status)} text-[10px] px-2 py-0.5 font-semibold`}>{ticket.status.replace("_", " ")}</Badge>
                             {ticket.ticketTypeId && <Badge variant="outline" className="text-[10px] px-2 py-0.5">{ticketTypes.find(type => type.id === ticket.ticketTypeId)?.name || "Other"}</Badge>}
                           </div>
-                          <span className="text-[11px] font-mono text-muted-foreground shrink-0">{new Date(ticket.createdAt).toLocaleDateString()}</span>
+                          <div className="text-[11px] font-mono text-muted-foreground shrink-0 text-right">
+                            <div>Created: {new Date(ticket.createdAt).toLocaleString()}</div>
+                            <div>Updated: {new Date(ticket.updatedAt).toLocaleString()}</div>
+                          </div>
                         </div>
                         <h3 className="font-semibold text-sm mb-1.5 text-foreground leading-snug">{ticket.title}</h3>
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-xs text-muted-foreground pt-1 border-t border-slate-100 dark:border-slate-800">
@@ -1509,6 +1517,7 @@ function TicketsContent() {
                               <span className="truncate">{ticket.subject.firstName} {ticket.subject.lastName}</span>
                             </Link>
                           )}
+                          {ticket.createdBy && <span className="truncate">By: {ticket.createdBy.name}</span>}
                           {ticket.assignedTo && <span className="truncate">→ {ticket.assignedTo.name}</span>}
                           <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1">
                             <Building className="h-2.5 w-2.5" />
@@ -1605,6 +1614,8 @@ function TicketsContent() {
                         </div>
                         <div className="text-muted-foreground">Created:</div>
                         <div>{new Date(selectedTicket.createdAt).toLocaleString()}</div>
+                        <div className="text-muted-foreground">Updated:</div>
+                        <div>{new Date(selectedTicket.updatedAt).toLocaleString()}</div>
                         <div className="text-muted-foreground">SLA:</div>
                         <div className="text-xs">Response {selectedTicket.responseDueAt ? new Date(selectedTicket.responseDueAt).toLocaleString() : "—"}<br/>Resolve {selectedTicket.resolutionDueAt ? new Date(selectedTicket.resolutionDueAt).toLocaleString() : "—"}<br/>Close {selectedTicket.closeDueAt ? new Date(selectedTicket.closeDueAt).toLocaleString() : "—"}</div>
                       </div>
