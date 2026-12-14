@@ -77,6 +77,7 @@ type Branch = {
     deductBalanceOnCredit?: boolean
     allowTrialToActive?: boolean
     isReseller?: boolean
+    showNepalPayQr?: boolean
     accountingFinTag?: string | null
     accountingFinTagCategory?: string | null
     smsEnabled: boolean
@@ -201,6 +202,7 @@ export default function BranchForm() {
         allowCredit: true,
         deductBalanceOnCredit: true,
         isReseller: false,
+        showNepalPayQr: false,
         accountingFinTag: "",
         accountingFinTagCategory: "",
         smsEnabled: true,
@@ -223,6 +225,7 @@ export default function BranchForm() {
         deductBalanceOnCredit: true,
         allowTrialToActive: true,
         isReseller: false,
+        showNepalPayQr: false,
         smsEnabled: true,
     })
     const [savingControls, setSavingControls] = useState(false)
@@ -411,6 +414,7 @@ export default function BranchForm() {
             allowCredit: formData.allowCredit,
             deductBalanceOnCredit: formData.deductBalanceOnCredit,
             isReseller: formData.isReseller,
+            showNepalPayQr: formData.showNepalPayQr,
             accountingFinTag: formData.accountingFinTag.trim() || null,
             accountingFinTagCategory: formData.accountingFinTagCategory.trim() || null,
             smsEnabled: formData.smsEnabled,
@@ -466,6 +470,7 @@ export default function BranchForm() {
             allowCredit: branch.allowCredit !== false,
             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
             isReseller: branch.isReseller === true,
+            showNepalPayQr: branch.showNepalPayQr === true,
             accountingFinTag: branch.accountingFinTag || "",
             accountingFinTagCategory: branch.accountingFinTagCategory || "",
             smsEnabled: branch.smsEnabled !== false,
@@ -562,6 +567,7 @@ export default function BranchForm() {
             allowCredit: true,
             deductBalanceOnCredit: true,
             isReseller: false,
+            showNepalPayQr: false,
             accountingFinTag: "",
             accountingFinTagCategory: "",
             smsEnabled: true,
@@ -1186,6 +1192,19 @@ export default function BranchForm() {
                                         className="data-[state=checked]:bg-amber-600"
                                     />
                                 </div>
+                                <div className="flex items-center justify-between p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                                    <div className="pr-3">
+                                        <Label className="text-sm font-semibold dark:text-white">Show NEPALPAY QR Top-Up</Label>
+                                        <p className="text-xs text-muted-foreground">
+                                            Allow users in this branch/reseller to generate NEPALPAY QR in the navbar and top up their wallet.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={formData.showNepalPayQr}
+                                        onCheckedChange={(checked) => setFormData({ ...formData, showNepalPayQr: checked })}
+                                        className="data-[state=checked]:bg-red-600"
+                                    />
+                                </div>
                                 <div className="space-y-2 p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
                                     <div className="flex items-center justify-between gap-2">
                                         <Label className="text-sm font-semibold dark:text-white flex items-center gap-1.5">
@@ -1766,6 +1785,7 @@ export default function BranchForm() {
                                                                             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
                                                                             allowTrialToActive: branch.allowTrialToActive !== false,
                                                                             isReseller: branch.isReseller === true,
+                                                                            showNepalPayQr: branch.showNepalPayQr === true,
                                                                             smsEnabled: branch.smsEnabled !== false,
                                                                         })
                                                                     }}
@@ -1971,6 +1991,19 @@ export default function BranchForm() {
                                 checked={controlsForm.isReseller}
                                 onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, isReseller: checked }))}
                                 className="data-[state=checked]:bg-amber-600"
+                            />
+                        </div>
+                        <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
+                            <div className="pr-3">
+                                <h4 className="text-sm font-semibold dark:text-white">Show NEPALPAY QR Top-Up</h4>
+                                <p className="text-xs text-muted-foreground">
+                                    Allow this organization, branch, or reseller to generate NEPALPAY QR in the navbar for instant wallet top-up.
+                                </p>
+                            </div>
+                            <Switch
+                                checked={controlsForm.showNepalPayQr}
+                                onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, showNepalPayQr: checked }))}
+                                className="data-[state=checked]:bg-red-600"
                             />
                         </div>
                         <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">

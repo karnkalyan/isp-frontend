@@ -2,7 +2,7 @@
 
 import type React from "react";
 import { useState, useEffect, useRef } from "react";
-import { Menu, Search, X, Headset } from "lucide-react";
+import { Menu, Search, X, Headset, QrCode } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { InquiryDialog } from "@/components/layout/inquery";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { NavbarWalletBadge } from "@/components/layout/navbar-wallet-badge";
 import { NavbarSmsCreditBadge } from "@/components/layout/navbar-sms-credit-badge";
+import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/api";
 import { getDefaultVoipProvider } from "@/lib/voip";
@@ -33,6 +34,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [searchModalOpen, setSearchModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [inquiryDialogOpen, setInquiryDialogOpen] = useState(false);
+  const [walletQrOpen, setWalletQrOpen] = useState(false);
+  const nepalPayStatus = useNepalPayStatus();
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
   const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk" | null>(null);
@@ -271,6 +274,32 @@ export function Navbar({ onMenuClick }: NavbarProps) {
 
           <div className="flex items-center gap-2 ml-auto">
             {!isCustomer && <NavbarWalletBadge />}
+            {!isCustomer && nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setWalletQrOpen(true)}
+                  className="h-8 gap-1.5 border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/60"
+                  title="Generate NEPALPAY QR & Top-Up Wallet"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline text-xs font-medium">QR Top-Up</span>
+                </Button>
+                <NepalPayQrModal
+                  open={walletQrOpen}
+                  onOpenChange={setWalletQrOpen}
+                  purpose="WALLET_TOPUP"
+                  branchId={nepalPayStatus.branchId ?? user?.branchId ?? null}
+                  branchName={nepalPayStatus.branchName ?? null}
+                  allowManualConfirm={false}
+                  onSuccess={() => {
+                    window.location.reload();
+                  }}
+                />
+              </>
+            )}
             {!isCustomer && <NavbarSmsCreditBadge />}
             {!isCustomer && !isGlobalRole && (
               <BranchSwitcher className="hidden lg:flex" />

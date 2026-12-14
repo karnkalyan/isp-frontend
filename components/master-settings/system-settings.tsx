@@ -118,6 +118,7 @@ export function SystemSettings() {
     pushTrialPackageToAccount: true,
     trialDurationDays: 3,
     trialDeductionOnSubscriptionActivation: false,
+    showNepalPayQrInCustomerPortal: false,
     customerDocumentsRequired: false,
     customerDeviceRequired: false,
     fiberOnuRequired: false,
@@ -340,6 +341,7 @@ export function SystemSettings() {
             pushTrialPackageToAccount: data.pushTrialPackageToAccount !== 'false',
             trialDurationDays: parseInt(data.trialDurationDays || '3'),
             trialDeductionOnSubscriptionActivation: data.trialDeductionOnSubscriptionActivation === 'true',
+            showNepalPayQrInCustomerPortal: data.showNepalPayQrInCustomerPortal === 'true',
             customerDocumentsRequired: data.customerDocumentsRequired === 'true',
             customerDeviceRequired: data.customerDeviceRequired === 'true',
             fiberOnuRequired: data.fiberOnuRequired === 'true',
@@ -1176,6 +1178,10 @@ export function SystemSettings() {
                     <div className="flex items-center justify-between border-t pt-3">
                       <div><Label>Deduct trial days on paid activation</Label><p className="text-[10px] text-muted-foreground">Off: the paid plan receives its full duration from recharge time. On: trial days are deducted from the first paid term.</p></div>
                       <Switch checked={settings.trialDeductionOnSubscriptionActivation} onCheckedChange={checked => updateSetting("trialDeductionOnSubscriptionActivation", checked)} />
+                    </div>
+                    <div className="flex items-center justify-between border-t pt-3">
+                      <div><Label>Show NEPALPAY QR in Customer Portal</Label><p className="text-[10px] text-muted-foreground">Default Off (No). When enabled alongside configured NEPALPAY QR service credentials, customers can renew packages via NEPALPAY QR in the Customer Portal.</p></div>
+                      <Switch checked={settings.showNepalPayQrInCustomerPortal} onCheckedChange={checked => updateSetting("showNepalPayQrInCustomerPortal", checked)} />
                     </div>
                     </div>
                  )}

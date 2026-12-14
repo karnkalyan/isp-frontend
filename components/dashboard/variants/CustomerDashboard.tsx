@@ -6,7 +6,7 @@ import toast from "react-hot-toast"
 import { apiRequest, buildApiAssetUrl, getDynamicBaseUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { CardContainer } from "@/components/ui/card-container"
-import { NepalPayQrModal, useNepalPayEnabled } from "@/components/payments/nepalpay-qr-modal"
+import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -266,7 +266,8 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
   const [esewaProcessing, setEsewaProcessing] = useState(false)
   const [khaltiProcessing, setKhaltiProcessing] = useState(false)
   const [nepalPayOpen, setNepalPayOpen] = useState(false)
-  const nepalPayEnabled = useNepalPayEnabled()
+  const nepalPayStatus = useNepalPayStatus()
+  const showNepalPayInPortal = nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInCustomerPortal
   const [selectedRenewalPackageId, setSelectedRenewalPackageId] = useState<string>("")
 
   const handleReboot = async () => {
@@ -744,7 +745,7 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
                 Renew with Khalti
               </Button>
             )}
-            {nepalPayEnabled && (
+            {showNepalPayInPortal && (
               <Button
                 type="button"
                 onClick={() => setNepalPayOpen(true)}
@@ -759,6 +760,7 @@ export function CustomerDashboard({ initialTab = "overview" }: CustomerDashboard
               open={nepalPayOpen}
               onOpenChange={setNepalPayOpen}
               packageId={selectedRenewalPackageId || plan?.id}
+              allowManualConfirm={false}
               description={plan ? `${plan.packagePlanDetails?.planName || plan.packageName || "Package"} (${plan.packageDuration || ""})` : undefined}
               onSuccess={() => {
                 fetchDashboardData();

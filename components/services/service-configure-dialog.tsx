@@ -176,9 +176,24 @@ const defaultServiceTemplates: Record<string, { baseUrl: string; apiVersion: str
             defaultCredentials: {
                 merchant_id: "",
                 merchant_name: "",
-                terminal_id: "TERM01",
                 merchant_category_code: "4814",
-                merchant_city: "Kathmandu"
+                merchant_country: "NP",
+                merchant_city: "Kathmandu",
+                merchant_postal_code: "44600",
+                merchant_language: "en",
+                terminal_id: "TERM01",
+                acquirer_id: "",
+                user_id: "",
+                username: "",
+                password: "",
+                private_key_pem: "",
+                pfx_base64: "",
+                pfx_password: "",
+                api_key: "",
+                callback_username: "",
+                callback_password: "",
+                generate_qr_path: "/qr/generateQR/gateway",
+                status_check_path: ""
             }
         }, null, 2)
     }
