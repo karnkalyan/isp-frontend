@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ISPService } from "@/types/service.types";
 import { ServicesAPI } from "@/lib/api/service";
 import { toast } from "react-hot-toast";
+import { Copy, KeyRound } from "lucide-react";
 
 const defaultServiceTemplates: Record<string, { baseUrl: string; apiVersion: string; config: string }> = {
     TSHUL: {
@@ -192,6 +193,7 @@ const defaultServiceTemplates: Record<string, { baseUrl: string; apiVersion: str
                 api_key: "",
                 callback_username: "",
                 callback_password: "",
+                callback_secret_key: "",
                 generate_qr_path: "/qr/generateQR/gateway",
                 status_check_path: ""
             }
@@ -266,6 +268,66 @@ export function ServiceConfigureDialog({
     };
 
     const accountingService = ["TSHUL", "NEPURIX"].includes(service.service.code);
+    const isNepalPayQr = service.service.code === "NEPALPAY_QR";
+    const callbackCreds = (() => {
+        try {
+            const parsed = JSON.parse(formData.config || "{}");
+            const creds = parsed.defaultCredentials || parsed.credentials || parsed;
+            return {
+                username: creds.callback_username || "",
+                password: creds.callback_password || "",
+                secretKey: creds.callback_secret_key || creds.api_key || "",
+            };
+        } catch {
+            return { username: "", password: "", secretKey: "" };
+        }
+    })();
+
+    const generateNepalPayCallbackCredentials = () => {
+        try {
+            const parsed = JSON.parse(formData.config || "{}");
+            const target = parsed.defaultCredentials || parsed.credentials || parsed;
+            const bytes = (len: number) => {
+                const arr = new Uint8Array(len);
+                window.crypto.getRandomValues(arr);
+                return arr;
+            };
+            const toHex = (arr: Uint8Array) => Array.from(arr, (b) => b.toString(16).padStart(2, "0")).join("");
+            const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%";
+            const passArr = bytes(20);
+            const generatedPassword = Array.from(passArr, (b) => chars[b % chars.length]).join("");
+            const generatedUsername = `nchl_cb_${toHex(bytes(4))}`;
+            const generatedSecret = toHex(bytes(32));
+
+            target.callback_username = generatedUsername;
+            target.callback_password = generatedPassword;
+            target.callback_secret_key = generatedSecret;
+            if (!parsed.defaultCredentials && !parsed.credentials) {
+                parsed.defaultCredentials = target;
+            }
+            handleInputChange("config", JSON.stringify(parsed, null, 2));
+            toast.success("Generated callback credentials. Click Save Changes to persist.");
+        } catch {
+            toast.error("Fix the configuration JSON before generating callback credentials");
+        }
+    };
+
+    const callbackUrl = typeof window !== "undefined"
+        ? `${window.location.origin}/api/nchl/payment/callback`
+        : "https://cms.arrownet.com.np/api/nchl/payment/callback";
+
+    const copyNepalPayCallbackDetails = () => {
+        const text = [
+            `Payment Posting Callback URL: ${callbackUrl}`,
+            `Method: POST`,
+            `Auth Type: Basic Auth`,
+            `Username: ${callbackCreds.username || "(not generated yet)"}`,
+            `Password: ${callbackCreds.password || "(not generated yet)"}`,
+            `Secret Key (HMAC-SHA256): ${callbackCreds.secretKey || "(not generated yet)"}`,
+        ].join("\n");
+        navigator.clipboard.writeText(text);
+        toast.success("Callback details copied for NCHL");
+    };
     const panNecessary = (() => {
         try {
             const config = JSON.parse(formData.config || "{}");
@@ -282,7 +344,7 @@ export function ServiceConfigureDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent className="sm:max-w-[540px] max-h-[88vh] overflow-y-auto">
                 <form onSubmit={handleSubmit}>
                     <DialogHeader>
                         <DialogTitle>Configure {service.service.name}</DialogTitle>
@@ -330,6 +392,35 @@ export function ServiceConfigureDialog({
                                 Service-specific configuration in JSON format
                             </p>
                         </div>
+
+                        {isNepalPayQr && (
+                            <div className="rounded-lg border border-red-200/80 bg-red-50/40 dark:border-red-900/40 dark:bg-red-950/20 p-3 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <div>
+                                        <p className="text-xs font-semibold text-foreground">Payment Posting Callback Credentials (Send to NCHL)</p>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Generate your own Basic Auth username, password, and HMAC secret key for NCHL to call your callback URL.
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="text-[11px] font-mono space-y-1 rounded bg-background/80 p-2 border">
+                                    <div className="truncate"><span className="text-muted-foreground">URL:</span> {callbackUrl}</div>
+                                    <div className="truncate"><span className="text-muted-foreground">Username:</span> {callbackCreds.username || "—"}</div>
+                                    <div className="truncate"><span className="text-muted-foreground">Password:</span> {callbackCreds.password || "—"}</div>
+                                    <div className="truncate"><span className="text-muted-foreground">Secret Key:</span> {callbackCreds.secretKey || "—"}</div>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    <Button type="button" size="sm" variant="outline" onClick={generateNepalPayCallbackCredentials} className="gap-1.5">
+                                        <KeyRound className="h-3.5 w-3.5" />
+                                        Generate Callback Credentials
+                                    </Button>
+                                    <Button type="button" size="sm" variant="secondary" onClick={copyNepalPayCallbackDetails} className="gap-1.5">
+                                        <Copy className="h-3.5 w-3.5" />
+                                        Copy All for NCHL
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
 
                         <div className="flex items-center justify-between">
                             {accountingService && <div className="flex w-full items-center justify-between rounded-lg border p-3">

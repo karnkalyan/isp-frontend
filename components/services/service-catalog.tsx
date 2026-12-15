@@ -82,6 +82,7 @@ const defaultProviderTemplates: Record<string, { baseUrl: string; apiVersion: st
                 api_key: "",
                 callback_username: "",
                 callback_password: "",
+                callback_secret_key: "",
                 generate_qr_path: "/qr/generateQR/gateway",
                 status_check_path: ""
             }
