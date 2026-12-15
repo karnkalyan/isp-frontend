@@ -347,7 +347,12 @@ export function NepalPayQrModal({
 
           {!loading && !error && !paid && qrData && (
             <>
-              <div className="rounded-xl border-2 border-red-100 bg-white p-4 shadow-sm">
+              <div className="rounded-xl border-2 border-red-100 bg-white p-4 shadow-sm flex flex-col items-center gap-2.5">
+                <img
+                  src="/images/nepalpay-logo.png"
+                  alt="NEPALPAY - Integrating NepalQR"
+                  className="h-9 w-auto object-contain"
+                />
                 <QRCodeSVG value={qrData.qrString} size={220} level="M" includeMargin />
               </div>
 

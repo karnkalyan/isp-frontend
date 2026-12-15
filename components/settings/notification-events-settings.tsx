@@ -49,6 +49,7 @@ const EVENT_OPTIONS = [
   { value: "new_customer", label: "New Customer Registration" },
   { value: "invoice_paid", label: "Invoice Paid" },
   { value: "grace_period", label: "Grace Period Activated" },
+  { value: "ticket_creation", label: "Ticket Created" },
 ];
 
 export function NotificationEventsSettings() {

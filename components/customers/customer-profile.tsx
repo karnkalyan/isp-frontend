@@ -1255,7 +1255,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-md">
+      <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{device ? "Edit Device" : "Add Provisioned Device"}</DialogTitle>
           <DialogDescription>
@@ -1469,7 +1469,7 @@ function EditAssignedDeviceDialog({ open, onOpenChange, device, customerId, onSa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-md">
+      <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Edit Assigned Device</DialogTitle>
           <DialogDescription>Modify device details and status.</DialogDescription>
@@ -1642,7 +1642,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
     else if (hasPermission("finance_discount_up_to_70")) roleCap = 70
     else if (hasPermission("finance_discount_up_to_60")) roleCap = 60
     else if (hasPermission("finance_discount_up_to_50")) roleCap = 50
-    else if (hasPermission("finance_enable_discount_in_invoice")) roleCap = 49.99
+    else if (hasPermission("finance_enable_discount_in_invoice")) roleCap = 50
 
     const subBranchObj = (customer as any)?.subBranch
     const branchObj = (customer as any)?.branch
@@ -1651,7 +1651,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       (branchObj?.commissionLimitEnabled ? branchObj : null) ||
       (subBranchObj?.parent?.commissionLimitEnabled ? subBranchObj.parent : null)
     if (pctLimitBranch && String(pctLimitBranch.commissionType || "PERCENTAGE").toUpperCase() === "PERCENTAGE") {
-      return Math.min(roleCap, Math.max(0, Number(pctLimitBranch.commissionValue || 0)))
+      return Math.max(0, Number(pctLimitBranch.commissionValue || 0))
     }
     return roleCap
   }, [isAdminUser, hasPermission, customer])
@@ -4445,7 +4445,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       />
 
       <Dialog open={provisionServicesOpen} onOpenChange={setProvisionServicesOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-lg">
+        <DialogContent className="w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Activate / Provision Services</DialogTitle>
             <DialogDescription>
@@ -4482,7 +4482,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={identityOpen} onOpenChange={setIdentityOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Update Customer ID and PAN</DialogTitle>
             <DialogDescription>Identity is required for customer activation; PAN is required for Account Billing.</DialogDescription>
@@ -4618,7 +4618,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={documentUploadOpen} onOpenChange={(open) => { setDocumentUploadOpen(open); if (!open) { setReplaceDocumentId(null); setDocumentFile(null) } }}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{replaceDocumentId ? "Re-upload Customer Document" : "Upload Customer Document"}</DialogTitle>
             <DialogDescription>Tag and upload an image, PDF, Word document, or other supported customer record.</DialogDescription>
@@ -4660,7 +4660,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={!!rejectDialogDoc} onOpenChange={(open) => { if (!open) { setRejectDialogDoc(null); setRejectReason("") } }}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reject Document</DialogTitle>
             <DialogDescription>Provide a reason so staff/customer knows what to re-upload for "{rejectDialogDoc?.documentTag || rejectDialogDoc?.documentType}".</DialogDescription>
@@ -4690,7 +4690,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={reprovisionRadiusOpen} onOpenChange={setReprovisionRadiusOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reprovision Radius User</DialogTitle>
             <DialogDescription>Choose a package, username, and password to provision to the Radius server.</DialogDescription>
@@ -4777,7 +4777,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           if (!open) clearUsernameStatus("changeUsername")
         }}
       >
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Change Radius Username</DialogTitle>
             <DialogDescription>Update the connection username in both this system and Radius.</DialogDescription>
@@ -4860,7 +4860,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={changePackageOpen} onOpenChange={setChangePackageOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Change Package</DialogTitle>
             <DialogDescription>Select a new package for this customer.</DialogDescription>
@@ -4906,7 +4906,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={resetMacOpen} onOpenChange={setResetMacOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reset MAC Address</DialogTitle>
             <DialogDescription>Update the MAC address for this customer's device.</DialogDescription>
@@ -4933,7 +4933,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={renewPackageOpen} onOpenChange={setRenewPackageOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-2xl">
+        <DialogContent className="w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Renew {customer?.customerUniqueId}</DialogTitle>
             <DialogDescription>
@@ -5211,7 +5211,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       />
 
       <Dialog open={Boolean(payOrderTarget)} onOpenChange={(open) => { if (!open) setPayOrderTarget(null) }}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Pay Invoice #{payOrderTarget?.invoiceId || payOrderTarget?.id}</DialogTitle>
             <DialogDescription>
@@ -5663,7 +5663,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           }
         }}
       >
-        <DialogContent className="max-w-md">
+        <DialogContent className="w-[95vw] max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-red-600">
               <AlertTriangle className="h-5 w-5" />
@@ -5879,7 +5879,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           if (!open && !adjustDatesSaving) setAdjustDatesOrderTarget(null)
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Adjust Package Dates — Order #{adjustDatesOrderTarget?.id}</DialogTitle>
             <DialogDescription>
@@ -6008,7 +6008,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       />
 
       <Dialog open={portalPasswordOpen} onOpenChange={setPortalPasswordOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{customer?.portalUser ? "Edit Portal Login Credentials" : "Create Portal Account"}</DialogTitle>
             <DialogDescription>
@@ -6079,7 +6079,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={radiusPasswordOpen} onOpenChange={setRadiusPasswordOpen}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Change Radius Password</DialogTitle>
             <DialogDescription>{radiusPasswordUser?.username || "Connection user"}</DialogDescription>
@@ -6107,7 +6107,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
       </Dialog>
 
       <Dialog open={nettvPasswordOpen} onOpenChange={(open) => { if (!nettvPasswordSaving) setNettvPasswordOpen(open) }}>
-        <DialogContent className="w-[95vw] sm:max-w-md">
+        <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Force NetTV Password Change</DialogTitle>
             <DialogDescription>Sets a new IPTV account password for this subscriber.</DialogDescription>
@@ -8370,8 +8370,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                       vStatus === "APPROVED"
                         ? "border-emerald-500 text-emerald-600 bg-emerald-500/10"
                         : vStatus === "REJECTED"
-                        ? "border-rose-500 text-rose-600 bg-rose-500/10"
-                        : "border-amber-500 text-amber-600 bg-amber-500/10";
+                          ? "border-rose-500 text-rose-600 bg-rose-500/10"
+                          : "border-amber-500 text-amber-600 bg-amber-500/10";
                     return (
                       <div key={doc.id} className="overflow-hidden rounded-lg border border-slate-200 bg-background dark:border-slate-700">
                         <div className="h-40 bg-slate-100 dark:bg-slate-800">
