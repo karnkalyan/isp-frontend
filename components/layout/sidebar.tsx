@@ -425,11 +425,11 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Reports",
         icon: FileText,
-        permission: ["nav_reports", "nav_reports_invoices", "nav_reports_collection", "nav_reports_general"],
+        permission: ["nav_reports_invoices", "nav_reports_collection", "nav_reports_general"],
         submenu: [
-          { title: "Billing Invoices Report", href: "/reports/invoices", permission: ["nav_reports_invoices", "nav_reports"] },
-          { title: "Collection & Recharge Report", href: "/reports/collection", permission: ["nav_reports_collection", "nav_reports"] },
-          { title: "General Reports", href: "/reports", permission: ["nav_reports_general", "nav_reports"] },
+          { title: "Billing Invoices Report", href: "/reports/invoices", permission: "nav_reports_invoices" },
+          { title: "Collection & Recharge Report", href: "/reports/collection", permission: "nav_reports_collection" },
+          { title: "General Reports", href: "/reports", permission: "nav_reports_general" },
         ],
       },
       {

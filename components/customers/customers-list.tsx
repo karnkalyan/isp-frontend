@@ -1268,9 +1268,26 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                 </DropdownMenuSubContent>
                               </DropdownMenuSub>
                               <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-red-600" onClick={() => handleDeleteCustomer(customerId)}>
-                                Delete Customer
-                              </DropdownMenuItem>
+                              {customer.isDeleted && (isAdminUser || hasPermission("customer_restore")) ? (
+                                <DropdownMenuItem
+                                  className="text-emerald-600"
+                                  onClick={async () => {
+                                    try {
+                                      await apiRequest(`/customer/${customerId}/restore`, { method: "POST" })
+                                      toast.success("Customer restored successfully")
+                                      fetchCustomers()
+                                    } catch (err: any) {
+                                      toast.error(err?.message || "Failed to restore customer")
+                                    }
+                                  }}
+                                >
+                                  <RefreshCw className="mr-2 h-4 w-4" /> Restore Customer
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem className="text-red-600" onClick={() => handleDeleteCustomer(customerId)}>
+                                  Delete Customer
+                                </DropdownMenuItem>
+                              )}
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </td>

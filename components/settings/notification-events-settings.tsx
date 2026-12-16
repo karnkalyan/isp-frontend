@@ -43,6 +43,7 @@ interface NotificationLog {
 
 const EVENT_OPTIONS = [
   { value: "before_expiry", label: "Before Expiring (Days Before)" },
+  { value: "trial_before_expiry", label: "Before Trial Expiring (Days Before)" },
   { value: "on_expiry", label: "On Expiry Date" },
   { value: "after_expiry", label: "After Expiry (Days After)" },
   { value: "on_renew", label: "On Package Renew" },
@@ -339,7 +340,7 @@ export function NotificationEventsSettings() {
                 </Select>
               </div>
             </div>
-            {(form.eventKey === "before_expiry" || form.eventKey === "after_expiry") && (
+            {(form.eventKey === "before_expiry" || form.eventKey === "after_expiry" || form.eventKey === "trial_before_expiry") && (
               <div className="space-y-1">
                 <Label>Days Offset</Label>
                 <Input type="number" min={0} value={form.daysOffset} onChange={(e) => setForm({ ...form, daysOffset: Number(e.target.value || 0) })} />

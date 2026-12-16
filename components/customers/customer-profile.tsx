@@ -1097,6 +1097,8 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
   const canChangePackage = isAdminUser || hasPermission("sub_quick_package_change")
   const canMacReset = isAdminUser || hasPermission("customer_mac_reset")
   const canReprovisionRadius = isAdminUser || hasPermission("customer_reprovision_radius")
+  const canSyncRadiusExpiry = isAdminUser || hasPermission("customer_sync_radius_expiry")
+  const [syncingRadiusExpiry, setSyncingRadiusExpiry] = useState(false)
   const canReprovisionNettv = isAdminUser || hasPermission("customer_reprovision_nettv")
   const canOpenNettv = isAdminUser || hasPermission("customer_open_nettv")
   const canReprovisionAccount = isAdminUser || hasPermission("customer_reprovision_account")
@@ -1585,6 +1587,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   const canChangePackage = isAdminUser || hasPermission("sub_quick_package_change")
   const canMacReset = isAdminUser || hasPermission("customer_mac_reset")
   const canReprovisionRadius = isAdminUser || hasPermission("customer_reprovision_radius")
+  const canSyncRadiusExpiry = isAdminUser || hasPermission("customer_sync_radius_expiry")
+  const [syncingRadiusExpiry, setSyncingRadiusExpiry] = useState(false)
   const canReprovisionNettv = isAdminUser || hasPermission("customer_reprovision_nettv")
   const canOpenNettv = isAdminUser || hasPermission("customer_open_nettv")
   const canReprovisionAccount = isAdminUser || hasPermission("customer_reprovision_account")
@@ -5730,15 +5734,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
               </div>
             </div>
 
-            {cancelPreview && Number(cancelPreview.originalDeducted || 0) > 0 && (() => {
+            {cancelPreview && (() => {
               const orig = Number(cancelPreview.originalDeducted || 0)
-              const ded = Math.min(orig, Math.max(0, Number(cancelDeductionAmount || 0) || 0))
-              const refAmt = Math.max(0, Math.round((orig - ded) * 100) / 100)
+              const orderTotal = Number(cancelPreview.orderTotal || cancelOrderTarget?.totalAmount || 0)
+              const maxDed = orig > 0 ? orig : orderTotal
+              const ded = Math.min(maxDed, Math.max(0, Number(cancelDeductionAmount || 0) || 0))
+              const refAmt = Math.max(0, Math.round((maxDed - ded) * 100) / 100)
               return (
                 <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/20 p-3 space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Wallet Deducted ({cancelPreview.entityType || "BRANCH"}):</span>
-                    <span className="font-mono font-semibold">{formatPrice(orig)}</span>
+                    <span className="text-muted-foreground">
+                      {orig > 0 ? `Wallet Deducted (${cancelPreview.entityType || "BRANCH"}):` : "Invoice Amount:"}
+                    </span>
+                    <span className="font-mono font-semibold">{formatPrice(maxDed)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Used Duration (Auto):</span>
@@ -5746,13 +5754,13 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                   </div>
                   <div className="space-y-1">
                     <Label htmlFor="profile-cancel-deduction" className="text-xs font-semibold">
-                      Deduction Amount (NPR) — Auto-calculated, editable
+                      Usage Deduction Amount (NPR) — Set 0 to waive, or edit amount to cut
                     </Label>
                     <Input
                       id="profile-cancel-deduction"
                       type="number"
                       min="0"
-                      max={orig}
+                      max={maxDed}
                       step="0.01"
                       value={cancelDeductionAmount}
                       onChange={(e) => setCancelDeductionAmount(e.target.value)}
@@ -5760,7 +5768,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     />
                   </div>
                   <div className="flex justify-between border-t pt-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    <span>Refundable to Wallet:</span>
+                    <span>{orig > 0 ? "Refundable to Wallet:" : "Net Cancelled / Refundable:"}</span>
                     <span className="font-mono">{formatPrice(refAmt)}</span>
                   </div>
                 </div>
@@ -6275,6 +6283,30 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
           <Button size="sm" className="h-9 bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={openReprovisionRadiusDialog} disabled={serviceActionLoading === "radius"}>
             {serviceActionLoading === "radius" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
             Reprovision Radius
+          </Button>
+        )}
+        {canSyncRadiusExpiry && (
+          <Button
+            size="sm"
+            className="h-9 bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
+            onClick={async () => {
+              setSyncingRadiusExpiry(true)
+              try {
+                const res = await apiRequest<{ success: boolean; message?: string; expiryDate?: string }>(`/customer/${customerId}/radius/sync-expiry`, {
+                  method: "POST",
+                })
+                toast.success(res?.message || "RADIUS expiration synced")
+                fetchRadiusAuthLogs()
+              } catch (err: any) {
+                toast.error(err?.message || "Failed to sync RADIUS expiration")
+              } finally {
+                setSyncingRadiusExpiry(false)
+              }
+            }}
+            disabled={syncingRadiusExpiry}
+          >
+            {syncingRadiusExpiry ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+            Sync Expiration to RADIUS
           </Button>
         )}
         {canReprovisionNettv && (

@@ -278,7 +278,6 @@ const SIDEBAR_PERMISSION_TREE: SidebarSectionGroup[] = [
           { label: "Billing Invoices Report", perms: ["nav_reports_invoices"] },
           { label: "Collection & Recharge Report", perms: ["nav_reports_collection"] },
           { label: "General Reports", perms: ["nav_reports_general"] },
-          { label: "All Reports (Legacy)", perms: ["nav_reports"] },
         ],
       },
       {
@@ -368,6 +367,8 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Hold / Resume Subscription", perms: ["sub_hold_resume"] },
       { label: "Normal Trial Period", perms: ["sub_trial_period"] },
       { label: "* Subscription / Invoice Read Only", perms: ["sub_readonly"], danger: true },
+      { label: "Sync Expiration to RADIUS", perms: ["customer_sync_radius_expiry"] },
+      { label: "View & Restore Deleted Customers", perms: ["customer_restore"] },
     ],
   },
   {

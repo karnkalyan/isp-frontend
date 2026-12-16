@@ -645,9 +645,24 @@ export default function TasksPage() {
     if (viewMode !== "timeline" && activeTab !== "timeline") return []
     
     // If the user is Field Staff, they can ONLY view their own schedule line
-    const staffList = isFieldStaff 
-      ? [{ id: user?.id || 0, name: user?.name || "Me" }]
-      : (users.length > 0 ? users : [{ id: 0, name: "Unassigned" }])
+    let staffList: { id: number; name: string }[] = []
+    if (isFieldStaff) {
+      staffList = [{ id: user?.id || 0, name: user?.name || "Me" }]
+    } else {
+      const map = new Map<number, { id: number; name: string }>()
+      users.forEach(u => {
+        if (u?.id) map.set(u.id, { id: u.id, name: u.name || `User #${u.id}` })
+      })
+      tasks.forEach(t => {
+        if (t.assignedTo?.id && !map.has(t.assignedTo.id)) {
+          map.set(t.assignedTo.id, { id: t.assignedTo.id, name: t.assignedTo.name || `User #${t.assignedTo.id}` })
+        }
+      })
+      if (tasks.some(t => !t.assignedTo)) {
+        map.set(0, { id: 0, name: "Unassigned" })
+      }
+      staffList = map.size > 0 ? Array.from(map.values()) : [{ id: 0, name: "Unassigned" }]
+    }
     
     return staffList.map(staff => {
       const staffTasks = tasks.filter(t => {

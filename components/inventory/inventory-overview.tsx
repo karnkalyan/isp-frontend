@@ -606,7 +606,7 @@ export function InventoryOverview() {
         const matchesStatus = statusFilter === "all" || group.records.some(item => {
             if (statusFilter === "customer_assigned") return Boolean(item.customerId) || ["ASSIGNED_TO_CUSTOMER", "INSTALLED_AT_CUSTOMER"].includes(item.status)
             if (statusFilter === "user_assigned") return Boolean(item.userId) || item.status === "ASSIGNED_TO_USER"
-            if (statusFilter === "unassigned") return !item.customerId && !item.userId && !item.assignedRoleId && ["IN_STOCK", "RETURNED"].includes(item.status)
+            if (statusFilter === "unassigned") return !item.customerId && !item.userId && !item.assignedRoleId && ["IN_STOCK", "RETURNED", "REFURBISHED"].includes(item.status)
             return item.status === statusFilter
         })
         return matchesSearch && matchesStatus && matchesType
@@ -645,6 +645,8 @@ export function InventoryOverview() {
             case 'ASSIGNED_TO_CUSTOMER': return <Badge className="bg-purple-500">Customer Assigned</Badge>
             case 'INSTALLED_AT_CUSTOMER': return <Badge className="bg-purple-500">Installed</Badge>
             case 'FAULTY': return <Badge variant="destructive">Faulty</Badge>
+            case 'DAMAGED': return <Badge variant="destructive" className="bg-red-700 text-white">Damaged</Badge>
+            case 'REFURBISHED': return <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30">Refurbished</Badge>
             default: return <Badge variant="secondary">{status}</Badge>
         }
     }
@@ -805,6 +807,30 @@ export function InventoryOverview() {
                             className="whitespace-nowrap"
                         >
                             Unassigned ({unassignedStock})
+                        </Button>
+                        <Button
+                            variant={statusFilter === 'FAULTY' ? 'destructive' : 'outline'}
+                            onClick={() => setStatusFilter('FAULTY')}
+                            size="sm"
+                            className="whitespace-nowrap"
+                        >
+                            Faulty ({faultyGroupedStock})
+                        </Button>
+                        <Button
+                            variant={statusFilter === 'DAMAGED' ? 'destructive' : 'outline'}
+                            onClick={() => setStatusFilter('DAMAGED')}
+                            size="sm"
+                            className="whitespace-nowrap"
+                        >
+                            Damaged
+                        </Button>
+                        <Button
+                            variant={statusFilter === 'REFURBISHED' ? 'default' : 'outline'}
+                            onClick={() => setStatusFilter('REFURBISHED')}
+                            size="sm"
+                            className="whitespace-nowrap"
+                        >
+                            Refurbished
                         </Button>
                         <Button
                             variant="outline"
@@ -1009,6 +1035,44 @@ export function InventoryOverview() {
                                                     >
                                                         <AlertCircle className="h-4 w-4" /> Mark Faulty
                                                     </DropdownMenuItem>
+                                                    {item.status === "FAULTY" && (
+                                                        <>
+                                                            <DropdownMenuItem
+                                                                className="gap-2 cursor-pointer text-emerald-600 dark:text-emerald-400"
+                                                                onClick={async () => {
+                                                                    try {
+                                                                        await apiRequest(`/inventory/${item.id}`, {
+                                                                            method: "PUT",
+                                                                            body: JSON.stringify({ status: "REFURBISHED" })
+                                                                        })
+                                                                        toast({ title: "Updated", description: "Item marked as Refurbished (assignable)" })
+                                                                        fetchInventory()
+                                                                    } catch (err: any) {
+                                                                        toast({ title: "Error", description: err?.message || "Failed to update item", variant: "destructive" })
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <CheckCircle2 className="h-4 w-4" /> Mark Refurbished
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                className="gap-2 cursor-pointer text-red-700 dark:text-red-400"
+                                                                onClick={async () => {
+                                                                    try {
+                                                                        await apiRequest(`/inventory/${item.id}`, {
+                                                                            method: "PUT",
+                                                                            body: JSON.stringify({ status: "DAMAGED" })
+                                                                        })
+                                                                        toast({ title: "Updated", description: "Item marked as Damaged (non-assignable)" })
+                                                                        fetchInventory()
+                                                                    } catch (err: any) {
+                                                                        toast({ title: "Error", description: err?.message || "Failed to update item", variant: "destructive" })
+                                                                    }
+                                                                }}
+                                                            >
+                                                                <AlertCircle className="h-4 w-4" /> Mark Damaged
+                                                            </DropdownMenuItem>
+                                                        </>
+                                                    )}
                                                     <DropdownMenuItem 
                                                         className="text-destructive gap-2 cursor-pointer"
                                                         onClick={() => confirmDeleteItem(item)}

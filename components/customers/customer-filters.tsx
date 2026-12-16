@@ -9,6 +9,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select"
 import { Badge } from "@/components/ui/badge"
 import { CardContainer } from "@/components/ui/card-container"
 import { apiRequest } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 
 export interface CustomerFilterValues {
   search: string
@@ -72,6 +73,9 @@ export function CustomerFilters({
   onFilterChange,
   onReset,
 }: CustomerFiltersProps) {
+  const { user, hasPermission } = useAuth()
+  const roleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
+  const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(roleLower)
   const [internalFilters, setInternalFilters] = useState<CustomerFilterValues>(defaultCustomerFilters)
   const currentFilters = filters ?? internalFilters
 
@@ -328,6 +332,9 @@ export function CustomerFilters({
                 <SelectItem value="trial">Trial</SelectItem>
                 <SelectItem value="suspended">Suspended</SelectItem>
                 <SelectItem value="inactive">Inactive</SelectItem>
+                {(isAdminUser || hasPermission("customer_restore")) && (
+                  <SelectItem value="deleted">Deleted</SelectItem>
+                )}
               </SelectContent>
             </Select>
 
