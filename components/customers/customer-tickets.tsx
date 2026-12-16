@@ -25,6 +25,7 @@ import {
   Building,
   Mail,
   UserCheck,
+  ExternalLink,
 } from "lucide-react"
 import {
   Dialog,
@@ -155,6 +156,19 @@ export function CustomerTickets({
       setShowCommentsEnabled(value === "true" || value === "Enable")
     } catch {
       setShowCommentsEnabled(true) // default to showing comments on error
+    }
+  }
+
+  const handleStatusChange = async (ticketId: number, status: string) => {
+    try {
+      await apiRequest(`/tickets/${ticketId}`, {
+        method: "PUT",
+        body: JSON.stringify({ status }),
+      })
+      setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)))
+      toast({ title: "Status Updated", description: `Ticket status changed to ${status.replace("_", " ")}` })
+    } catch (error: any) {
+      toast({ title: "Error", description: error?.message || "Failed to update ticket status", variant: "destructive" })
     }
   }
 
@@ -511,6 +525,27 @@ export function CustomerTickets({
 
               {expandedTicket === ticket.id && (
                 <div className="border-t px-4 pb-4 pt-3 space-y-4 bg-slate-50/50 dark:bg-slate-900/50">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-muted-foreground">Status:</span>
+                      <Select value={ticket.status} onValueChange={(val) => handleStatusChange(ticket.id, val)}>
+                        <SelectTrigger className="h-8 w-[150px] text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="OPEN">OPEN</SelectItem>
+                          <SelectItem value="IN_PROGRESS">IN PROGRESS</SelectItem>
+                          <SelectItem value="RESOLVED">RESOLVED</SelectItem>
+                          <SelectItem value="CLOSED">CLOSED</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+                      <a href={`/tickets/${ticket.id}`} target="_blank" rel="noopener noreferrer">
+                        <ExternalLink className="h-3.5 w-3.5 mr-1.5" /> Open Full Ticket
+                      </a>
+                    </Button>
+                  </div>
                   {ticket.description && (
                     <div className="text-sm text-muted-foreground bg-white dark:bg-slate-800 p-3 rounded-lg border">
                       {ticket.description}

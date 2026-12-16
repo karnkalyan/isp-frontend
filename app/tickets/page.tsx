@@ -166,6 +166,9 @@ function TicketsContent() {
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [priorityFilter, setPriorityFilter] = useState<string>("all")
   const [branchFilter, setBranchFilter] = useState<string>("all")
+  const [organizationFilter, setOrganizationFilter] = useState<string>("all")
+  const [createdByFilter, setCreatedByFilter] = useState<string>("all")
+  const [assignedToFilter, setAssignedToFilter] = useState<string>("all")
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
   const [total, setTotal] = useState(0)
@@ -387,7 +390,10 @@ function TicketsContent() {
       if (search) params.set("search", search)
       if (statusFilter !== "all") params.set("status", statusFilter)
       if (priorityFilter !== "all") params.set("priority", priorityFilter)
+      if (organizationFilter !== "all") params.set("organizationId", organizationFilter)
       if (branchFilter !== "all") params.set("branchId", branchFilter)
+      if (createdByFilter !== "all") params.set("createdById", createdByFilter)
+      if (assignedToFilter !== "all") params.set("assignedToId", assignedToFilter)
 
       const res = await apiRequest<any>(`/tickets?${params.toString()}`)
       setTickets(res?.data || [])
@@ -399,7 +405,7 @@ function TicketsContent() {
     } finally {
       setLoading(false)
     }
-  }, [page, search, statusFilter, priorityFilter, branchFilter])
+  }, [page, search, statusFilter, priorityFilter, organizationFilter, branchFilter, createdByFilter, assignedToFilter])
 
   useEffect(() => {
     fetchTickets()
@@ -649,9 +655,32 @@ function TicketsContent() {
       list = list.filter(t => String(t.status || "").toUpperCase() === statusFilter)
     }
 
+    // Organization filter
+    if (organizationFilter !== "all") {
+      const childIds = new Set(
+        branches.filter((b: any) => String(b.parentId || "") === organizationFilter).map((b: any) => String(b.id))
+      )
+      childIds.add(organizationFilter)
+      list = list.filter(t => childIds.has(String((t as any).branchId || t.branch?.id || "")))
+    }
+
     // Branch filter
     if (branchFilter !== "all") {
       list = list.filter(t => String((t as any).branchId || t.branch?.id || "") === branchFilter)
+    }
+
+    // Created By filter
+    if (createdByFilter !== "all") {
+      list = list.filter(t => String((t as any).createdById || t.createdBy?.id || "") === createdByFilter)
+    }
+
+    // Assigned To filter
+    if (assignedToFilter !== "all") {
+      if (assignedToFilter === "unassigned") {
+        list = list.filter(t => !((t as any).assignedToId || t.assignedTo?.id))
+      } else {
+        list = list.filter(t => String((t as any).assignedToId || t.assignedTo?.id || "") === assignedToFilter)
+      }
     }
 
     // Search filter
@@ -665,7 +694,7 @@ function TicketsContent() {
     }
 
     return list
-  }, [allTickets, dashboardDateRange, dashboardType, statusFilter, branchFilter, dashboardSearch])
+  }, [allTickets, dashboardDateRange, dashboardType, statusFilter, organizationFilter, branchFilter, createdByFilter, assignedToFilter, branches, dashboardSearch])
 
   // Aggregate Chart Values
   const widgetStats = useMemo(() => {
@@ -1158,6 +1187,22 @@ function TicketsContent() {
                 </select>
               </div>
 
+              {branches.some((b: any) => !b.parentId) && (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-muted-foreground">Org:</span>
+                  <select
+                    className="rounded-md border border-slate-200 dark:border-slate-800 bg-background text-foreground p-1.5 text-xs font-semibold"
+                    value={organizationFilter}
+                    onChange={(e) => { setOrganizationFilter(e.target.value); setPage(1) }}
+                  >
+                    <option value="all">All Orgs</option>
+                    {branches.filter((b: any) => !b.parentId).map(b => (
+                      <option key={b.id} value={String(b.id)}>{b.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {branches.length > 0 && (
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-semibold text-muted-foreground">Branch:</span>
@@ -1172,6 +1217,38 @@ function TicketsContent() {
                     ))}
                   </select>
                 </div>
+              )}
+
+              {assignableUsers.length > 0 && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-muted-foreground">Created By:</span>
+                    <select
+                      className="rounded-md border border-slate-200 dark:border-slate-800 bg-background text-foreground p-1.5 text-xs font-semibold"
+                      value={createdByFilter}
+                      onChange={(e) => { setCreatedByFilter(e.target.value); setPage(1) }}
+                    >
+                      <option value="all">All Creators</option>
+                      {assignableUsers.map(u => (
+                        <option key={u.id} value={String(u.id)}>{u.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-muted-foreground">Assigned:</span>
+                    <select
+                      className="rounded-md border border-slate-200 dark:border-slate-800 bg-background text-foreground p-1.5 text-xs font-semibold"
+                      value={assignedToFilter}
+                      onChange={(e) => { setAssignedToFilter(e.target.value); setPage(1) }}
+                    >
+                      <option value="all">All Assignees</option>
+                      <option value="unassigned">Unassigned</option>
+                      {assignableUsers.map(u => (
+                        <option key={u.id} value={String(u.id)}>{u.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </>
               )}
 
               <div className="ml-auto">
@@ -1461,6 +1538,17 @@ function TicketsContent() {
                   <SelectItem value="CRITICAL">Urgent</SelectItem>
                 </SelectContent>
               </Select>
+              {branches.some((b: any) => !b.parentId) && (
+                <Select value={organizationFilter} onValueChange={v => { setOrganizationFilter(v); setPage(1) }}>
+                  <SelectTrigger className="w-[170px]"><Building className="h-4 w-4 mr-2" /><SelectValue placeholder="All Orgs" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Organizations</SelectItem>
+                    {branches.filter((b: any) => !b.parentId).map(b => (
+                      <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
               {branches.length > 0 && (
                 <Select value={branchFilter} onValueChange={v => { setBranchFilter(v); setPage(1) }}>
                   <SelectTrigger className="w-[180px]"><Building className="h-4 w-4 mr-2" /><SelectValue placeholder="All Branches" /></SelectTrigger>
@@ -1471,6 +1559,29 @@ function TicketsContent() {
                     ))}
                   </SelectContent>
                 </Select>
+              )}
+              {assignableUsers.length > 0 && (
+                <>
+                  <Select value={createdByFilter} onValueChange={v => { setCreatedByFilter(v); setPage(1) }}>
+                    <SelectTrigger className="w-[170px]"><SelectValue placeholder="Created By" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Creators</SelectItem>
+                      {assignableUsers.map(u => (
+                        <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={assignedToFilter} onValueChange={v => { setAssignedToFilter(v); setPage(1) }}>
+                    <SelectTrigger className="w-[170px]"><SelectValue placeholder="Assigned To" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Assignees</SelectItem>
+                      <SelectItem value="unassigned">Unassigned</SelectItem>
+                      {assignableUsers.map(u => (
+                        <SelectItem key={u.id} value={String(u.id)}>{u.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
               )}
               <Button variant="outline" size="icon" onClick={fetchTickets}>
                 <RefreshCw className="h-4 w-4" />
@@ -1501,6 +1612,16 @@ function TicketsContent() {
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                             {getPriorityIcon(ticket.priority)}
                             <span className="font-mono text-xs font-bold text-muted-foreground">{ticket.ticketNumber}</span>
+                            <Link
+                              href={`/tickets/${ticket.id}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={e => e.stopPropagation()}
+                              title="Open Ticket in New Tab"
+                              className="text-muted-foreground hover:text-primary"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
                             <Badge className={`${getStatusColor(ticket.status)} text-[10px] px-2 py-0.5 font-semibold`}>{ticket.status.replace("_", " ")}</Badge>
                             {ticket.ticketTypeId && <Badge variant="outline" className="text-[10px] px-2 py-0.5">{ticketTypes.find(type => type.id === ticket.ticketTypeId)?.name || "Other"}</Badge>}
                           </div>

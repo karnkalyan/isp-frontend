@@ -251,6 +251,9 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
     checkLoginNotifications();
   }, [user, loading, mounted]);
 
+  const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase();
+  const isSuperAdmin = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower);
+
   return (
     <DashboardShellContext.Provider value={true}>
       <div
@@ -263,7 +266,23 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         {!useMobilePortalLayout && <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />}
         <div className="flex flex-1 flex-col overflow-hidden">
           {!useMobilePortalLayout && <Navbar onMenuClick={() => setSidebarOpen((o) => !o)} />}
-          <main className="flex-1 overflow-auto p-3 pb-24 sm:p-4 md:p-6 md:pb-6">
+          <main
+            className={`flex-1 overflow-auto p-3 pb-24 sm:p-4 md:p-6 md:pb-6 ${!isSuperAdmin ? "select-none" : ""}`}
+            onCopy={(e) => {
+              if (isSuperAdmin) return;
+              const tag = (e.target as HTMLElement | null)?.tagName;
+              if (tag !== "INPUT" && tag !== "TEXTAREA") {
+                e.preventDefault();
+              }
+            }}
+            onCut={(e) => {
+              if (isSuperAdmin) return;
+              const tag = (e.target as HTMLElement | null)?.tagName;
+              if (tag !== "INPUT" && tag !== "TEXTAREA") {
+                e.preventDefault();
+              }
+            }}
+          >
             {isAuthorized ? children : <div className="flex items-center justify-center h-full">Redirecting...</div>}
           </main>
           {isMobile && <BottomNav />}

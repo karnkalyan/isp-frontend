@@ -269,8 +269,10 @@ export default function CollectionRechargeReportPage() {
       if (paymentMode !== "ALL") p.set("paymentMode", paymentMode)
       if (accountSync !== "ALL") p.set("accountSync", accountSync)
       if (search.trim()) p.set("search", search.trim())
-      p.set("page", String(page))
-      p.set("limit", "25")
+      if (!extra.format || extra.format === "json") {
+        p.set("page", String(page))
+        p.set("limit", "25")
+      }
       Object.entries(extra).forEach(([k, v]) => p.set(k, v))
       return p
     },

@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw, MapPin, Building2 } from "lucide-react"
+import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw, MapPin, Building2, ExternalLink, Download } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
@@ -355,6 +355,9 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       if (f?.search && f.search.trim()) {
         params.set("search", f.search.trim())
       }
+      if (f?.area && f.area.trim()) {
+        params.set("area", f.area.trim())
+      }
       if (f?.status && f.status !== "all") {
         params.set("status", f.status)
       }
@@ -486,8 +489,12 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     fetchCustomers(1, pagination.limit, filters)
   }, [
     filters?.search,
+    filters?.area,
     filters?.status,
     filters?.onlineStatus,
+    filters?.expiryFilter,
+    filters?.from,
+    filters?.to,
     filters?.packageId,
     filters?.planId,
     filters?.duration,
@@ -530,7 +537,89 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
   }
 
   const handleViewProfile = (customerId: string) => {
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("customers_return_url", `${window.location.pathname}${window.location.search}`)
+    }
     router.push(`/customers/${customerId}`)
+  }
+
+  const canExportCustomers =
+    isAdminUser || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
+
+  const handleExportCustomers = (onlySelected = false) => {
+    const sourceRows = onlySelected
+      ? customers.filter((c) => selectedCustomers.includes(String(c.id)))
+      : customers
+    if (!sourceRows.length) {
+      toast.error("No customers to export")
+      return
+    }
+    const esc = (v: any) => {
+      const s = String(v ?? "")
+      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    }
+    const headers = [
+      "Customer ID",
+      "Name",
+      ...(isAdminUser ? ["Mobile / Phone"] : []),
+      "Address",
+      "Username",
+      "Organization",
+      "Branch",
+      "Plan",
+      "Status",
+      "Expiry",
+    ]
+    const lines = [
+      headers.join(","),
+      ...sourceRows.map((c: any) => {
+        const addr = [c.address, c.street, c.district].filter(Boolean).join(", ")
+        return [
+          c.customerUniqueId || c.id,
+          `${c.firstName || ""} ${c.lastName || ""}`.trim(),
+          ...(isAdminUser ? [c.phoneNumber || ""] : []),
+          addr,
+          c.radiusUsername || c.connectionUsers?.[0]?.username || "",
+          c.branch?.name || "",
+          c.subBranch?.name || "",
+          c.packageName || c.subscribedPkg?.packageName || "",
+          c.status || "",
+          c.planEnd ? new Date(c.planEnd).toISOString().slice(0, 10) : "",
+        ]
+          .map(esc)
+          .join(",")
+      }),
+    ]
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `customers-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+    toast.success(`Exported ${sourceRows.length} customer(s)`)
+  }
+
+  const handleBulkStatusUpdate = async (nextStatus: "active" | "suspended") => {
+    if (!isAdminUser || selectedCustomers.length === 0) return
+    const tId = toast.loading(`Updating ${selectedCustomers.length} customer(s) to ${nextStatus}...`)
+    let ok = 0
+    for (const cid of selectedCustomers) {
+      try {
+        await apiRequest(`/customer/${cid}/status`, {
+          method: "PATCH",
+          body: JSON.stringify({ status: nextStatus }),
+        })
+        ok++
+      } catch {
+        // continue remaining
+      }
+    }
+    toast.success(`Updated ${ok}/${selectedCustomers.length} customer(s) to ${nextStatus}`, { id: tId })
+    setSelectedCustomers([])
+    fetchCustomers(pagination.page, pagination.limit, filters)
   }
 
   const handleViewInvoices = (customerId: string) => {
@@ -1128,6 +1217,9 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                               <DropdownMenuItem onClick={() => handleViewProfile(customerId)}>
                                 <User className="mr-2 h-4 w-4" /> View Profile
                               </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => window.open(`/customers/${customerId}`, "_blank", "noopener,noreferrer")}>
+                                <ExternalLink className="mr-2 h-4 w-4" /> Open in New Tab
+                              </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleViewInvoices(customerId)}>
                                 <FileText className="mr-2 h-4 w-4" /> View Invoices
                               </DropdownMenuItem>
@@ -1248,12 +1340,24 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
               <Button variant="outline" size="sm">Bulk Actions</Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => toast.loading(`Exporting ${selectedCustomers.length} customers...`)}>
-                Export Selected
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => toast.loading(`Sending emails...`)}>
-                Send Email
-              </DropdownMenuItem>
+              {canExportCustomers && (
+                <DropdownMenuItem onClick={() => handleExportCustomers(true)}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Export Selected ({selectedCustomers.length})
+                </DropdownMenuItem>
+              )}
+              {isAdminUser && (
+                <>
+                  <DropdownMenuItem onClick={() => handleBulkStatusUpdate("active")}>
+                    <CheckCircle className="mr-2 h-4 w-4 text-green-600" />
+                    Bulk Activate Selected
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => handleBulkStatusUpdate("suspended")}>
+                    <Ban className="mr-2 h-4 w-4 text-amber-600" />
+                    Bulk Suspend Selected
+                  </DropdownMenuItem>
+                </>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 className="text-red-600"

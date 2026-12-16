@@ -20,6 +20,7 @@ function CustomersPageContent() {
   const buildFiltersFromQuery = (): CustomerFilterValues => ({
     ...defaultCustomerFilters,
     search: searchParams.get("search") || "",
+    area: searchParams.get("area") || "",
     status: searchParams.get("status") || "all",
     onlineStatus: searchParams.get("onlineStatus") || "all",
     expiryFilter: searchParams.get("expiryFilter") || "all",
@@ -37,8 +38,35 @@ function CustomersPageContent() {
     setFilters(buildFiltersFromQuery())
   }, [searchParams])
 
+  const handleFiltersChange = (next: CustomerFilterValues) => {
+    setFilters(next)
+    const params = new URLSearchParams()
+    if (next.search) params.set("search", next.search)
+    if (next.area) params.set("area", next.area)
+    if (next.status && next.status !== "all") params.set("status", next.status)
+    if (next.onlineStatus && next.onlineStatus !== "all") params.set("onlineStatus", next.onlineStatus)
+    if (next.expiryFilter && next.expiryFilter !== "all") params.set("expiryFilter", next.expiryFilter)
+    if (next.from) params.set("from", next.from)
+    if (next.to) params.set("to", next.to)
+    if (next.packageId && next.packageId !== "all") params.set("packageId", next.packageId)
+    if (next.planId && next.planId !== "all") params.set("planId", next.planId)
+    if (next.duration && next.duration !== "all") params.set("duration", next.duration)
+    if (next.organizationId && next.organizationId !== "all") params.set("organizationId", next.organizationId)
+    if (next.branchId && next.branchId !== "all") params.set("branchId", next.branchId)
+    if (next.connectionType && next.connectionType !== "all") params.set("connectionType", next.connectionType)
+    const qs = params.toString()
+    const targetUrl = qs ? `/customers/all?${qs}` : "/customers/all"
+    if (typeof window !== "undefined") {
+      sessionStorage.setItem("customers_return_url", targetUrl)
+    }
+    router.replace(targetUrl, { scroll: false })
+  }
+
   const handleResetFilters = () => {
     setFilters(defaultCustomerFilters)
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("customers_return_url")
+    }
     router.replace("/customers/all")
   }
 
@@ -61,7 +89,7 @@ function CustomersPageContent() {
 
       <CustomerFilters
         filters={filters}
-        onFilterChange={setFilters}
+        onFilterChange={handleFiltersChange}
         onReset={handleResetFilters}
       />
       <CustomersList

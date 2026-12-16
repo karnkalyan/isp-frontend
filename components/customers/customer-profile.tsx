@@ -4280,7 +4280,19 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
         <div className="flex flex-col items-center gap-2">
           <AlertCircle className="h-8 w-8 text-destructive" />
           <p className="text-sm text-muted-foreground">{error || "Customer not found"}</p>
-          <Button variant="outline" size="sm" onClick={() => router.push('/customers')} className="mt-2">Back to Customers</Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              const saved = typeof window !== "undefined" ? sessionStorage.getItem("customers_return_url") : null
+              if (saved) router.push(saved)
+              else if (typeof window !== "undefined" && window.history.length > 1) router.back()
+              else router.push("/customers/all")
+            }}
+            className="mt-2"
+          >
+            Back to Customers
+          </Button>
         </div>
       </div>
     )
@@ -8638,6 +8650,8 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-slate-700">
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">Date</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Disconnect Time</th>
+                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Usage (DL / UL)</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">Username</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">Password</th>
                         <th className="text-left py-2 px-3 font-medium text-muted-foreground">MAC</th>
@@ -8652,7 +8666,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                     <tbody>
                       {logsToRender.length === 0 ? (
                         <tr>
-                          <td colSpan={10} className="text-center py-8 text-muted-foreground">
+                          <td colSpan={12} className="text-center py-8 text-muted-foreground">
                             No connection user saved for this customer.
                           </td>
                         </tr>
@@ -8661,6 +8675,14 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                           <tr key={log.id || idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                             <td className="py-2 px-3 whitespace-nowrap text-xs">
                               {log.date ? new Date(log.date).toLocaleString() : "N/A"}
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap text-xs text-muted-foreground">
+                              {log.disconnectTime ? new Date(log.disconnectTime).toLocaleString() : "—"}
+                            </td>
+                            <td className="py-2 px-3 whitespace-nowrap font-mono text-xs">
+                              {log.downloadBytes || log.uploadBytes
+                                ? `${((Number(log.downloadBytes || 0)) / (1024 * 1024)).toFixed(2)} MB / ${((Number(log.uploadBytes || 0)) / (1024 * 1024)).toFixed(2)} MB`
+                                : "—"}
                             </td>
                             <td className="py-2 px-3 font-mono text-xs">{log.username}</td>
                             <td className="py-2 px-3">
@@ -8677,6 +8699,9 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
                             <td className="py-2 px-3">
                               <div className="flex items-center gap-2 whitespace-nowrap">
                                 <span className="font-mono text-xs">{log.mac || "N/A"}</span>
+                                {log.macMismatch && (
+                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MAC Mismatch</Badge>
+                                )}
                                 {canMacReset &&
                                   log.reply === "Access-Accept" &&
                                   (log.boundMac || /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(log.mac || ""))) &&

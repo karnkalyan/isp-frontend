@@ -12,6 +12,7 @@ import { apiRequest } from "@/lib/api"
 
 export interface CustomerFilterValues {
   search: string
+  area?: string
   status: string
   onlineStatus: string
   expiryFilter: string
@@ -27,6 +28,7 @@ export interface CustomerFilterValues {
 
 export const defaultCustomerFilters: CustomerFilterValues = {
   search: "",
+  area: "",
   status: "all",
   onlineStatus: "all",
   expiryFilter: "all",
@@ -285,7 +287,7 @@ export function CustomerFilters({
           <div className="relative w-full xl:min-w-[260px] xl:flex-1">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search by name, ID, phone, email, username, MAC..."
+              placeholder="Search name, ID, phone, address, username, MAC..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="pl-9 pr-8 bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white"
@@ -300,6 +302,14 @@ export function CustomerFilters({
                 <X className="h-4 w-4" />
               </button>
             )}
+          </div>
+          <div className="w-full sm:w-[190px]">
+            <Input
+              placeholder="Filter by address / area..."
+              value={currentFilters.area || ""}
+              onChange={(e) => handleFieldChange("area" as any, e.target.value)}
+              className="bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white"
+            />
           </div>
 
           {/* Quick Filters */}
