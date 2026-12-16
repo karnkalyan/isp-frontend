@@ -1553,9 +1553,10 @@ function EditAssignedDeviceDialog({ open, onOpenChange, device, customerId, onSa
 // ========== Main Component ==========
 interface CustomerProfileProps {
   customerId?: string
+  defaultTab?: string
 }
 
-export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileProps = {}) {
+export function CustomerProfile({ customerId: customerIdProp, defaultTab }: CustomerProfileProps = {}) {
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "super_admin", "global admin", "global_admin"].includes(currentRoleLower)
@@ -1635,7 +1636,7 @@ export function CustomerProfile({ customerId: customerIdProp }: CustomerProfileP
   }, [])
   const roleName = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isFieldStaff = roleName.includes("field staff") || roleName.includes("field_staff")
-  const [activeTab, setActiveTab] = useState("overview")
+  const [activeTab, setActiveTab] = useState(defaultTab || "overview")
   const [customer, setCustomer] = useState<Customer | null>(null)
   const maxAllowedDiscountPct = useMemo(() => {
     let roleCap = 0
