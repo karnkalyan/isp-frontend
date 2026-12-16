@@ -77,6 +77,8 @@ type Branch = {
     deductBalanceOnCredit?: boolean
     allowTrialToActive?: boolean
     isReseller?: boolean
+    resellerRequireHardware?: boolean
+    resellerSyncToAccounting?: boolean
     showNepalPayQr?: boolean
     accountingFinTag?: string | null
     accountingFinTagCategory?: string | null
@@ -202,6 +204,8 @@ export default function BranchForm() {
         allowCredit: true,
         deductBalanceOnCredit: true,
         isReseller: false,
+        resellerRequireHardware: false,
+        resellerSyncToAccounting: false,
         showNepalPayQr: false,
         accountingFinTag: "",
         accountingFinTagCategory: "",
@@ -225,6 +229,8 @@ export default function BranchForm() {
         deductBalanceOnCredit: true,
         allowTrialToActive: true,
         isReseller: false,
+        resellerRequireHardware: false,
+        resellerSyncToAccounting: false,
         showNepalPayQr: false,
         smsEnabled: true,
     })
@@ -414,6 +420,8 @@ export default function BranchForm() {
             allowCredit: formData.allowCredit,
             deductBalanceOnCredit: formData.deductBalanceOnCredit,
             isReseller: formData.isReseller,
+            resellerRequireHardware: formData.resellerRequireHardware,
+            resellerSyncToAccounting: formData.resellerSyncToAccounting,
             showNepalPayQr: formData.showNepalPayQr,
             accountingFinTag: formData.accountingFinTag.trim() || null,
             accountingFinTagCategory: formData.accountingFinTagCategory.trim() || null,
@@ -470,6 +478,8 @@ export default function BranchForm() {
             allowCredit: branch.allowCredit !== false,
             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
             isReseller: branch.isReseller === true,
+            resellerRequireHardware: branch.resellerRequireHardware === true,
+            resellerSyncToAccounting: branch.resellerSyncToAccounting === true,
             showNepalPayQr: branch.showNepalPayQr === true,
             accountingFinTag: branch.accountingFinTag || "",
             accountingFinTagCategory: branch.accountingFinTagCategory || "",
@@ -567,6 +577,8 @@ export default function BranchForm() {
             allowCredit: true,
             deductBalanceOnCredit: true,
             isReseller: false,
+            resellerRequireHardware: false,
+            resellerSyncToAccounting: false,
             showNepalPayQr: false,
             accountingFinTag: "",
             accountingFinTagCategory: "",
@@ -1192,6 +1204,34 @@ export default function BranchForm() {
                                         className="data-[state=checked]:bg-amber-600"
                                     />
                                 </div>
+                                {formData.isReseller && (
+                                    <div className="ml-4 pl-3 border-l-2 border-amber-500/40 space-y-2.5">
+                                        <div className="flex items-center justify-between p-2.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]/70">
+                                            <div className="pr-3">
+                                                <Label className="text-xs font-semibold dark:text-white">Require ONT &amp; Drop Wire on Add Customer</Label>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Default OFF: If enabled, ONT &amp; Drop Wire from inventory are compulsory for this reseller&apos;s new customers.
+                                                </p>
+                                            </div>
+                                            <Switch
+                                                checked={formData.resellerRequireHardware}
+                                                onCheckedChange={(checked) => setFormData({ ...formData, resellerRequireHardware: checked })}
+                                            />
+                                        </div>
+                                        <div className="flex items-center justify-between p-2.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]/70">
+                                            <div className="pr-3">
+                                                <Label className="text-xs font-semibold dark:text-white">Send Customers &amp; Invoices to Accounting</Label>
+                                                <p className="text-[11px] text-muted-foreground">
+                                                    Default OFF: Keep disabled so reseller customer invoices are not pushed to Nepurix/Accounting.
+                                                </p>
+                                            </div>
+                                            <Switch
+                                                checked={formData.resellerSyncToAccounting}
+                                                onCheckedChange={(checked) => setFormData({ ...formData, resellerSyncToAccounting: checked })}
+                                            />
+                                        </div>
+                                    </div>
+                                )}
                                 <div className="flex items-center justify-between p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
                                     <div className="pr-3">
                                         <Label className="text-sm font-semibold dark:text-white">Show NEPALPAY QR Top-Up</Label>
@@ -1785,6 +1825,8 @@ export default function BranchForm() {
                                                                             deductBalanceOnCredit: branch.deductBalanceOnCredit !== false,
                                                                             allowTrialToActive: branch.allowTrialToActive !== false,
                                                                             isReseller: branch.isReseller === true,
+                                                                            resellerRequireHardware: branch.resellerRequireHardware === true,
+                                                                            resellerSyncToAccounting: branch.resellerSyncToAccounting === true,
                                                                             showNepalPayQr: branch.showNepalPayQr === true,
                                                                             smsEnabled: branch.smsEnabled !== false,
                                                                         })
@@ -1993,6 +2035,34 @@ export default function BranchForm() {
                                 className="data-[state=checked]:bg-amber-600"
                             />
                         </div>
+                        {controlsForm.isReseller && (
+                            <div className="ml-3 pl-3 border-l-2 border-amber-500/40 space-y-2">
+                                <div className="flex items-center justify-between p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]/70">
+                                    <div className="pr-3">
+                                        <h4 className="text-xs font-semibold dark:text-white">Require ONT &amp; Drop Wire on Add Customer</h4>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Default OFF: Require ONT &amp; Drop Wire selection when adding customers under this reseller.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={controlsForm.resellerRequireHardware}
+                                        onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, resellerRequireHardware: checked }))}
+                                    />
+                                </div>
+                                <div className="flex items-center justify-between p-3 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]/70">
+                                    <div className="pr-3">
+                                        <h4 className="text-xs font-semibold dark:text-white">Send Customers &amp; Invoices to Accounting</h4>
+                                        <p className="text-[11px] text-muted-foreground">
+                                            Default OFF: When OFF, reseller invoices &amp; customer data are not sent to Accounting.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        checked={controlsForm.resellerSyncToAccounting}
+                                        onCheckedChange={(checked) => setControlsForm((prev) => ({ ...prev, resellerSyncToAccounting: checked }))}
+                                    />
+                                </div>
+                            </div>
+                        )}
                         <div className="flex items-center justify-between p-3.5 border rounded-lg dark:border-[#334155] dark:bg-[#1e293b]">
                             <div className="pr-3">
                                 <h4 className="text-sm font-semibold dark:text-white">Show NEPALPAY QR Top-Up</h4>

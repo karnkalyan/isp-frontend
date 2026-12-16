@@ -1687,7 +1687,7 @@ export function AddCustomerForm() {
   const [loadingLeadDetails, setLoadingLeadDetails] = useState(false)
   const processedLeadIdRef = useRef<number | null>(null)
 
-  const isResellerBranch = useMemo(() => {
+  const { isResellerBranch, resellerRequiresHardware } = useMemo(() => {
     const nodes = [
       selectedLead?.subBranch,
       selectedLead?.subBranch?.parent,
@@ -1696,7 +1696,11 @@ export function AddCustomerForm() {
       selectedLead?.branch?.parent,
       selectedLead?.branch?.parent?.parent,
     ].filter(Boolean)
-    return nodes.some((n: any) => n?.isReseller === true)
+    const resellerNodes = nodes.filter((n: any) => n?.isReseller === true)
+    return {
+      isResellerBranch: resellerNodes.length > 0,
+      resellerRequiresHardware: resellerNodes.some((n: any) => n?.resellerRequireHardware === true),
+    }
   }, [selectedLead])
 
   // ========== Form State ==========
@@ -2864,8 +2868,8 @@ export function AddCustomerForm() {
       }
     }
 
-    // Compulsory ONT & Drop Wire for non-reseller branches (reseller branches can assign devices per own requirement)
-    if (!isResellerBranch) {
+    // Compulsory ONT & Drop Wire for non-reseller branches (and for reseller branches if resellerRequireHardware is enabled)
+    if (!isResellerBranch || resellerRequiresHardware) {
       if (isInfraShare) {
         if (devices.length === 0) {
           newErrors.devices = "Please select at least one device for Infra Share provisioning"
@@ -2930,7 +2934,7 @@ export function AddCustomerForm() {
 
     setErrors(newErrors)
     return isValid
-  }, [selectedLead, isFiber, isInfraShare, isResellerBranch, devices, serviceDetails.connectionType, serviceDetails.subscribedPkgId, referenceDetails.customerTypeId, provisionDetails.splitterId, selectedDiscoveredOnt, matchedDeviceForOnt, wirelessCredentials, formValues.idNumber, customerLogin.username, usernameStatuses])
+  }, [selectedLead, isFiber, isInfraShare, isResellerBranch, resellerRequiresHardware, devices, serviceDetails.connectionType, serviceDetails.subscribedPkgId, referenceDetails.customerTypeId, provisionDetails.splitterId, selectedDiscoveredOnt, matchedDeviceForOnt, wirelessCredentials, formValues.idNumber, customerLogin.username, usernameStatuses])
 
   const handleTabChange = useCallback((newTab: string) => {
     // Do not let users bypass the required identity field by clicking a tab.
