@@ -141,6 +141,8 @@ export function SystemSettings() {
     showLicenseTab: true,
     isVpsVersion: true,
     syncFirstInvoiceToAccounting: "true",
+    oltSnmpAutoSyncEnabled: "true",
+    oltSnmpAutoSyncIntervalMinutes: "60",
     discountAllocationMode: "PROPORTIONAL_AMOUNT",
     leadBranchValidation: "optional",
     allowDuplicateLeadPhone: "false",
@@ -364,6 +366,8 @@ export function SystemSettings() {
             showLicenseTab: data.showLicenseTab !== 'false',
             isVpsVersion: data.isVpsVersion !== 'false',
             syncFirstInvoiceToAccounting: data.syncFirstInvoiceToAccounting !== undefined ? String(data.syncFirstInvoiceToAccounting) : 'true',
+            oltSnmpAutoSyncEnabled: data.oltSnmpAutoSyncEnabled !== undefined ? String(data.oltSnmpAutoSyncEnabled) : 'true',
+            oltSnmpAutoSyncIntervalMinutes: data.oltSnmpAutoSyncIntervalMinutes !== undefined ? String(data.oltSnmpAutoSyncIntervalMinutes) : '60',
             discountAllocationMode: data.discountAllocationMode ? String(data.discountAllocationMode) : 'PROPORTIONAL_AMOUNT',
             leadBranchValidation: data.leadBranchValidation || prev.leadBranchValidation,
             allowDuplicateLeadPhone: data.allowDuplicateLeadPhone || prev.allowDuplicateLeadPhone,
@@ -1546,6 +1550,40 @@ export function SystemSettings() {
                 checked={String(settings.syncFirstInvoiceToAccounting) !== "false"}
                 onCheckedChange={(checked) => updateSetting("syncFirstInvoiceToAccounting", checked.toString())}
               />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-sky-50/50 dark:bg-sky-950/20 border-sky-200/60 dark:border-sky-800/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-sky-900 dark:text-sky-300">Auto Pull OLT ONT Info via SNMP</Label>
+                  <span className="text-[10px] font-semibold bg-sky-200/80 text-sky-800 dark:bg-sky-900 dark:text-sky-200 px-1.5 py-0.5 rounded">
+                    {String(settings.oltSnmpAutoSyncEnabled) === "false" ? "Off" : `Every ${settings.oltSnmpAutoSyncIntervalMinutes || "60"} min`}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Automatically pulls ONT online/offline status and RX/TX optical power from active OLTs via SNMP in the background (default: 1 hour).
+                </p>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <select
+                  value={settings.oltSnmpAutoSyncIntervalMinutes || "60"}
+                  onChange={(e) => updateSetting("oltSnmpAutoSyncIntervalMinutes", e.target.value)}
+                  disabled={String(settings.oltSnmpAutoSyncEnabled) === "false"}
+                  className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium"
+                >
+                  <option value="15">Every 15 Minutes</option>
+                  <option value="30">Every 30 Minutes</option>
+                  <option value="60">Every 1 Hour (Default)</option>
+                  <option value="120">Every 2 Hours</option>
+                  <option value="360">Every 6 Hours</option>
+                  <option value="720">Every 12 Hours</option>
+                  <option value="1440">Every 24 Hours</option>
+                </select>
+                <Switch
+                  checked={String(settings.oltSnmpAutoSyncEnabled) !== "false"}
+                  onCheckedChange={(checked) => updateSetting("oltSnmpAutoSyncEnabled", checked.toString())}
+                />
+              </div>
             </div>
 
             <div className="md:col-span-2 p-3 border rounded-lg bg-slate-50/70 dark:bg-slate-900/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-1">
