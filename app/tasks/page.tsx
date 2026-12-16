@@ -9,6 +9,13 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { apiRequest } from "@/lib/api"
 import { toast } from "react-hot-toast"
 import {
@@ -132,8 +139,17 @@ export default function TasksPage() {
 
   const isFieldStaff = useMemo(() => {
     const roleStr = typeof user?.role === "string" ? user.role : (user?.role?.name || "")
-    return roleStr.toLowerCase().includes("field staff") || roleStr.toLowerCase().includes("field_staff")
-  }, [user])
+    const roleLower = roleStr.toLowerCase()
+    if (isGlobalAdmin || roleLower.includes("branch admin") || roleLower.includes("sub branch admin") || roleLower.includes("manager")) {
+      return false
+    }
+    return (
+      roleLower.includes("field staff") ||
+      roleLower.includes("field_staff") ||
+      roleLower.includes("technical") ||
+      roleLower.includes("technician")
+    )
+  }, [user, isGlobalAdmin])
 
   // View state: dashboard, list, timeline
   const [viewMode, setViewMode] = useState<"dashboard" | "list" | "timeline">("dashboard")
@@ -1357,70 +1373,47 @@ export default function TasksPage() {
                               <Badge variant="outline" className="text-xs font-semibold">{t.priority}</Badge>
                             </td>
                             <td className="p-4">{getStatusBadge(t.status)}</td>
-                            <td className="p-4 text-right relative">
-                              <div className="inline-block text-left">
-                                <Button 
-                                  variant="ghost" 
-                                  size="icon" 
-                                  className="h-8 w-8"
-                                  onClick={() => setOpenDropdownId(openDropdownId === t.id ? null : t.id)}
-                                >
-                                  <MoreVertical className="h-4 w-4" />
-                                </Button>
-                                {openDropdownId === t.id && (
-                                  <>
-                                    <div className="fixed inset-0 z-40" onClick={() => setOpenDropdownId(null)}></div>
-                                    <div className="absolute right-0 mt-1 w-48 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 py-1 text-left">
-                                      <button 
-                                        onClick={() => { fetchTaskDetails(t.id); setViewMode("list"); setOpenDropdownId(null); }} 
-                                        className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 font-medium"
-                                      >
-                                        <ListIcon className="h-3.5 w-3.5 text-muted-foreground" /> View Details
-                                      </button>
-                                      {!isFieldStaff && (
-                                        <button 
-                                          onClick={() => { handleEditOpen(t); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 font-medium"
-                                        >
-                                          <Edit className="h-3.5 w-3.5 text-primary" /> Edit Task
-                                        </button>
-                                      )}
-                                      {["PENDING", "ACCEPTED"].includes(t.status) && (
-                                        <button 
-                                          onClick={() => { handleStatusUpdate(t.id, "IN_PROGRESS"); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-blue-600 font-semibold flex items-center gap-1.5"
-                                        >
-                                          <Activity className="h-3.5 w-3.5" /> Start Job (GPS)
-                                        </button>
-                                      )}
-                                      {t.status === "IN_PROGRESS" && (
-                                        <button 
-                                          onClick={() => { handleStatusUpdate(t.id, "COMPLETED"); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-green-600 font-semibold flex items-center gap-1.5"
-                                        >
-                                          <CheckCircle2 className="h-3.5 w-3.5" /> Complete (GPS)
-                                        </button>
-                                      )}
-                                      {!isRestrictedCloseRole && !["COMPLETED", "CANCELLED"].includes(t.status) && (
-                                        <button 
-                                          onClick={() => { handleStatusUpdate(t.id, "COMPLETED"); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 font-semibold flex items-center gap-1.5"
-                                        >
-                                          <CheckCircle2 className="h-3.5 w-3.5" /> Close Task
-                                        </button>
-                                      )}
-                                      {t.status !== "CANCELLED" && t.status !== "COMPLETED" && (
-                                        <button 
-                                          onClick={() => { handleStatusUpdate(t.id, "CANCELLED"); setOpenDropdownId(null); }} 
-                                          className="w-full text-left px-4 py-2.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800 text-red-600 font-semibold flex items-center gap-1.5 border-t"
-                                        >
-                                          <XCircle className="h-3.5 w-3.5" /> Cancel Job
-                                        </button>
-                                      )}
-                                    </div>
-                                  </>
-                                )}
-                              </div>
+                            <td className="p-4 text-right">
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <MoreVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48">
+                                  <DropdownMenuItem onClick={() => { fetchTaskDetails(t.id); setViewMode("list"); }}>
+                                    <ListIcon className="mr-2 h-3.5 w-3.5 text-muted-foreground" /> View Details
+                                  </DropdownMenuItem>
+                                  {!isFieldStaff && (
+                                    <DropdownMenuItem onClick={() => handleEditOpen(t)}>
+                                      <Edit className="mr-2 h-3.5 w-3.5 text-primary" /> Edit Task
+                                    </DropdownMenuItem>
+                                  )}
+                                  {["PENDING", "ACCEPTED"].includes(t.status) && (
+                                    <DropdownMenuItem className="text-blue-600 font-semibold" onClick={() => handleStatusUpdate(t.id, "IN_PROGRESS")}>
+                                      <Activity className="mr-2 h-3.5 w-3.5" /> Start Job (GPS)
+                                    </DropdownMenuItem>
+                                  )}
+                                  {t.status === "IN_PROGRESS" && (
+                                    <DropdownMenuItem className="text-green-600 font-semibold" onClick={() => handleStatusUpdate(t.id, "COMPLETED")}>
+                                      <CheckCircle2 className="mr-2 h-3.5 w-3.5" /> Complete (GPS)
+                                    </DropdownMenuItem>
+                                  )}
+                                  {!isRestrictedCloseRole && !["COMPLETED", "CANCELLED"].includes(t.status) && (
+                                    <DropdownMenuItem className="font-semibold" onClick={() => handleStatusUpdate(t.id, "COMPLETED")}>
+                                      <CheckCircle2 className="mr-2 h-3.5 w-3.5" /> Close Task
+                                    </DropdownMenuItem>
+                                  )}
+                                  {t.status !== "CANCELLED" && t.status !== "COMPLETED" && (
+                                    <>
+                                      <DropdownMenuSeparator />
+                                      <DropdownMenuItem className="text-red-600 font-semibold" onClick={() => handleStatusUpdate(t.id, "CANCELLED")}>
+                                        <XCircle className="mr-2 h-3.5 w-3.5" /> Cancel Job
+                                      </DropdownMenuItem>
+                                    </>
+                                  )}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </td>
                           </tr>
                         )
