@@ -275,7 +275,10 @@ const SIDEBAR_PERMISSION_TREE: SidebarSectionGroup[] = [
       {
         title: "Reports",
         items: [
-          { label: "Reports", perms: ["nav_reports"] },
+          { label: "Billing Invoices Report", perms: ["nav_reports_invoices"] },
+          { label: "Collection & Recharge Report", perms: ["nav_reports_collection"] },
+          { label: "General Reports", perms: ["nav_reports_general"] },
+          { label: "All Reports (Legacy)", perms: ["nav_reports"] },
         ],
       },
       {
@@ -389,6 +392,15 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Show Balance In Header", perms: ["finance_show_balance_header"] },
       { label: "Show Remaining SMS Credit In Header", perms: ["sms_show_credit_header"] },
       { label: "Request Approvals", perms: ["finance_request_approvals"] },
+    ],
+  },
+  {
+    title: "Reports & Search Special Permissions",
+    items: [
+      { label: "Billing Invoices Report Access", perms: ["nav_reports_invoices"] },
+      { label: "Collection & Recharge Report Access", perms: ["nav_reports_collection"] },
+      { label: "General Reports Access", perms: ["nav_reports_general"] },
+      { label: "Search All Branches (Override Branch Scope)", perms: ["search_all_branches"] },
     ],
   },
 ]

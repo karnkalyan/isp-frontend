@@ -9,6 +9,7 @@ import { useTheme } from "next-themes"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { apiRequest } from "@/lib/api"
+import { useBranch } from "@/contexts/BranchContext"
 
 type SearchResult = {
   id: string
@@ -35,6 +36,7 @@ export function SearchModal({ open, onOpenChange, initialQuery = "" }: SearchMod
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const router = useRouter()
   const { resolvedTheme } = useTheme()
+  const { selectedBranchId } = useBranch()
   const isDarkMode = resolvedTheme === "dark"
   const inputRef = useRef<HTMLInputElement>(null)
 
@@ -123,7 +125,7 @@ export function SearchModal({ open, onOpenChange, initialQuery = "" }: SearchMod
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [query, selectedCategory])
+  }, [query, selectedCategory, selectedBranchId])
 
   const handleSelect = (result: SearchResult) => {
     router.push(result.url)
