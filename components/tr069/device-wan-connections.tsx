@@ -87,7 +87,9 @@ interface AccessControls {
 interface ConnectionDetails {
     serviceType: string;
     vlanId: number | null;
+    vlanEnabled: boolean;
     vlanPriority: number | null;
+    ipMode: number | null;
     addressingType: string;
     macAddress: string;
     mtuValue: string;
@@ -187,8 +189,10 @@ interface ConnectionDetails {
 // Form state for adding a WAN connection
 interface WanFormData {
     type: "ppp" | "ip";
+    vlanEnabled: boolean;
     vlanId: string;
     serviceType: "INTERNET" | "VOIP" | "TR069" | "OTHER";
+    ipMode: "1" | "2" | "3";
     isNat: boolean;
     // PPP specific
     username: string;
@@ -204,8 +208,10 @@ interface WanFormData {
 
 const defaultFormData: WanFormData = {
     type: "ip",
+    vlanEnabled: false,
     vlanId: "",
     serviceType: "INTERNET",
+    ipMode: "1",
     isNat: true,
     username: "",
     password: "",
@@ -215,6 +221,14 @@ const defaultFormData: WanFormData = {
     gateway: "",
     isDNS: true,
     dnsServers: "",
+};
+
+const formatIpModeLabel = (mode: number | string | null | undefined): string | null => {
+    const num = mode !== null && mode !== undefined && mode !== "" ? Number(mode) : NaN;
+    if (num === 1) return "IPv4";
+    if (num === 2) return "IPv6";
+    if (num === 3) return "IPv4/IPv6";
+    return null;
 };
 
 export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnectionsProps) {
@@ -235,8 +249,10 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [selectedEditConnection, setSelectedEditConnection] = useState<WanConnection | null>(null);
     const [editFormData, setEditFormData] = useState({
+        vlanEnabled: false,
         vlanId: "",
         serviceType: "INTERNET",
+        ipMode: "1",
         username: "",
         password: "",
         isNat: true,
@@ -277,13 +293,18 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
     const openEditModal = (conn: WanConnection) => {
         const details = getConnectionDetails(conn);
         setSelectedEditConnection(conn);
+        const normalizedService = ["INTERNET", "VOIP", "TR069", "OTHER"].includes((details.serviceType || "").toUpperCase())
+            ? (details.serviceType || "INTERNET").toUpperCase()
+            : (details.serviceType?.toUpperCase().includes("INTERNET") ? "INTERNET" : details.serviceType?.toUpperCase().includes("TR069") ? "TR069" : details.serviceType?.toUpperCase().includes("VOIP") ? "VOIP" : "OTHER");
         setEditFormData({
+            vlanEnabled: Boolean(details.vlanEnabled && details.vlanId),
             vlanId: details.vlanId ? details.vlanId.toString() : "",
-            serviceType: details.serviceType || "INTERNET",
-            username: details.pppoeDetails?.username || "",
+            serviceType: normalizedService,
+            ipMode: details.ipMode ? String(details.ipMode) : (conn.type === "PPP" ? "3" : "1"),
+            username: details.pppoeDetails?.username && details.pppoeDetails.username !== "N/A" ? details.pppoeDetails.username : "",
             password: details.pppoeDetails?.password || "",
             isNat: details.connectionStats?.natEnabled !== false,
-            addressingType: details.addressingType || "DHCP",
+            addressingType: details.addressingType === "Static" ? "Static" : "DHCP",
             externalIp: details.ipDetails.externalIPAddress === "N/A" ? "" : details.ipDetails.externalIPAddress,
             subnet: details.ipDetails.subnetMask === "N/A" ? "" : details.ipDetails.subnetMask,
             gateway: details.ipDetails.defaultGateway === "N/A" ? "" : details.ipDetails.defaultGateway,
@@ -298,14 +319,17 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         const wanId = selectedEditConnection.wanConnectionDeviceIndex;
         const type = selectedEditConnection.type.toLowerCase();
 
-        if (!editFormData.vlanId) {
-            toast.error("VLAN ID is required");
-            return;
+        if (editFormData.vlanEnabled) {
+            const parsedVlan = parseInt(editFormData.vlanId, 10);
+            if (!editFormData.vlanId || Number.isNaN(parsedVlan) || parsedVlan < 1 || parsedVlan > 4094) {
+                toast.error("Valid VLAN ID (1-4094) is required when VLAN is enabled");
+                return;
+            }
         }
 
         if (type === 'ppp') {
-            if (!editFormData.username || !editFormData.password) {
-                toast.error("Username and Password are required for PPPoE");
+            if (!editFormData.username) {
+                toast.error("Username is required for PPPoE");
                 return;
             }
         } else if (type === 'ip' && editFormData.addressingType === 'Static') {
@@ -322,8 +346,10 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                 body: JSON.stringify({
                     wanId,
                     type,
-                    vlanId: parseInt(editFormData.vlanId, 10),
+                    vlanEnabled: editFormData.vlanEnabled,
+                    vlanId: editFormData.vlanEnabled ? parseInt(editFormData.vlanId, 10) : null,
                     serviceType: editFormData.serviceType,
+                    ipMode: parseInt(editFormData.ipMode, 10),
                     staticConfig: {
                         username: editFormData.username,
                         password: editFormData.password,
@@ -335,6 +361,8 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                         isDNS: editFormData.isDNS,
                         dnsServers: editFormData.dnsServers,
                         serviceType: editFormData.serviceType,
+                        vlanEnabled: editFormData.vlanEnabled,
+                        ipMode: parseInt(editFormData.ipMode, 10),
                     }
                 })
             });
@@ -447,15 +475,18 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
 
     const getConnectionDetails = (conn: WanConnection): ConnectionDetails => {
         const params = conn.parameters || {};
+        const wdIdx = conn.wanDeviceIndex || "1";
+        const wcdIdx = conn.wanConnectionDeviceIndex || (conn.type === "PPP" ? "2" : "1");
+        const cIdx = conn.connectionIndex || "1";
         const basePath = conn.type === "PPP"
-            ? "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1"
-            : "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1";
+            ? `InternetGatewayDevice.WANDevice.${wdIdx}.WANConnectionDevice.${wcdIdx}.WANPPPConnection.${cIdx}`
+            : `InternetGatewayDevice.WANDevice.${wdIdx}.WANConnectionDevice.${wcdIdx}.WANIPConnection.${cIdx}`;
 
         const getStr = (path: string) => safeGenieStr(params[`${basePath}.${path}`]);
         const getBool = (path: string) => {
             const val = params[`${basePath}.${path}`];
             const strVal = safeGenieStr(val);
-            return val === true || strVal === "true";
+            return val === true || strVal === "true" || strVal === "1";
         };
         const getInt = (path: string) => {
             const strVal = safeGenieStr(params[`${basePath}.${path}`]);
@@ -464,10 +495,32 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         };
 
         const connName = safeGenieStr(conn.name);
-        const serviceType = getStr("X_D0542D_ServiceList") || (conn.type === "PPP" ? "INTERNET" : "TR069");
+        const serviceType =
+            safeGenieStr(conn.serviceList) ||
+            getStr("X_CT-COM_ServiceList") ||
+            getStr("X_D0542D_ServiceList") ||
+            getStr("X_CMS_ServiceList") ||
+            getStr("X_HW_SERVICELIST") ||
+            (conn.type === "PPP" ? "INTERNET" : "TR069");
+
         const vidMatch = connName.match(/VID[_\s]?(\d+)/i);
-        const vlanId = vidMatch ? parseInt(vidMatch[1]) : null;
-        const vlanPriority = getInt("X_CT-COM_802-1pMark") || null;
+        const paramVlanId =
+            getInt("X_CT-COM_VLANID") ||
+            getInt("X_CT-COM_VLANIDMark") ||
+            getInt("X_D0542D_VLANID") ||
+            getInt("X_ALU-COM_VlanID") ||
+            getInt("X_CMS_VLANID") ||
+            getInt("X_HW_VLAN");
+        const resolvedVlanId =
+            (conn.vlanId && conn.vlanId > 0 ? conn.vlanId : null) ||
+            (paramVlanId > 0 && paramVlanId <= 4094 ? paramVlanId : null) ||
+            (vidMatch ? parseInt(vidMatch[1], 10) : null);
+        const vlanId = resolvedVlanId && resolvedVlanId > 0 ? resolvedVlanId : null;
+        const vlanEnabled = conn.vlanEnabled !== undefined ? Boolean(conn.vlanEnabled) : Boolean(vlanId);
+        const vlanPriority = (conn.vlanPriority !== undefined && conn.vlanPriority !== null ? Number(conn.vlanPriority) : null) || getInt("X_CT-COM_802-1pMark") || null;
+
+        const rawIpMode = conn.ipMode ?? (getInt("X_CT-COM_IPMode") || getInt("X_CMS_IPMode") || null);
+        const ipMode = rawIpMode && [1, 2, 3].includes(Number(rawIpMode)) ? Number(rawIpMode) : null;
         const addressingType = conn.type === "PPP" ? "PPPoE" : getStr("AddressingType") || "DHCP";
         const macAddress = conn.macAddress && conn.macAddress !== "N/A"
             ? conn.macAddress
@@ -601,7 +654,9 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         return {
             serviceType,
             vlanId,
+            vlanEnabled,
             vlanPriority,
+            ipMode,
             addressingType,
             macAddress,
             mtuValue,
@@ -662,12 +717,30 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
 
     // Handle Add WAN
     const handleAddWan = async () => {
+        if (formData.vlanEnabled) {
+            const parsedVlan = parseInt(formData.vlanId, 10);
+            if (!formData.vlanId || Number.isNaN(parsedVlan) || parsedVlan < 1 || parsedVlan > 4094) {
+                toast.error("Valid VLAN ID (1-4094) is required when VLAN is enabled");
+                return;
+            }
+        }
+        if (formData.type === "ppp" && (!formData.username || !formData.password)) {
+            toast.error("Username and Password are required for PPPoE");
+            return;
+        }
+        if (formData.type === "ip" && formData.addressingType === "Static" && (!formData.externalIp || !formData.subnet || !formData.gateway)) {
+            toast.error("IP Address, Subnet Mask, and Gateway are required for Static IP");
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             // Build payload according to the required structure
             const payload: any = {
                 type: formData.type,
-                vlanId: formData.vlanId,
+                vlanEnabled: formData.vlanEnabled,
+                vlanId: formData.vlanEnabled ? parseInt(formData.vlanId, 10) : null,
+                ipMode: parseInt(formData.ipMode, 10),
                 staticConfig: {
                     externalIp: formData.externalIp,
                     subnet: formData.subnet,
@@ -677,6 +750,8 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                     addressingType: formData.addressingType,
                     serviceType: formData.serviceType,
                     isNat: formData.isNat ? "true" : "false",
+                    vlanEnabled: formData.vlanEnabled,
+                    ipMode: parseInt(formData.ipMode, 10),
                 },
             };
 
@@ -798,7 +873,17 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                         jabbersReceived: 0, jabbersSent: 0, downstreamBwUtilization: "0", upstreamBwUtilization: "0"
                     };
 
-                    const isConnected = conn.connectionStatus?.toLowerCase() === "connected";
+                    const hasValidExternalIp = Boolean(
+                        details.ipDetails.externalIPAddress &&
+                        details.ipDetails.externalIPAddress !== "N/A" &&
+                        details.ipDetails.externalIPAddress !== "0.0.0.0"
+                    );
+                    const isConnected =
+                        conn.connectionStatus?.toLowerCase() === "connected" ||
+                        details.ipv6Details?.ipv6ConnStatus?.toLowerCase() === "connected" ||
+                        (hasValidExternalIp && details.connectionStats.uptime > 0);
+                    const displayStatus = isConnected ? "Connected" : (conn.connectionStatus || "Disconnected");
+                    const ipModeLabel = formatIpModeLabel(details.ipMode);
                     const hasTraffic = ethernetStats.bytesReceived > 0 || ethernetStats.bytesSent > 0;
                     const isSelected = selectedConnection === key;
                     const hasErrors = ethernetStats.errorsReceived > 0 || ethernetStats.crcErrors > 0 ||
@@ -839,8 +924,13 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                                                         )}
                                                     </Badge>
                                                 )}
+                                                {ipModeLabel && (
+                                                    <Badge variant="outline" className="text-xs">
+                                                        {ipModeLabel}
+                                                    </Badge>
+                                                )}
                                                 <Badge variant={isConnected ? "success" : "destructive"} className="capitalize">
-                                                    {conn.connectionStatus || "Unknown"}
+                                                    {displayStatus}
                                                 </Badge>
                                             </div>
                                             <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
@@ -1654,18 +1744,67 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                             </Select>
                         </div>
 
-                        {/* VLAN ID */}
+                        {/* Optional VLAN Enable + VLAN ID */}
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="vlanId" className="text-right">
-                                VLAN ID
+                            <Label htmlFor="vlanEnabled" className="text-right">
+                                VLAN
                             </Label>
-                            <Input
-                                id="vlanId"
-                                value={formData.vlanId}
-                                onChange={(e) => setFormData({ ...formData, vlanId: e.target.value })}
-                                className="col-span-3"
-                                placeholder="e.g., 528"
-                            />
+                            <div className="flex items-center space-x-2 col-span-3">
+                                <Checkbox
+                                    id="vlanEnabled"
+                                    checked={formData.vlanEnabled}
+                                    onCheckedChange={(checked) =>
+                                        setFormData({
+                                            ...formData,
+                                            vlanEnabled: Boolean(checked),
+                                            vlanId: checked ? formData.vlanId : "",
+                                        })
+                                    }
+                                />
+                                <Label htmlFor="vlanEnabled" className="text-sm font-normal">
+                                    Enable VLAN Tagging (optional)
+                                </Label>
+                            </div>
+                        </div>
+
+                        {formData.vlanEnabled && (
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="vlanId" className="text-right">
+                                    VLAN ID
+                                </Label>
+                                <Input
+                                    id="vlanId"
+                                    type="number"
+                                    min={1}
+                                    max={4094}
+                                    value={formData.vlanId}
+                                    onChange={(e) => setFormData({ ...formData, vlanId: e.target.value })}
+                                    className="col-span-3"
+                                    placeholder="e.g., 528"
+                                />
+                            </div>
+                        )}
+
+                        {/* IP Mode (X_CT-COM_IPMode: 1=IPv4, 2=IPv6, 3=IPv4/IPv6) */}
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="ipMode" className="text-right">
+                                IP Mode
+                            </Label>
+                            <Select
+                                value={formData.ipMode}
+                                onValueChange={(value: "1" | "2" | "3") =>
+                                    setFormData({ ...formData, ipMode: value })
+                                }
+                            >
+                                <SelectTrigger className="col-span-3">
+                                    <SelectValue placeholder="Select IP mode" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="1">IPv4 (1)</SelectItem>
+                                    <SelectItem value="2">IPv6 (2)</SelectItem>
+                                    <SelectItem value="3">IPv4/IPv6 (3)</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {/* Service Type */}
@@ -1880,16 +2019,59 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                             />
                         </div>
 
-                        {/* VLAN ID */}
+                        {/* Optional VLAN Enable + VLAN ID */}
                         <div className="grid grid-cols-4 items-center gap-4">
-                            <Label htmlFor="editVlanId" className="text-right">VLAN ID</Label>
-                            <Input
-                                id="editVlanId"
-                                value={editFormData.vlanId}
-                                onChange={(e) => setEditFormData({ ...editFormData, vlanId: e.target.value })}
-                                className="col-span-3"
-                                placeholder="e.g., 528"
-                            />
+                            <Label htmlFor="editVlanEnabled" className="text-right">VLAN</Label>
+                            <div className="flex items-center space-x-2 col-span-3">
+                                <Checkbox
+                                    id="editVlanEnabled"
+                                    checked={editFormData.vlanEnabled}
+                                    onCheckedChange={(checked) =>
+                                        setEditFormData({
+                                            ...editFormData,
+                                            vlanEnabled: Boolean(checked),
+                                            vlanId: checked ? editFormData.vlanId : "",
+                                        })
+                                    }
+                                />
+                                <Label htmlFor="editVlanEnabled" className="text-sm font-normal">
+                                    Enable VLAN Tagging (optional)
+                                </Label>
+                            </div>
+                        </div>
+
+                        {editFormData.vlanEnabled && (
+                            <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="editVlanId" className="text-right">VLAN ID</Label>
+                                <Input
+                                    id="editVlanId"
+                                    type="number"
+                                    min={1}
+                                    max={4094}
+                                    value={editFormData.vlanId}
+                                    onChange={(e) => setEditFormData({ ...editFormData, vlanId: e.target.value })}
+                                    className="col-span-3"
+                                    placeholder="e.g., 528"
+                                />
+                            </div>
+                        )}
+
+                        {/* IP Mode (X_CT-COM_IPMode: 1=IPv4, 2=IPv6, 3=IPv4/IPv6) */}
+                        <div className="grid grid-cols-4 items-center gap-4">
+                            <Label htmlFor="editIpMode" className="text-right">IP Mode</Label>
+                            <Select
+                                value={editFormData.ipMode}
+                                onValueChange={(value) => setEditFormData({ ...editFormData, ipMode: value })}
+                            >
+                                <SelectTrigger className="col-span-3">
+                                    <SelectValue placeholder="Select IP mode" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="1">IPv4 (1)</SelectItem>
+                                    <SelectItem value="2">IPv6 (2)</SelectItem>
+                                    <SelectItem value="3">IPv4/IPv6 (3)</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {/* Service Type */}

@@ -36,6 +36,12 @@ export interface WanConnection {
     ipv6Address?: string;
     ipv6Gateway?: string;
     ipv6Prefix?: string;
+    rawConnectionStatus?: string;
+    vlanId?: number | null;
+    vlanEnabled?: boolean;
+    vlanPriority?: number | null;
+    ipMode?: number | null;
+    serviceList?: string | null;
     parameters: Record<string, any>;
 }
 
