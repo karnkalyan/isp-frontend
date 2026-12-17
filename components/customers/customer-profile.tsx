@@ -1678,9 +1678,10 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
     setAccountingSyncing(true)
     try {
       const accId = accountingProfile?.accountingCustomer?.Id ?? accountingProfile?.accountingCustomer?.id
+      const accUsername = accountingProfile?.accountingCustomer?.Username ?? accountingProfile?.accountingCustomer?.UserName ?? accountingProfile?.accountingCustomer?.username
       const res = await apiRequest<any>(`/accounting/customer/${customer.id}/sync`, {
         method: "POST",
-        body: JSON.stringify(accId ? { accountingCustomerId: String(accId) } : {}),
+        body: JSON.stringify(accId ? { accountingCustomerId: String(accId), ...(accUsername ? { accountingUsername: String(accUsername) } : {}) } : {}),
       })
       toast.success(`Synced to Accounting: ${res?.name || ""} (${res?.username || ""})`)
       await fetchAccountingProfile(customer.id)
