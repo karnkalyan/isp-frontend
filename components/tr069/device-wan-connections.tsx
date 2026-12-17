@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { Cell, Pie, PieChart as RechartsPieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { apiRequest } from "@/lib/api";
+import { safeGenieStr } from "@/lib/genieacs";
 import { toast } from "react-hot-toast";
 
 interface TR069DeviceWanConnectionsProps {
@@ -450,18 +451,21 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
             ? "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1"
             : "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1";
 
-        const getStr = (path: string) => params[`${basePath}.${path}`] || "";
+        const getStr = (path: string) => safeGenieStr(params[`${basePath}.${path}`]);
         const getBool = (path: string) => {
             const val = params[`${basePath}.${path}`];
-            return val === "true" || val === true;
+            const strVal = safeGenieStr(val);
+            return val === true || strVal === "true";
         };
         const getInt = (path: string) => {
-            const val = params[`${basePath}.${path}`];
-            return val ? parseInt(val, 10) : 0;
+            const strVal = safeGenieStr(params[`${basePath}.${path}`]);
+            const parsed = strVal ? parseInt(strVal, 10) : 0;
+            return Number.isNaN(parsed) ? 0 : parsed;
         };
 
+        const connName = safeGenieStr(conn.name);
         const serviceType = getStr("X_D0542D_ServiceList") || (conn.type === "PPP" ? "INTERNET" : "TR069");
-        const vidMatch = conn.name?.match(/VID[_\s]?(\d+)/i);
+        const vidMatch = connName.match(/VID[_\s]?(\d+)/i);
         const vlanId = vidMatch ? parseInt(vidMatch[1]) : null;
         const vlanPriority = getInt("X_CT-COM_802-1pMark") || null;
         const addressingType = conn.type === "PPP" ? "PPPoE" : getStr("AddressingType") || "DHCP";
@@ -471,28 +475,28 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         const mtuValue = conn.type === "PPP"
             ? getStr("CurrentMRUSize") || getStr("MaxMRUSize") || conn.mtu?.toString() || "N/A"
             : getStr("MaxMTUSize") || conn.mtu?.toString() || "N/A";
-        const dnsServers = conn.dnsServers?.length
-            ? conn.dnsServers
+        const dnsServers = Array.isArray(conn.dnsServers) && conn.dnsServers.length > 0
+            ? conn.dnsServers.map((d) => safeGenieStr(d)).filter((s) => s.trim())
             : getStr("DNSServers").split(",").filter(s => s.trim());
 
         const ipDetails = {
-            externalIPAddress: conn.externalIPAddress || getStr("ExternalIPAddress") || "N/A",
-            defaultGateway: conn.gateway || getStr("DefaultGateway") || "N/A",
-            subnetMask: conn.subnetMask || getStr("SubnetMask") || "N/A",
-            remoteIPAddress: conn.remoteIPAddress || getStr("RemoteIPAddress") || "N/A",
+            externalIPAddress: safeGenieStr(conn.externalIPAddress) || getStr("ExternalIPAddress") || "N/A",
+            defaultGateway: safeGenieStr(conn.gateway) || getStr("DefaultGateway") || "N/A",
+            subnetMask: safeGenieStr(conn.subnetMask) || getStr("SubnetMask") || "N/A",
+            remoteIPAddress: safeGenieStr(conn.remoteIPAddress) || getStr("RemoteIPAddress") || "N/A",
         };
 
         let pppoeDetails = undefined;
         if (conn.type === "PPP") {
             pppoeDetails = {
-                username: conn.username || getStr("Username") || "N/A",
+                username: safeGenieStr(conn.username) || getStr("Username") || "N/A",
                 password: getStr("Password") || "",
                 acName: getStr("PPPoEACName") || "N/A",
-                remoteIP: conn.remoteIPAddress || getStr("RemoteIPAddress") || "N/A",
+                remoteIP: safeGenieStr(conn.remoteIPAddress) || getStr("RemoteIPAddress") || "N/A",
                 sessionId: getStr("PPPoESessionID") || "N/A",
                 lcpEcho: getInt("PPPLCPEcho"),
                 lcpEchoRetry: getInt("PPPLCPEchoRetry"),
-                authenticationProtocol: getStr("PPPAuthenticationProtocol") || conn.authenticationProtocol || "N/A",
+                authenticationProtocol: getStr("PPPAuthenticationProtocol") || safeGenieStr(conn.authenticationProtocol) || "N/A",
                 encryptionProtocol: getStr("PPPEncryptionProtocol") || "None",
                 compressionProtocol: getStr("PPPCompressionProtocol") || "None",
                 serviceName: getStr("PPPoEServiceName") || "",

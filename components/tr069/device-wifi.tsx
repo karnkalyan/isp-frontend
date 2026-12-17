@@ -12,6 +12,7 @@ import { Wifi, WifiOff, Save, RefreshCw, Signal, Shield, Lock, Download, Upload,
 import { SSID } from "@/types/tr069";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { apiRequest } from "@/lib/api";
+import { safeGenieStr } from "@/lib/genieacs";
 
 interface TR069DeviceWifiProps {
   deviceId: string;
@@ -206,7 +207,7 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
       const newEnabledState = !settings.enabled;
 
       // Extract instance number from instance string (e.g., "LANDevice.1.WLANConfiguration.1" -> "1" or "WiFi.SSID.1" -> "1")
-      const instanceMatch = selectedSSID.instance.match(/(?:WLANConfiguration|SSID|AccessPoint)\.(\d+)/);
+      const instanceMatch = safeGenieStr(selectedSSID.instance).match(/(?:WLANConfiguration|SSID|AccessPoint)\.(\d+)/);
       if (!instanceMatch) {
         toast.error("Invalid SSID instance");
         return;
@@ -265,7 +266,7 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
       setIsSaving(true);
       const newBroadcastState = !settings.broadcastEnabled;
 
-      const instanceMatch = selectedSSID.instance.match(/(?:WLANConfiguration|SSID|AccessPoint)\.(\d+)/);
+      const instanceMatch = safeGenieStr(selectedSSID.instance).match(/(?:WLANConfiguration|SSID|AccessPoint)\.(\d+)/);
       if (!instanceMatch) {
         toast.error("Invalid SSID instance");
         return;
@@ -316,7 +317,7 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
       setIsSaving(true);
 
       // Extract the SSID index from the instance string
-      const instanceMatch = selectedSSID.instance.match(/(?:WLANConfiguration|SSID|AccessPoint)\.(\d+)/);
+      const instanceMatch = safeGenieStr(selectedSSID.instance).match(/(?:WLANConfiguration|SSID|AccessPoint)\.(\d+)/);
       if (!instanceMatch) {
         toast.error("Invalid SSID instance");
         return;

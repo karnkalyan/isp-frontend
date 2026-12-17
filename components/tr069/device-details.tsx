@@ -15,6 +15,7 @@ import {
 import { toast } from "react-hot-toast";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { apiRequest } from "@/lib/api";
+import { safeGenieStr } from "@/lib/genieacs";
 import { DeviceInfo, WanConnection } from "@/types/tr069";
 
 interface TR069DeviceDetailsProps {
@@ -330,7 +331,7 @@ export function TR069DeviceDetails({ deviceId }: TR069DeviceDetailsProps) {
 
     for (const [key, value] of Object.entries(conn.parameters)) {
       if (key.includes("WanAccessCfg") && key.endsWith(suffix)) {
-        return String(value);
+        return safeGenieStr(value) || "N/A";
       }
     }
 

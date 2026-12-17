@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Laptop, Smartphone, Tv, Router, Gamepad, Monitor } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import { safeGenieStr } from "@/lib/genieacs";
 import { toast } from "react-hot-toast";
 
 interface ConnectedDevice {
@@ -136,26 +137,29 @@ export function TR069DeviceNeighbors({ deviceId }: TR069DeviceNeighborsProps) {
                 </TableRow>
               ) : (
                 validDevices.map((device, index) => {
+                  const hostName = safeGenieStr(device.hostName) || "Unknown Device";
+                  const macAddress = safeGenieStr(device.macAddress) || "N/A";
+                  const ipAddress = safeGenieStr(device.ipAddress) || "N/A";
                   const status = getActiveStatus(device.active);
                   const lastSeen = formatLastSeen(device.active, device.leaseTimeRemaining);
-                  const interfaceType = getInterfaceType(device.interfaceType);
+                  const interfaceType = getInterfaceType(safeGenieStr(device.interfaceType));
 
                   return (
-                    <TableRow key={`${device.macAddress}-${index}`}>
+                    <TableRow key={`${macAddress}-${index}`}>
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <div className="rounded-md bg-slate-100 dark:bg-slate-800 p-1.5">
-                            {getDeviceIcon(device.hostName)}
+                            {getDeviceIcon(hostName)}
                           </div>
                           <div>
                             <div className="font-medium">
-                              {device.hostName || "Unknown Device"}
+                              {hostName}
                             </div>
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{device.macAddress}</TableCell>
-                      <TableCell>{device.ipAddress}</TableCell>
+                      <TableCell className="font-mono text-xs">{macAddress}</TableCell>
+                      <TableCell>{ipAddress}</TableCell>
                       <TableCell>
                         <Badge variant={status === "online" ? "success" : "destructive"} className="capitalize">
                           {status}
