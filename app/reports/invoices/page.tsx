@@ -507,7 +507,7 @@ export default function BillingInvoicesReportPage() {
                     ]}
                     value={organizationId}
                     onValueChange={(v) => {
-                      const val = Array.isArray(v) ? v[0] || "ALL" : v
+                      const val = (Array.isArray(v) ? v[0] : v) || "ALL"
                       setOrganizationId(val)
                       setBranchId("ALL")
                       setPage(1)
@@ -524,7 +524,7 @@ export default function BillingInvoicesReportPage() {
                       ...filteredSubBranches.map(b => ({ value: String(b.id), label: b.name }))
                     ]}
                     value={branchId}
-                    onValueChange={(v) => { setBranchId(Array.isArray(v) ? v[0] || "ALL" : v); setPage(1) }}
+                    onValueChange={(v) => { setBranchId((Array.isArray(v) ? v[0] : v) || "ALL"); setPage(1) }}
                     placeholder="Search branch..."
                   />
                 </div>
@@ -552,7 +552,7 @@ export default function BillingInvoicesReportPage() {
                       ...(data?.filterOptions?.paymentModes || []).map(m => ({ value: m, label: m }))
                     ]}
                     value={paymentMode}
-                    onValueChange={(v) => { setPaymentMode(Array.isArray(v) ? v[0] || "ALL" : v); setPage(1) }}
+                    onValueChange={(v) => { setPaymentMode((Array.isArray(v) ? v[0] : v) || "ALL"); setPage(1) }}
                     placeholder="Search payment mode..."
                   />
                 </div>
@@ -565,7 +565,7 @@ export default function BillingInvoicesReportPage() {
                       ...(data?.filterOptions?.plans || []).map(p => ({ value: String(p.id), label: p.planName }))
                     ]}
                     value={planId}
-                    onValueChange={(v) => { setPlanId(Array.isArray(v) ? v[0] || "ALL" : v); setPackageId("ALL"); setPage(1) }}
+                    onValueChange={(v) => { setPlanId((Array.isArray(v) ? v[0] : v) || "ALL"); setPackageId("ALL"); setPage(1) }}
                     placeholder="Search plan..."
                   />
                 </div>
@@ -578,7 +578,7 @@ export default function BillingInvoicesReportPage() {
                       ...filteredPackages.map(p => ({ value: String(p.id), label: `${p.packageName}${p.packageDuration ? ` (${p.packageDuration})` : ""}` }))
                     ]}
                     value={packageId}
-                    onValueChange={(v) => { setPackageId(Array.isArray(v) ? v[0] || "ALL" : v); setPage(1) }}
+                    onValueChange={(v) => { setPackageId((Array.isArray(v) ? v[0] : v) || "ALL"); setPage(1) }}
                     placeholder="Search package..."
                   />
                 </div>

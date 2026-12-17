@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { TruncateDatabaseModal } from "@/components/master-settings/truncate-database-modal"
 import { AccountingApiLogsDialog } from "@/components/finance/accounting-api-logs-dialog"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
@@ -63,6 +64,64 @@ export default function SecureSettingsPage() {
     succeeded: number
     failed: number
   } | null>(null)
+
+  // Change History (Redo / Revert) states
+  const [historySource, setHistorySource] = useState("ALL")
+  const [historySearch, setHistorySearch] = useState("")
+  const [historyPage, setHistoryPage] = useState(1)
+  const [historyTotalPages, setHistoryTotalPages] = useState(1)
+  const [historyLogs, setHistoryLogs] = useState<any[]>([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
+  const [historyBusyId, setHistoryBusyId] = useState<number | null>(null)
+  const [historyInspect, setHistoryInspect] = useState<any>(null)
+
+  const fetchChangeHistory = async (targetPage = historyPage) => {
+    setLoadingHistory(true)
+    try {
+      const params = new URLSearchParams({
+        source: historySource,
+        page: String(targetPage),
+        limit: "25",
+      })
+      if (historySearch.trim()) params.set("search", historySearch.trim())
+      const res = await apiRequest<any>(`/secure-settings/change-history?${params.toString()}`)
+      setHistoryLogs(Array.isArray(res?.data) ? res.data : [])
+      setHistoryTotalPages(Number(res?.totalPages || 1))
+      setHistoryPage(Number(res?.page || targetPage))
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load change history")
+    } finally {
+      setLoadingHistory(false)
+    }
+  }
+
+  const handleRedoHistory = async (id: number) => {
+    if (!window.confirm(`Redo request #${id}?`)) return
+    setHistoryBusyId(id)
+    try {
+      await apiRequest<any>(`/secure-settings/change-history/${id}/redo`, { method: "POST" })
+      toast.success(`Request #${id} re-executed`)
+      await fetchChangeHistory(historyPage)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to redo request")
+    } finally {
+      setHistoryBusyId(null)
+    }
+  }
+
+  const handleRevertHistory = async (id: number) => {
+    if (!window.confirm(`Revert change #${id} back to its previous state?`)) return
+    setHistoryBusyId(id)
+    try {
+      await apiRequest<any>(`/secure-settings/change-history/${id}/revert`, { method: "POST" })
+      toast.success(`Change #${id} reverted`)
+      await fetchChangeHistory(historyPage)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to revert change")
+    } finally {
+      setHistoryBusyId(null)
+    }
+  }
 
   const handleSingleCustomerRevalidate = async () => {
     if (!custAccountingId.trim()) {
@@ -398,6 +457,9 @@ export default function SecureSettingsPage() {
             <TabsTrigger value="backup">Backup &amp; Maintenance</TabsTrigger>
             <TabsTrigger value="accounting" onClick={() => { if (syncedInvoices.length === 0) fetchSyncedInvoices() }}>
               Accounting Revalidate / Push
+            </TabsTrigger>
+            <TabsTrigger value="history" onClick={() => { if (historyLogs.length === 0) fetchChangeHistory(1) }}>
+              Change History (Redo / Revert)
             </TabsTrigger>
           </TabsList>
 
@@ -807,6 +869,160 @@ export default function SecureSettingsPage() {
               open={Boolean(apiLogsTarget)}
               onOpenChange={(open) => { if (!open) setApiLogsTarget(null) }}
             />
+          </TabsContent>
+
+          <TabsContent value="history" className="space-y-6">
+            <CardContainer
+              title="API & Database Change History (Redo / Revert)"
+              description="Inspect all DB updates, internal API mutations, Accounting pushes, and NetTV/Service calls. Redo any request or Revert any update back to its previous snapshot."
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="space-y-1">
+                      <Label className="text-xs">Source</Label>
+                      <Select value={historySource} onValueChange={(v) => { setHistorySource(v); }}>
+                        <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All Sources</SelectItem>
+                          <SelectItem value="DB">DB Updates</SelectItem>
+                          <SelectItem value="API">API Requests</SelectItem>
+                          <SelectItem value="ACCOUNTING">Accounting</SelectItem>
+                          <SelectItem value="NETTV">NetTV</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-xs">Search (Model, Record ID, Endpoint)</Label>
+                      <Input
+                        value={historySearch}
+                        onChange={(e) => setHistorySearch(e.target.value)}
+                        placeholder="e.g. Customer, 28519, /api/..."
+                        className="w-[240px]"
+                      />
+                    </div>
+                    <Button type="button" variant="outline" onClick={() => fetchChangeHistory(1)} disabled={loadingHistory} className="gap-1.5">
+                      {loadingHistory ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                      Load
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Time</TableHead>
+                        <TableHead>Source / Action</TableHead>
+                        <TableHead>Target / Endpoint</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {loadingHistory ? (
+                        <TableRow><TableCell colSpan={5} className="py-8 text-center"><Loader2 className="h-5 w-5 animate-spin mx-auto" /></TableCell></TableRow>
+                      ) : historyLogs.length === 0 ? (
+                        <TableRow><TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">No change logs found.</TableCell></TableRow>
+                      ) : historyLogs.map((log) => (
+                        <TableRow key={log.id}>
+                          <TableCell className="text-xs whitespace-nowrap">
+                            <div>{new Date(log.createdAt).toLocaleString()}</div>
+                            <div className="text-[11px] text-muted-foreground">#{log.id}{log.userId ? ` · User #${log.userId}` : ""}</div>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <Badge variant="outline">{log.source}</Badge>
+                              <Badge variant="secondary">{log.action}</Badge>
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs font-mono max-w-[320px] truncate">
+                            <div>{log.model ? `${log.model}${log.recordId ? ` #${log.recordId}` : ""}` : `${log.method || ""} ${log.endpoint || ""}`}</div>
+                            {log.model && log.endpoint && (
+                              <div className="text-[11px] text-muted-foreground truncate">{log.method} {log.endpoint}</div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            {log.isReverted ? (
+                              <Badge className="bg-amber-600 text-white">Reverted</Badge>
+                            ) : log.success ? (
+                              <Badge className="bg-emerald-600 text-white">OK</Badge>
+                            ) : (
+                              <Badge variant="destructive">Failed</Badge>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setHistoryInspect(log)}>
+                                <Code2 className="mr-1 h-3.5 w-3.5" /> Diff
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs"
+                                disabled={historyBusyId === log.id}
+                                onClick={() => handleRedoHistory(log.id)}
+                              >
+                                {historyBusyId === log.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Redo"}
+                              </Button>
+                              {!log.isReverted && log.action !== "REVERT" && (log.beforeData || log.action === "CREATE") && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="destructive"
+                                  className="h-7 px-2 text-xs"
+                                  disabled={historyBusyId === log.id}
+                                  onClick={() => handleRevertHistory(log.id)}
+                                >
+                                  Revert
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Page {historyPage} of {historyTotalPages}</span>
+                  <div className="flex gap-2">
+                    <Button type="button" size="sm" variant="outline" disabled={historyPage <= 1 || loadingHistory} onClick={() => fetchChangeHistory(historyPage - 1)}>Prev</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={historyPage >= historyTotalPages || loadingHistory} onClick={() => fetchChangeHistory(historyPage + 1)}>Next</Button>
+                  </div>
+                </div>
+              </div>
+            </CardContainer>
+
+            <Dialog open={Boolean(historyInspect)} onOpenChange={(o) => { if (!o) setHistoryInspect(null) }}>
+              <DialogContent className="max-w-3xl max-h-[85vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Change Log #{historyInspect?.id} ({historyInspect?.source} · {historyInspect?.action})</DialogTitle>
+                </DialogHeader>
+                {historyInspect && (
+                  <div className="space-y-3 text-xs">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <div className="font-semibold mb-1">Before Snapshot</div>
+                        <pre className="rounded border bg-muted p-2 overflow-auto max-h-60">{JSON.stringify(historyInspect.beforeData, null, 2) || "null"}</pre>
+                      </div>
+                      <div>
+                        <div className="font-semibold mb-1">After / Request Payload</div>
+                        <pre className="rounded border bg-muted p-2 overflow-auto max-h-60">{JSON.stringify(historyInspect.afterData || historyInspect.requestPayload, null, 2) || "null"}</pre>
+                      </div>
+                    </div>
+                    {historyInspect.responsePayload && (
+                      <div>
+                        <div className="font-semibold mb-1">Response</div>
+                        <pre className="rounded border bg-muted p-2 overflow-auto max-h-48">{JSON.stringify(historyInspect.responsePayload, null, 2)}</pre>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
           </TabsContent>
         </Tabs>
       </div>

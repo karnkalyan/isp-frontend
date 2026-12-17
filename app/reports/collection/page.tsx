@@ -655,7 +655,7 @@ export default function CollectionRechargeReportPage() {
                   options={orgSelectOptions}
                   value={organizationId}
                   onValueChange={(v) => {
-                    setOrganizationId(typeof v === "string" ? v : v[0] || "ALL")
+                    setOrganizationId((typeof v === "string" ? v : v[0]) || "ALL")
                     setBranchId("ALL")
                     setPage(1)
                   }}
@@ -670,7 +670,7 @@ export default function CollectionRechargeReportPage() {
                   options={branchSelectOptions}
                   value={branchId}
                   onValueChange={(v) => {
-                    setBranchId(typeof v === "string" ? v : v[0] || "ALL")
+                    setBranchId((typeof v === "string" ? v : v[0]) || "ALL")
                     setPage(1)
                   }}
                   placeholder="All Branches"
@@ -684,7 +684,7 @@ export default function CollectionRechargeReportPage() {
                   options={planSelectOptions}
                   value={planId}
                   onValueChange={(v) => {
-                    setPlanId(typeof v === "string" ? v : v[0] || "ALL")
+                    setPlanId((typeof v === "string" ? v : v[0]) || "ALL")
                     setPackageId("ALL")
                     setPage(1)
                   }}
@@ -699,7 +699,7 @@ export default function CollectionRechargeReportPage() {
                   options={packageSelectOptions}
                   value={packageId}
                   onValueChange={(v) => {
-                    setPackageId(typeof v === "string" ? v : v[0] || "ALL")
+                    setPackageId((typeof v === "string" ? v : v[0]) || "ALL")
                     setPage(1)
                   }}
                   placeholder="All Packages"
