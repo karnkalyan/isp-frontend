@@ -53,6 +53,85 @@ export default function SecureSettingsPage() {
   } | null>(null)
   const [revalidateResults, setRevalidateResults] = useState<any[] | null>(null)
   const [apiLogsTarget, setApiLogsTarget] = useState<{ orderId: number; label: string } | null>(null)
+  const [custAccountingId, setCustAccountingId] = useState("")
+  const [custLocalRef, setCustLocalRef] = useState("")
+  const [syncingCustomers, setSyncingCustomers] = useState(false)
+  const [custSyncProgress, setCustSyncProgress] = useState<{
+    active: boolean
+    processed: number
+    total: number
+    succeeded: number
+    failed: number
+  } | null>(null)
+
+  const handleSingleCustomerRevalidate = async () => {
+    if (!custAccountingId.trim()) {
+      toast.error("Enter Nepurix / Accounting Customer ID")
+      return
+    }
+    setSyncingCustomers(true)
+    try {
+      const ref = custLocalRef.trim()
+      const payload: Record<string, any> = { accountingCustomerId: custAccountingId.trim() }
+      if (ref) {
+        if (/^\d+$/.test(ref)) payload.localCustomerId = ref
+        else payload.username = ref
+      }
+      const res = await apiRequest<any>("/secure-settings/accounting/revalidate-customers", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      })
+      toast.success(`Updated #${res?.accountingCustomerId}: ${res?.name} (${res?.username})`)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to sync customer")
+    } finally {
+      setSyncingCustomers(false)
+    }
+  }
+
+  const handleBulkCustomerRevalidate = async () => {
+    setSyncingCustomers(true)
+    try {
+      const preview = await apiRequest<any>("/secure-settings/accounting/revalidate-customers", {
+        method: "POST",
+        body: JSON.stringify({ bulk: true, dryRun: true }),
+      })
+      const total = Number(preview?.total || 0)
+      if (!total) {
+        toast("No matching customers found between Accounting and local DB.")
+        return
+      }
+      if (!window.confirm(`Push Username & Full Name (First + Middle + Last) from local DB for ${total} matched customer(s)?`)) {
+        return
+      }
+      const batchSize = 20
+      let offset = 0
+      let processed = 0
+      let succeeded = 0
+      let failed = 0
+      setCustSyncProgress({ active: true, processed: 0, total, succeeded: 0, failed: 0 })
+      while (offset < total) {
+        const batchRes = await apiRequest<any>("/secure-settings/accounting/revalidate-customers", {
+          method: "POST",
+          body: JSON.stringify({ bulk: true, limit: batchSize, offset }),
+        })
+        const count = Number(batchRes?.processed || 0)
+        processed += count
+        succeeded += Number(batchRes?.succeeded || 0)
+        failed += Number(batchRes?.failed || 0)
+        setCustSyncProgress({ active: true, processed, total, succeeded, failed })
+        if (count === 0) break
+        offset += batchSize
+      }
+      setCustSyncProgress({ active: false, processed, total, succeeded, failed })
+      toast.success(`Customer sync complete: ${succeeded} updated, ${failed} failed out of ${total}`)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to bulk sync customers")
+    } finally {
+      setCustSyncProgress((prev) => (prev ? { ...prev, active: false } : null))
+      setSyncingCustomers(false)
+    }
+  }
 
   const fetchSyncedInvoices = async () => {
     setLoadingSynced(true)
@@ -530,6 +609,63 @@ export default function SecureSettingsPage() {
                     {resyncProgress?.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                     {resyncProgress?.active ? `Resyncing (${resyncProgress.processed}/${resyncProgress.total})...` : "Resync All Nepurix Invoices"}
                   </Button>
+                </div>
+
+                {/* Sync Customer Username & Full Name to Nepurix */}
+                <div className="rounded-lg border border-blue-500/30 bg-blue-500/5 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="text-sm font-semibold">Sync Customer Username & Full Name (Nepurix)</div>
+                      <p className="text-xs text-muted-foreground">
+                        Pushes <code>Username</code> and combined <code>Name</code> (First + Middle + Last) from local DB to <code>POST /api/v1/customer?id=&#123;id&#125;</code>.
+                      </p>
+                      {custSyncProgress && (
+                        <div className="text-xs font-medium text-foreground pt-1">
+                          Progress: {custSyncProgress.processed} / {custSyncProgress.total} processed
+                          {" · "}
+                          <span className="text-emerald-600">{custSyncProgress.succeeded} succeeded</span>
+                          {custSyncProgress.failed > 0 && (
+                            <>
+                              {" · "}
+                              <span className="text-rose-600">{custSyncProgress.failed} failed</span>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="default"
+                      disabled={syncingCustomers}
+                      onClick={handleBulkCustomerRevalidate}
+                      className="gap-2 bg-blue-600 hover:bg-blue-700 text-white"
+                    >
+                      {custSyncProgress?.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                      {custSyncProgress?.active ? `Syncing (${custSyncProgress.processed}/${custSyncProgress.total})...` : "Bulk Push All DB Customers"}
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end pt-2 border-t border-blue-500/20">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Nepurix Customer ID (e.g. 1026)</Label>
+                      <Input
+                        value={custAccountingId}
+                        onChange={(e) => setCustAccountingId(e.target.value)}
+                        placeholder="Accounting Customer ID"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Local Customer ID or Username (Optional)</Label>
+                      <Input
+                        value={custLocalRef}
+                        onChange={(e) => setCustLocalRef(e.target.value)}
+                        placeholder="Auto-match if blank"
+                      />
+                    </div>
+                    <Button type="button" variant="outline" onClick={handleSingleCustomerRevalidate} disabled={syncingCustomers} className="gap-2">
+                      {syncingCustomers && !custSyncProgress?.active ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                      Push Single Customer
+                    </Button>
+                  </div>
                 </div>
 
                 {/* Results Banner */}

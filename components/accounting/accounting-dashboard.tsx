@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { CreditCard, FileText, Loader2, Package, Plus, RefreshCw, Search, Trash2, Users, Eye, Pencil } from "lucide-react"
 import { ServicesAPI } from "@/lib/api/service"
+import { apiRequest } from "@/lib/api"
 import { CardContainer } from "@/components/ui/card-container"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -611,6 +612,83 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
   const [saving, setSaving] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<any>(null)
   const [deleting, setDeleting] = useState(false)
+  const [revalidatingId, setRevalidatingId] = useState<string | number | null>(null)
+  const [bulkSyncingCustomers, setBulkSyncingCustomers] = useState(false)
+  const [bulkCustomerProgress, setBulkCustomerProgress] = useState<{ processed: number; total: number } | null>(null)
+
+  const handleRevalidateCustomer = async (row: any) => {
+    const id = rowId(row)
+    if (id === undefined || id === null) {
+      toast.error("This customer has no accounting ID")
+      return
+    }
+    setRevalidatingId(id)
+    try {
+      const res = await apiRequest<any>("/accounting/customers/revalidate", {
+        method: "POST",
+        body: JSON.stringify({
+          accountingCustomerId: String(id),
+          accountingName: row?.Name ?? row?.name ?? "",
+          accountingUsername: row?.Username ?? row?.UserName ?? row?.username ?? "",
+          accountingPhone: row?.Phone ?? row?.phone ?? row?.Mobile ?? row?.mobile ?? "",
+        }),
+      })
+      toast.success(`Synced ${res?.name || "customer"} (${res?.username || id})`)
+      await load()
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to revalidate customer")
+    } finally {
+      setRevalidatingId(null)
+    }
+  }
+
+  const handleBulkSyncAllCustomers = async () => {
+    setBulkSyncingCustomers(true)
+    setBulkCustomerProgress(null)
+    try {
+      const preview = await apiRequest<any>("/accounting/customers/revalidate", {
+        method: "POST",
+        body: JSON.stringify({ bulk: true, dryRun: true }),
+      })
+      const total = Number(preview?.total || 0)
+      if (!total) {
+        toast("No matching customers found between Accounting and local DB.")
+        return
+      }
+      if (!window.confirm(`Push Username & Full Name from local DB for ${total} matched customer(s) (out of ${preview?.totalNepurix ?? total} in Accounting)?`)) {
+        return
+      }
+
+      const batchSize = 20
+      let offset = 0
+      let processed = 0
+      let succeeded = 0
+      let failed = 0
+      setBulkCustomerProgress({ processed: 0, total })
+
+      while (offset < total) {
+        const batchRes = await apiRequest<any>("/accounting/customers/revalidate", {
+          method: "POST",
+          body: JSON.stringify({ bulk: true, limit: batchSize, offset }),
+        })
+        const count = Number(batchRes?.processed || 0)
+        processed += count
+        succeeded += Number(batchRes?.succeeded || 0)
+        failed += Number(batchRes?.failed || 0)
+        setBulkCustomerProgress({ processed, total })
+        if (count === 0) break
+        offset += batchSize
+      }
+
+      toast.success(`Bulk sync finished: ${succeeded} updated, ${failed} failed out of ${total}`)
+      await load()
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to bulk sync customers")
+    } finally {
+      setBulkSyncingCustomers(false)
+      setBulkCustomerProgress(null)
+    }
+  }
 
   // Pagination states
   const [page, setPage] = useState(1)
@@ -807,6 +885,22 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/>
                 <Input className="pl-9" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search records..."/>
               </div>
+              {resource === "customers" && (
+                <Button
+                  variant="outline"
+                  onClick={handleBulkSyncAllCustomers}
+                  disabled={bulkSyncingCustomers || loading}
+                >
+                  {bulkSyncingCustomers ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <RefreshCw className="mr-2 h-4 w-4" />
+                  )}
+                  {bulkCustomerProgress
+                    ? `Syncing (${bulkCustomerProgress.processed}/${bulkCustomerProgress.total})...`
+                    : "Bulk Push DB Customers"}
+                </Button>
+              )}
               <Button onClick={startCreate}><Plus className="mr-2 h-4 w-4"/>Add</Button>
             </div>
           </div>
@@ -843,6 +937,21 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
                             <Button size="sm" variant="ghost" onClick={() => setSelected(row)} title="View Details">
                               <Eye className="h-4 w-4" />
                             </Button>
+                            {tab === "customers" && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleRevalidateCustomer(row)}
+                                disabled={revalidatingId === rowId(row) || bulkSyncingCustomers}
+                                title="Revalidate & Push Username / Full Name from DB"
+                              >
+                                {revalidatingId === rowId(row) ? (
+                                  <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="h-4 w-4" />
+                                )}
+                              </Button>
+                            )}
                             <Button size="sm" variant="ghost" onClick={() => startEdit(row)} title="Edit">
                               <Pencil className="h-4 w-4" />
                             </Button>
