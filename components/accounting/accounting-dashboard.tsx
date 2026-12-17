@@ -92,6 +92,12 @@ interface FieldDef {
 }
 
 const getCustomerFields = (provider: Provider): FieldDef[] => {
+  if (provider === "NEPURIX") {
+    return [
+      { key: "Name", label: "Customer Name", type: "text", placeholder: "Full customer name" },
+      { key: "Username", label: "Username", type: "text", placeholder: "RADIUS / PPPoE username" },
+    ]
+  }
   const common: FieldDef[] = [
     { key: provider === "TSHUL" ? "Name" : "name", label: "Name", type: "text", placeholder: "Customer name" },
     { key: provider === "TSHUL" ? "PanNo" : "panNo", label: "PAN No", type: "text", placeholder: "PAN number" },
@@ -774,6 +780,16 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
         // Map API response to form data using field keys
         const mapped: Record<string, any> = {}
         for (const field of currentFields) {
+          if (activeProvider === "NEPURIX" && resource === "customers") {
+            if (field.key === "Name") {
+              mapped[field.key] = rawData.Name ?? rawData.name ?? row?.Name ?? row?.name ?? ""
+              continue
+            }
+            if (field.key === "Username") {
+              mapped[field.key] = rawData.Username ?? rawData.UserName ?? rawData.username ?? row?.Username ?? row?.UserName ?? row?.username ?? ""
+              continue
+            }
+          }
           mapped[field.key] = rawData[field.key] ?? ""
         }
         setFormData(mapped)

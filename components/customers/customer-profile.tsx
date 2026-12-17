@@ -1125,6 +1125,14 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
   const canSeeTabAudit = isAdminUser || hasPermission("tab_customer_audit")
   const canSeeTabSmsLogs = isAdminUser || hasPermission("tab_customer_sms_logs")
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
+  const hasAccountingService = Boolean(
+    enabledIspServices &&
+    (enabledIspServices.has("NEPURIX") || enabledIspServices.has("TSHUL") || enabledIspServices.has("KHATA"))
+  )
+  const canSeeTabAccounting = hasAccountingService && (isAdminUser || canSeeTabBilling)
+  const [accountingProfile, setAccountingProfile] = useState<any>(null)
+  const [accountingLoading, setAccountingLoading] = useState(false)
+  const [accountingSyncing, setAccountingSyncing] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -1618,6 +1626,14 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const canSeeTabAudit = isAdminUser || hasPermission("tab_customer_audit")
   const canSeeTabSmsLogs = isAdminUser || hasPermission("tab_customer_sms_logs")
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
+  const hasAccountingService = Boolean(
+    enabledIspServices &&
+    (enabledIspServices.has("NEPURIX") || enabledIspServices.has("TSHUL") || enabledIspServices.has("KHATA"))
+  )
+  const canSeeTabAccounting = hasAccountingService && (isAdminUser || canSeeTabBilling)
+  const [accountingProfile, setAccountingProfile] = useState<any>(null)
+  const [accountingLoading, setAccountingLoading] = useState(false)
+  const [accountingSyncing, setAccountingSyncing] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -1642,6 +1658,44 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const isFieldStaff = roleName.includes("field staff") || roleName.includes("field_staff")
   const [activeTab, setActiveTab] = useState(defaultTab || "overview")
   const [customer, setCustomer] = useState<Customer | null>(null)
+
+  const fetchAccountingProfile = async (targetId?: number) => {
+    const cid = targetId || customer?.id
+    if (!cid) return
+    setAccountingLoading(true)
+    try {
+      const res = await apiRequest<any>(`/accounting/customer/${cid}/profile`, { suppressToast: true })
+      setAccountingProfile(res || null)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to fetch accounting customer details")
+    } finally {
+      setAccountingLoading(false)
+    }
+  }
+
+  const handleSyncAccountingProfile = async () => {
+    if (!customer?.id) return
+    setAccountingSyncing(true)
+    try {
+      const accId = accountingProfile?.accountingCustomer?.Id ?? accountingProfile?.accountingCustomer?.id
+      const res = await apiRequest<any>(`/accounting/customer/${customer.id}/sync`, {
+        method: "POST",
+        body: JSON.stringify(accId ? { accountingCustomerId: String(accId) } : {}),
+      })
+      toast.success(`Synced to Accounting: ${res?.name || ""} (${res?.username || ""})`)
+      await fetchAccountingProfile(customer.id)
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to sync customer to accounting")
+    } finally {
+      setAccountingSyncing(false)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === "accounting" && customer?.id && hasAccountingService && !accountingProfile && !accountingLoading) {
+      fetchAccountingProfile(customer.id)
+    }
+  }, [activeTab, customer?.id, hasAccountingService])
   const maxAllowedDiscountPct = useMemo(() => {
     let roleCap = 0
     if (isAdminUser) roleCap = 100
@@ -6384,6 +6438,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           {canSeeTabDocuments && <TabsTrigger value="documents" className="flex-1 flex-shrink-0"><FileText className="mr-2 h-4 w-4" />Documents</TabsTrigger>}
           {canSeeTabRadius && <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>}
           {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
+          {canSeeTabAccounting && <TabsTrigger value="accounting" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Accounting</TabsTrigger>}
           {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
           {canSeeTabNotes && <TabsTrigger value="notes" className="flex-1 flex-shrink-0"><StickyNote className="mr-2 h-4 w-4" />Notes{customerNotes.length > 0 ? ` (${customerNotes.length})` : ""}</TabsTrigger>}
           {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
@@ -9386,6 +9441,107 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
         <TabsContent value="sms-logs" className="space-y-4">
           <CustomerSmsLogsTab customerId={customer.id} />
         </TabsContent>
+
+        {canSeeTabAccounting && (
+          <TabsContent value="accounting" className="space-y-4">
+            <CardContainer
+              title="Accounting Customer Details"
+              description="Live customer record from the enabled Accounting provider (matched by Username or Customer ID)"
+            >
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {accountingProfile?.provider && (
+                      <Badge variant="outline">{accountingProfile.provider}</Badge>
+                    )}
+                    {accountingProfile?.matchedBy ? (
+                      <Badge className="bg-emerald-600 text-white">
+                        Matched by {accountingProfile.matchedBy === "customerUniqueId" ? "Customer ID" : accountingProfile.matchedBy}
+                      </Badge>
+                    ) : accountingProfile ? (
+                      <Badge variant="destructive">Not Found in Accounting</Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => fetchAccountingProfile(customer.id)}
+                      disabled={accountingLoading}
+                      className="gap-1.5"
+                    >
+                      {accountingLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                      Fetch
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleSyncAccountingProfile}
+                      disabled={accountingSyncing || accountingLoading || !accountingProfile?.accountingCustomer}
+                      className="gap-1.5"
+                    >
+                      {accountingSyncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                      Sync Username &amp; Name
+                    </Button>
+                  </div>
+                </div>
+
+                {accountingLoading ? (
+                  <div className="flex justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Local DB Customer</div>
+                      <div className="text-sm flex justify-between gap-2">
+                        <span className="text-muted-foreground">Full Name:</span>
+                        <span className="font-medium">{accountingProfile?.local?.fullName || `${customer.firstName} ${customer.middleName || ""} ${customer.lastName}`.replace(/\s+/g, " ").trim()}</span>
+                      </div>
+                      <div className="text-sm flex justify-between gap-2">
+                        <span className="text-muted-foreground">RADIUS Username:</span>
+                        <span className="font-mono font-medium">{accountingProfile?.local?.radiusUsername || customer.connectionUsers?.[0]?.username || "—"}</span>
+                      </div>
+                      <div className="text-sm flex justify-between gap-2">
+                        <span className="text-muted-foreground">Customer ID:</span>
+                        <span className="font-mono">{accountingProfile?.local?.customerUniqueId || customer.customerUniqueId || "—"}</span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
+                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Accounting Record</div>
+                      {accountingProfile?.accountingCustomer ? (
+                        <>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">Accounting ID:</span>
+                            <span className="font-mono font-medium">#{accountingProfile.accountingCustomer.Id ?? accountingProfile.accountingCustomer.id}</span>
+                          </div>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">Name:</span>
+                            <span className="font-medium">{accountingProfile.accountingCustomer.Name ?? accountingProfile.accountingCustomer.name ?? "—"}</span>
+                          </div>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">Username:</span>
+                            <span className="font-mono font-medium">{accountingProfile.accountingCustomer.Username ?? accountingProfile.accountingCustomer.UserName ?? accountingProfile.accountingCustomer.username ?? "—"}</span>
+                          </div>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">Phone:</span>
+                            <span>{accountingProfile.accountingCustomer.Phone ?? accountingProfile.accountingCustomer.phone ?? accountingProfile.accountingCustomer.Mobile ?? "—"}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">
+                          No matching customer found in Accounting by RADIUS Username, Customer ID, Phone, or Name. Click Fetch after syncing an invoice.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </CardContainer>
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )
