@@ -1800,9 +1800,9 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                                     <SelectValue placeholder="Select IP mode" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="1">IPv4 (1)</SelectItem>
-                                    <SelectItem value="2">IPv6 (2)</SelectItem>
-                                    <SelectItem value="3">IPv4/IPv6 (3)</SelectItem>
+                                    <SelectItem value="1">IPv4</SelectItem>
+                                    <SelectItem value="2">IPv6</SelectItem>
+                                    <SelectItem value="3">IPv4/IPv6</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -2067,9 +2067,9 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                                     <SelectValue placeholder="Select IP mode" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="1">IPv4 (1)</SelectItem>
-                                    <SelectItem value="2">IPv6 (2)</SelectItem>
-                                    <SelectItem value="3">IPv4/IPv6 (3)</SelectItem>
+                                    <SelectItem value="1">IPv4</SelectItem>
+                                    <SelectItem value="2">IPv6</SelectItem>
+                                    <SelectItem value="3">IPv4/IPv6</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
