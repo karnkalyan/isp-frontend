@@ -1121,7 +1121,9 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
   const canSeeTabRadius = isAdminUser || hasPermission("tab_customer_radius")
   const canSeeTabNettv = isAdminUser || hasPermission("tab_customer_nettv")
   const canSeeTabSupport = isAdminUser || hasPermission("tab_customer_support")
+  const canSeeTabNotes = isAdminUser || hasPermission("tab_customer_notes")
   const canSeeTabAudit = isAdminUser || hasPermission("tab_customer_audit")
+  const canSeeTabSmsLogs = isAdminUser || hasPermission("tab_customer_sms_logs")
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
 
   useEffect(() => {
@@ -1612,7 +1614,9 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const canSeeTabRadius = isAdminUser || hasPermission("tab_customer_radius")
   const canSeeTabNettv = isAdminUser || hasPermission("tab_customer_nettv")
   const canSeeTabSupport = isAdminUser || hasPermission("tab_customer_support")
+  const canSeeTabNotes = isAdminUser || hasPermission("tab_customer_notes")
   const canSeeTabAudit = isAdminUser || hasPermission("tab_customer_audit")
+  const canSeeTabSmsLogs = isAdminUser || hasPermission("tab_customer_sms_logs")
   const [enabledIspServices, setEnabledIspServices] = useState<Set<string> | null>(null)
 
   useEffect(() => {
@@ -6381,9 +6385,9 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           {canSeeTabRadius && <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>}
           {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
           {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
-          <TabsTrigger value="notes" className="flex-1 flex-shrink-0"><StickyNote className="mr-2 h-4 w-4" />Notes{customerNotes.length > 0 ? ` (${customerNotes.length})` : ""}</TabsTrigger>
+          {canSeeTabNotes && <TabsTrigger value="notes" className="flex-1 flex-shrink-0"><StickyNote className="mr-2 h-4 w-4" />Notes{customerNotes.length > 0 ? ` (${customerNotes.length})` : ""}</TabsTrigger>}
           {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
-          <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>
+          {canSeeTabSmsLogs && <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="overview" className="space-y-4">

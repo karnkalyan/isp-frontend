@@ -341,7 +341,9 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Radius Login", perms: ["tab_customer_radius"] },
       { label: "NetTV", perms: ["tab_customer_nettv"] },
       { label: "Support", perms: ["tab_customer_support"] },
+      { label: "Notes", perms: ["tab_customer_notes"] },
       { label: "Audit Logs", perms: ["tab_customer_audit"] },
+      { label: "SMS Logs", perms: ["tab_customer_sms_logs"] },
     ],
   },
   {
