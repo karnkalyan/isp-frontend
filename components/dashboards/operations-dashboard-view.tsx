@@ -27,8 +27,10 @@ interface OperationsDashboardViewProps {
 }
 
 export function OperationsDashboardView({ title, defaultRange = "today" }: OperationsDashboardViewProps) {
-  const { hasPermission } = useAuth()
-  const canExportData = hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report")
+  const { user, hasPermission } = useAuth()
+  const roleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase()
+  const isAdmin = ["super_admin", "super admin", "superadmin", "administrator", "admin", "isp_admin", "isp admin"].includes(roleLower)
+  const canExportData = isAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
   const todayStr = new Date().toISOString().slice(0, 10)
   const weekAgoStr = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)
 

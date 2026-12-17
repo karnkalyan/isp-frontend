@@ -37,8 +37,12 @@ const PRESET_LABELS: Record<PresetKey, string> = {
 
 function ExpiringDashboardContent() {
   const searchParams = useSearchParams()
-  const { hasPermission } = useAuth()
-  const canExportData = hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report")
+  const { user, hasPermission } = useAuth()
+  const roleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase()
+  const isSuperAdmin = ["super_admin", "super admin", "superadmin"].includes(roleLower)
+  const isAdmin = isSuperAdmin || ["administrator", "admin", "isp_admin", "isp admin"].includes(roleLower)
+  const canExportData = isAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
+  const [exporting, setExporting] = useState(false)
 
   const initialPreset = (searchParams.get("preset") as PresetKey) || "today"
   const todayStr = new Date().toISOString().slice(0, 10)
@@ -111,26 +115,60 @@ function ExpiringDashboardContent() {
     return children.length > 0 ? children : allBranches.filter((b) => String(b.id) === organizationId)
   }, [allBranches, organizationId])
 
-  const handleExportExcel = () => {
-    if (!canExportData || customers.length === 0) return
-    const rows = customers.map((c, idx) => ({
-      "S.No.": (pagination.page - 1) * pagination.limit + idx + 1,
-      "Customer ID": c.customerUniqueId,
-      Name: c.fullName,
-      Username: c.username,
-      Phone: c.phoneNumber || "",
-      Organization: c.organizationName,
-      Branch: c.branchName,
-      Plan: c.planName,
-      "Expiry Date": c.planEnd ? new Date(c.planEnd).toLocaleString() : "",
-      "Days Remaining": c.daysRemaining,
-      Status: c.status,
-      "RADIUS Status": c.isOnline ? "Online" : "Offline",
-    }))
-    const ws = XLSX.utils.json_to_sheet(rows)
-    const wb = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(wb, ws, "Expiring Customers")
-    XLSX.writeFile(wb, `expiring_customers_${preset}_${todayStr}.xlsx`)
+  const handleExportExcel = async () => {
+    if (!canExportData || exporting) return
+    setExporting(true)
+    try {
+      const allRows: any[] = []
+      let curPage = 1
+      let totalPages = 1
+      do {
+        const params = new URLSearchParams()
+        params.set("preset", preset)
+        params.set("page", String(curPage))
+        params.set("limit", "2000")
+        if (preset === "custom") {
+          if (fromDate) params.set("from", fromDate)
+          if (toDate) params.set("to", toDate)
+        }
+        if (search.trim()) params.set("search", search.trim())
+        if (organizationId !== "all") params.set("organizationId", organizationId)
+        if (branchId !== "all") params.set("branchId", branchId)
+        if (onlineStatus !== "all") params.set("onlineStatus", onlineStatus)
+
+        const res = await apiRequest<any>(`/dashboard/expiring?${params.toString()}`)
+        const pageRows = res?.data?.customers || []
+        allRows.push(...pageRows)
+        totalPages = Math.max(1, Number(res?.data?.pagination?.totalPages || 1))
+        curPage++
+      } while (curPage <= totalPages && curPage <= 50)
+
+      if (allRows.length === 0) return
+
+      const rows = allRows.map((c, idx) => ({
+        "S.No.": idx + 1,
+        "Customer ID": c.customerUniqueId,
+        Name: c.fullName,
+        Username: c.username,
+        ...(isSuperAdmin ? { Phone: c.phoneNumber || "" } : {}),
+        Address: c.address || "",
+        Organization: c.organizationName,
+        Branch: c.branchName,
+        Plan: c.planName,
+        "Expiry Date": c.planEnd ? new Date(c.planEnd).toLocaleString() : "",
+        "Days Remaining": c.daysRemaining,
+        Status: c.status,
+        "RADIUS Status": c.isOnline ? "Online" : "Offline",
+      }))
+      const ws = XLSX.utils.json_to_sheet(rows)
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, "Expiring Customers")
+      XLSX.writeFile(wb, `expiring_customers_${preset}_${todayStr}.xlsx`)
+    } catch (err) {
+      console.error("Failed to export expiring customers:", err)
+    } finally {
+      setExporting(false)
+    }
   }
 
   const renderDaysBadge = (days: number) => {
