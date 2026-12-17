@@ -112,12 +112,12 @@ export function CustomerLinkDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px] p-0 overflow-hidden border-none shadow-2xl">
         <DialogHeader className="p-6 pb-0">
-          <DialogTitle className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <LinkIcon className="h-5 w-5 text-indigo-600" />
+          <DialogTitle className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <LinkIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             Link Lead to Device
           </DialogTitle>
-          <DialogDescription className="text-slate-500 mt-2">
-            Search for a converted lead to associate with device <span className="font-semibold text-slate-700">{deviceName}</span> (SN: {serialNumber}).
+          <DialogDescription className="text-slate-500 dark:text-slate-400 mt-2">
+            Search for a converted lead to associate with device <span className="font-semibold text-slate-700 dark:text-slate-200">{deviceName}</span> (SN: {serialNumber}).
           </DialogDescription>
         </DialogHeader>
 
@@ -147,18 +147,18 @@ export function CustomerLinkDialog({
                     onClick={() => setSelectedLeadId(lead.id)}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex items-center justify-between ${
                       selectedLeadId === lead.id
-                        ? "border-indigo-600 bg-indigo-50/50"
-                        : "border-slate-100 bg-slate-50/30 hover:border-indigo-200 hover:bg-white"
+                        ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/40"
+                        : "border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-900/40 hover:border-indigo-200 dark:hover:border-indigo-800 hover:bg-white dark:hover:bg-slate-800"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div className={`h-10 w-10 rounded-full flex items-center justify-center ${
-                        selectedLeadId === lead.id ? "bg-indigo-600 text-white" : "bg-white text-slate-400 border border-slate-200 shadow-sm"
+                        selectedLeadId === lead.id ? "bg-indigo-600 text-white" : "bg-white dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 shadow-sm"
                       }`}>
                         <User className="h-5 w-5" />
                       </div>
                       <div className="flex flex-col">
-                        <span className={`font-semibold text-sm ${selectedLeadId === lead.id ? "text-indigo-900" : "text-slate-700"}`}>
+                        <span className={`font-semibold text-sm ${selectedLeadId === lead.id ? "text-indigo-900 dark:text-indigo-200" : "text-slate-700 dark:text-slate-200"}`}>
                           {lead.firstName} {lead.lastName}
                         </span>
                         <div className="flex items-center gap-3 mt-0.5">
@@ -178,8 +178,8 @@ export function CustomerLinkDialog({
               </div>
             ) : searchQuery.length >= 2 ? (
               <div className="flex flex-col items-center justify-center py-10 text-slate-400 gap-2">
-                <div className="h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
-                  <Search className="h-5 w-5 text-slate-300" />
+                <div className="h-10 w-10 rounded-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center border border-slate-100 dark:border-slate-700">
+                  <Search className="h-5 w-5 text-slate-300 dark:text-slate-600" />
                 </div>
                 <p className="text-sm">No converted leads found.</p>
                 <p className="text-[10px] text-slate-400 px-10 text-center">Make sure the lead is already converted to a customer.</p>
@@ -192,7 +192,7 @@ export function CustomerLinkDialog({
           </div>
         </div>
 
-        <DialogFooter className="p-6 bg-slate-50/50 border-t border-slate-100">
+        <DialogFooter className="p-6 bg-slate-50/50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-800">
           <div className="flex gap-2 w-full justify-end">
             <Button variant="ghost" onClick={() => onOpenChange(false)} className="rounded-xl">Cancel</Button>
             <Button

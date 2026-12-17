@@ -575,26 +575,26 @@ export function TR069DeviceList() {
                 <Key className={`h-4 w-4 ${isSyncingRadius ? 'animate-spin' : ''}`} />
                 {isSyncingRadius ? "Syncing with RADIUS..." : "Sync with RADIUS Password"}
               </Button>
-              <div className="h-8 w-[1px] bg-slate-200 mx-2 hidden lg:block" />
+              <div className="h-8 w-[1px] bg-slate-200 dark:bg-slate-800 mx-2 hidden lg:block" />
               <div className="text-right">
-                <p className="text-xs font-medium text-slate-500">Total Devices</p>
-                <p className="text-sm font-bold text-slate-900">{filteredDevices.length} <span className="text-[10px] font-normal text-slate-400">of {totalDevices}</span></p>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Devices</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{filteredDevices.length} <span className="text-[10px] font-normal text-slate-400">of {totalDevices}</span></p>
               </div>
             </div>
           </div>
 
           {/* Device Table */}
-          <div className="rounded-xl border border-slate-200 overflow-hidden bg-white shadow-sm">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900/70 shadow-sm">
             <div className="overflow-x-auto">
               <Table>
-                <TableHeader className="bg-slate-50/50">
-                  <TableRow className="hover:bg-transparent border-slate-200">
-                    <TableHead className="font-semibold text-slate-700">Device Info</TableHead>
-                    <TableHead className="font-semibold text-slate-700">Username</TableHead>
-                    <TableHead className="font-semibold text-slate-700">Assigned User (Lead)</TableHead>
-                    <TableHead className="font-semibold text-slate-700">IP & Status</TableHead>
-                    <TableHead className="font-semibold text-slate-700">Signal Strength</TableHead>
-                    <TableHead className="font-semibold text-slate-700">Last Active</TableHead>
+                <TableHeader className="bg-slate-50/50 dark:bg-slate-800/50">
+                  <TableRow className="hover:bg-transparent border-slate-200 dark:border-slate-800">
+                    <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Device Info</TableHead>
+                    <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Username</TableHead>
+                    <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Assigned User (Lead)</TableHead>
+                    <TableHead className="font-semibold text-slate-700 dark:text-slate-300">IP & Status</TableHead>
+                    <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Signal Strength</TableHead>
+                    <TableHead className="font-semibold text-slate-700 dark:text-slate-300">Last Active</TableHead>
                     <TableHead className="w-[60px]"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -604,10 +604,10 @@ export function TR069DeviceList() {
                       <TableCell colSpan={7} className="h-64 text-center">
                         <div className="flex flex-col items-center justify-center gap-3">
                           <div className="relative">
-                            <div className="h-12 w-12 rounded-full border-4 border-slate-100 border-t-indigo-600 animate-spin" />
+                            <div className="h-12 w-12 rounded-full border-4 border-slate-100 dark:border-slate-800 border-t-indigo-600 animate-spin" />
                             <Router className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-5 w-5 text-indigo-200" />
                           </div>
-                          <p className="text-sm text-slate-500 animate-pulse">Fetching devices...</p>
+                          <p className="text-sm text-slate-500 dark:text-slate-400 animate-pulse">Fetching devices...</p>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -615,13 +615,13 @@ export function TR069DeviceList() {
                     <TableRow>
                       <TableCell colSpan={7} className="h-64 text-center">
                         <div className="flex flex-col items-center justify-center gap-2">
-                          <div className="h-12 w-12 rounded-full bg-slate-50 flex items-center justify-center">
-                            <Search className="h-6 w-6 text-slate-300" />
+                          <div className="h-12 w-12 rounded-full bg-slate-50 dark:bg-slate-800 flex items-center justify-center">
+                            <Search className="h-6 w-6 text-slate-300 dark:text-slate-600" />
                           </div>
-                          <p className="text-sm font-medium text-slate-900">No devices found</p>
-                          <p className="text-xs text-slate-500">Try adjusting your filters or search query</p>
+                          <p className="text-sm font-medium text-slate-900 dark:text-slate-100">No devices found</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">Try adjusting your filters or search query</p>
                           {hasActiveFilters() && (
-                            <Button variant="link" size="sm" onClick={clearFilters} className="text-indigo-600 mt-2">
+                            <Button variant="link" size="sm" onClick={clearFilters} className="text-indigo-600 dark:text-indigo-400 mt-2">
                               Clear all filters
                             </Button>
                           )}
@@ -635,29 +635,29 @@ export function TR069DeviceList() {
                       const statusVariant = getStatusVariant(device.status)
 
                       return (
-                        <TableRow key={device.id} className={`group hover:bg-slate-50/50 transition-colors ${isRebooting ? "opacity-50" : ""}`}>
+                        <TableRow key={device.id} className={`group hover:bg-slate-50/50 dark:hover:bg-slate-800/40 border-slate-200 dark:border-slate-800 transition-colors ${isRebooting ? "opacity-50" : ""}`}>
                           <TableCell>
                             <div className="flex items-center gap-4">
-                              <div className="h-10 w-10 rounded-lg bg-slate-100 flex items-center justify-center group-hover:bg-white border border-transparent group-hover:border-slate-200 transition-all shadow-sm">
-                                <Router className="h-5 w-5 text-slate-500" />
+                              <div className="h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center group-hover:bg-white dark:group-hover:bg-slate-800/90 border border-transparent group-hover:border-slate-200 dark:group-hover:border-slate-700 transition-all shadow-sm">
+                                <Router className="h-5 w-5 text-slate-500 dark:text-slate-400" />
                               </div>
                               <div className="space-y-0.5">
                                 <Link
                                   href={`/tr069/device/${device.SerialNumber}`}
-                                  className="font-semibold text-slate-900 hover:underline hover:text-indigo-600 block"
+                                  className="font-semibold text-slate-900 dark:text-slate-100 hover:underline hover:text-indigo-600 dark:hover:text-indigo-400 block"
                                 >
                                   {device.device}
                                 </Link>
                                 <div className="flex items-center gap-2 text-[11px] text-slate-400">
                                   <span className="font-mono">SN: {device.SerialNumber}</span>
-                                  <span className="h-1 w-1 rounded-full bg-slate-200" />
+                                  <span className="h-1 w-1 rounded-full bg-slate-200 dark:bg-slate-700" />
                                   <span>{device.ProductClass}</span>
                                 </div>
                               </div>
                             </div>
                           </TableCell>
                           <TableCell>
-                            <span className="font-mono text-xs text-slate-700">
+                            <span className="font-mono text-xs text-slate-700 dark:text-slate-300">
                               {device.username && device.username !== "N/A" ? device.username : "N/A"}
                             </span>
                           </TableCell>
@@ -775,7 +775,7 @@ export function TR069DeviceList() {
                           <TableCell>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-900">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-slate-100">
                                   <MoreVertical className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -849,13 +849,13 @@ export function TR069DeviceList() {
 
             {/* Pagination */}
             {!isLoading && filteredDevices.length > 0 && (
-              <div className="p-4 bg-slate-50/30 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+              <div className="p-4 bg-slate-50/30 dark:bg-slate-900/40 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-slate-500 whitespace-nowrap">
+                  <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                     Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filteredDevices.length)} of {filteredDevices.length}
                   </span>
                   <Select value={itemsPerPage.toString()} onValueChange={(v) => { setItemsPerPage(parseInt(v)); setCurrentPage(1); }}>
-                    <SelectTrigger className="w-[70px] h-8 text-xs border-slate-200">
+                    <SelectTrigger className="w-[70px] h-8 text-xs border-slate-200 dark:border-slate-700">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>

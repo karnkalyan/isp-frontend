@@ -372,6 +372,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Sync Expiration to RADIUS", perms: ["customer_sync_radius_expiry"] },
       { label: "View & Restore Deleted Customers", perms: ["customer_restore"] },
       { label: "Allow Data Copy (Disable Copy Protection)", perms: ["allow_data_copy"] },
+      { label: "Allow Copy Customer Profile Data Only", perms: ["allow_customer_profile_copy"] },
     ],
   },
   {

@@ -253,7 +253,11 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
 
   const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase();
   const isSuperAdmin = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower);
-  const canCopyData = isSuperAdmin || hasPermission("allow_data_copy");
+  const isCustomerProfilePage = Boolean(pathname && /^\/customers\/\d+/.test(pathname));
+  const canCopyData =
+    isSuperAdmin ||
+    hasPermission("allow_data_copy") ||
+    (isCustomerProfilePage && hasPermission("allow_customer_profile_copy"));
 
   return (
     <DashboardShellContext.Provider value={true}>

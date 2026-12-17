@@ -977,6 +977,42 @@ html.dark [data-radix-popper-content-wrapper] {
   box-sizing: border-box;
 }
 
+/* Global dark-mode fallbacks for components with hardcoded light Tailwind classes */
+.dark .bg-white:not([class*="dark:bg-"]):not(#printable-invoice):not(#printable-invoice *):not(#printable-receipt):not(#printable-receipt *) {
+  background-color: hsl(222.2 47.4% 11.2%);
+}
+.dark .bg-slate-50:not([class*="dark:bg-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .bg-gray-50:not([class*="dark:bg-"]):not(#printable-invoice *):not(#printable-receipt *) {
+  background-color: rgba(30, 41, 59, 0.55);
+}
+.dark .bg-slate-100:not([class*="dark:bg-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .bg-gray-100:not([class*="dark:bg-"]):not(#printable-invoice *):not(#printable-receipt *) {
+  background-color: rgb(30 41 59);
+}
+.dark .hover\:bg-slate-50:not([class*="dark:hover:bg-"]):hover,
+.dark .hover\:bg-gray-50:not([class*="dark:hover:bg-"]):hover,
+.dark .hover\:bg-white:not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(30, 41, 59, 0.75);
+}
+.dark .text-slate-900:not([class*="dark:text-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .text-gray-900:not([class*="dark:text-"]):not(#printable-invoice *):not(#printable-receipt *) {
+  color: rgb(241 245 249);
+}
+.dark .text-slate-800:not([class*="dark:text-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .text-gray-800:not([class*="dark:text-"]):not(#printable-invoice *):not(#printable-receipt *) {
+  color: rgb(226 232 240);
+}
+.dark .text-slate-700:not([class*="dark:text-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .text-gray-700:not([class*="dark:text-"]):not(#printable-invoice *):not(#printable-receipt *) {
+  color: rgb(203 213 225);
+}
+.dark .border-slate-200:not([class*="dark:border-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .border-gray-200:not([class*="dark:border-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .border-slate-100:not([class*="dark:border-"]):not(#printable-invoice *):not(#printable-receipt *),
+.dark .border-gray-100:not([class*="dark:border-"]):not(#printable-invoice *):not(#printable-receipt *) {
+  border-color: rgb(51 65 85);
+}
+
 @media print {
   @page {
     size: A4 portrait;
