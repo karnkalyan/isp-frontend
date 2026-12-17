@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "react-hot-toast"
 
@@ -648,48 +649,70 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
     }
   }
 
+  const [syncPreviewOpen, setSyncPreviewOpen] = useState(false)
+  const [syncPreviewLoading, setSyncPreviewLoading] = useState(false)
+  const [syncPreviewRows, setSyncPreviewRows] = useState<any[]>([])
+  const [syncPreviewStats, setSyncPreviewStats] = useState<{ totalNepurix: number; totalLocal: number; unmatchedCount: number } | null>(null)
+  const [selectedSyncIds, setSelectedSyncIds] = useState<string[]>([])
+
   const handleBulkSyncAllCustomers = async () => {
-    setBulkSyncingCustomers(true)
-    setBulkCustomerProgress(null)
+    setSyncPreviewLoading(true)
+    setSyncPreviewOpen(true)
     try {
       const preview = await apiRequest<any>("/accounting/customers/revalidate", {
         method: "POST",
-        body: JSON.stringify({ bulk: true, dryRun: true }),
+        body: JSON.stringify({ bulk: true, dryRun: true, includePreview: true }),
       })
-      const total = Number(preview?.total || 0)
-      if (!total) {
-        toast("No matching customers found between Accounting and local DB.")
-        return
-      }
-      if (!window.confirm(`Push Username & Full Name from local DB for ${total} matched customer(s) (out of ${preview?.totalNepurix ?? total} in Accounting)?`)) {
-        return
-      }
+      const rows = Array.isArray(preview?.preview) ? preview.preview : []
+      setSyncPreviewRows(rows)
+      setSyncPreviewStats({
+        totalNepurix: Number(preview?.totalNepurix || rows.length),
+        totalLocal: Number(preview?.totalLocal || 0),
+        unmatchedCount: Number(preview?.unmatchedCount || 0),
+      })
+      setSelectedSyncIds(rows.filter((r: any) => !r.alreadySynced).map((r: any) => String(r.accountingCustomerId)))
+    } catch (error: any) {
+      toast.error(error?.message || "Failed to fetch sync preview")
+      setSyncPreviewOpen(false)
+    } finally {
+      setSyncPreviewLoading(false)
+    }
+  }
 
+  const handleConfirmSyncSelected = async () => {
+    const selectedSet = new Set(selectedSyncIds)
+    const itemsToPush = syncPreviewRows.filter((r) => selectedSet.has(String(r.accountingCustomerId)))
+    if (itemsToPush.length === 0) {
+      toast.error("Select at least one customer to update")
+      return
+    }
+    setBulkSyncingCustomers(true)
+    setBulkCustomerProgress({ processed: 0, total: itemsToPush.length })
+    try {
       const batchSize = 20
       let offset = 0
       let processed = 0
       let succeeded = 0
       let failed = 0
-      setBulkCustomerProgress({ processed: 0, total })
 
-      while (offset < total) {
+      while (offset < itemsToPush.length) {
+        const chunk = itemsToPush.slice(offset, offset + batchSize)
         const batchRes = await apiRequest<any>("/accounting/customers/revalidate", {
           method: "POST",
-          body: JSON.stringify({ bulk: true, limit: batchSize, offset }),
+          body: JSON.stringify({ bulk: true, items: chunk }),
         })
-        const count = Number(batchRes?.processed || 0)
-        processed += count
+        processed += Number(batchRes?.processed || chunk.length)
         succeeded += Number(batchRes?.succeeded || 0)
         failed += Number(batchRes?.failed || 0)
-        setBulkCustomerProgress({ processed, total })
-        if (count === 0) break
+        setBulkCustomerProgress({ processed, total: itemsToPush.length })
         offset += batchSize
       }
 
-      toast.success(`Bulk sync finished: ${succeeded} updated, ${failed} failed out of ${total}`)
+      toast.success(`Synced ${succeeded} customer(s) (${failed} failed)`)
+      setSyncPreviewOpen(false)
       await load()
     } catch (error: any) {
-      toast.error(error?.message || "Failed to bulk sync customers")
+      toast.error(error?.message || "Failed to update selected customers")
     } finally {
       setBulkSyncingCustomers(false)
       setBulkCustomerProgress(null)
@@ -913,8 +936,8 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
                     <RefreshCw className="mr-2 h-4 w-4" />
                   )}
                   {bulkCustomerProgress
-                    ? `Syncing (${bulkCustomerProgress.processed}/${bulkCustomerProgress.total})...`
-                    : "Bulk Push DB Customers"}
+                    ? `Updating (${bulkCustomerProgress.processed}/${bulkCustomerProgress.total})...`
+                    : "Sync & Preview Customers"}
                 </Button>
               )}
               <Button onClick={startCreate}><Plus className="mr-2 h-4 w-4"/>Add</Button>
@@ -1115,6 +1138,102 @@ export function AccountingDashboard({ provider }: { provider?: Provider }) {
         confirmLabel={deleting ? "Deleting..." : "Delete"}
         variant="destructive"
       />
+
+      {/* Sync & Preview Customers Dialog */}
+      <Dialog open={syncPreviewOpen} onOpenChange={(o) => { if (!bulkSyncingCustomers) setSyncPreviewOpen(o) }}>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>Sync &amp; Match Accounting Customers</DialogTitle>
+            <DialogDescription>
+              Review matched Accounting and local DB customers before updating. Confirming will link <code>accountingCustomerId</code> in our DB and push <code>Username</code> &amp; full <code>Name</code> to {providerName || activeProvider}.
+            </DialogDescription>
+          </DialogHeader>
+
+          {syncPreviewStats && (
+            <div className="flex flex-wrap gap-2 text-xs">
+              <Badge variant="outline">Accounting: {syncPreviewStats.totalNepurix}</Badge>
+              <Badge className="bg-emerald-600 text-white">Matched: {syncPreviewRows.length}</Badge>
+              <Badge variant="secondary">Unmatched: {syncPreviewStats.unmatchedCount}</Badge>
+              <Badge variant="outline">Selected: {selectedSyncIds.length}</Badge>
+            </div>
+          )}
+
+          <div className="flex-1 overflow-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[40px]">
+                    <Checkbox
+                      checked={syncPreviewRows.length > 0 && selectedSyncIds.length === syncPreviewRows.length}
+                      onCheckedChange={(val) =>
+                        setSelectedSyncIds(val ? syncPreviewRows.map((r) => String(r.accountingCustomerId)) : [])
+                      }
+                    />
+                  </TableHead>
+                  <TableHead>Accounting Customer</TableHead>
+                  <TableHead>Matched By</TableHead>
+                  <TableHead>Local DB Customer (Will Push)</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {syncPreviewLoading ? (
+                  <TableRow><TableCell colSpan={5} className="py-10 text-center"><Loader2 className="h-6 w-6 animate-spin mx-auto" /></TableCell></TableRow>
+                ) : syncPreviewRows.length === 0 ? (
+                  <TableRow><TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">No matched customers found.</TableCell></TableRow>
+                ) : syncPreviewRows.map((r) => {
+                  const accId = String(r.accountingCustomerId)
+                  const checked = selectedSyncIds.includes(accId)
+                  return (
+                    <TableRow key={accId}>
+                      <TableCell>
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(val) =>
+                            setSelectedSyncIds((prev) =>
+                              val ? [...prev, accId] : prev.filter((id) => id !== accId)
+                            )
+                          }
+                        />
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        <div className="font-medium">{r.currentName || "—"}</div>
+                        <div className="text-muted-foreground font-mono">ID #{accId} · User: {r.currentUsername || "—"}</div>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        <Badge variant="outline">{r.matchedBy}</Badge>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        <div className="font-medium">{r.targetName}</div>
+                        <div className="text-muted-foreground font-mono">DB #{r.localCustomerId} · User: {r.targetUsername}</div>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {r.alreadySynced ? (
+                          <Badge variant="secondary">Already Synced</Badge>
+                        ) : (
+                          <Badge className="bg-amber-600 text-white">Needs Update</Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSyncPreviewOpen(false)} disabled={bulkSyncingCustomers}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmSyncSelected} disabled={bulkSyncingCustomers || syncPreviewLoading || selectedSyncIds.length === 0}>
+              {bulkSyncingCustomers && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {bulkCustomerProgress
+                ? `Updating (${bulkCustomerProgress.processed}/${bulkCustomerProgress.total})...`
+                : `Confirm & Update Selected (${selectedSyncIds.length})`}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
