@@ -207,6 +207,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
   const { user, hasPermission } = useAuth()
   const currentRoleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase()
   const isAdminUser = ["administrator", "admin", "isp_admin", "isp admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
+  const isSuperAdminUser = ["superadmin", "super_admin", "super admin"].includes(currentRoleLower)
   const canChangeBranch =
     isAdminUser ||
     hasPermission("customer_edit_profile") ||
@@ -338,6 +339,28 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     setVoipEnabled(statuses.some((status) => status?.enabled === true && status?.configured === true))
   }
 
+  const buildCustomerQueryParams = (page: number, limit: number, currentFilters?: CustomerFilterValues) => {
+    const f = currentFilters !== undefined ? currentFilters : filters
+    const params = new URLSearchParams()
+    params.set("page", String(page))
+    params.set("limit", String(limit))
+
+    if (f?.search && f.search.trim()) params.set("search", f.search.trim())
+    if (f?.area && f.area.trim()) params.set("area", f.area.trim())
+    if (f?.status && f.status !== "all") params.set("status", f.status)
+    if (f?.onlineStatus && f.onlineStatus !== "all") params.set("onlineStatus", f.onlineStatus)
+    if (f?.expiryFilter && f.expiryFilter !== "all") params.set("expiryFilter", f.expiryFilter)
+    if (f?.from) params.set("from", f.from)
+    if (f?.to) params.set("to", f.to)
+    if (f?.packageId && f.packageId !== "all") params.set("packageId", f.packageId)
+    if (f?.planId && f.planId !== "all") params.set("planId", f.planId)
+    if (f?.duration && f.duration !== "all") params.set("duration", f.duration)
+    if (f?.organizationId && f.organizationId !== "all") params.set("organizationId", f.organizationId)
+    if (f?.branchId && f.branchId !== "all") params.set("branchId", f.branchId)
+    if (f?.connectionType && f.connectionType !== "all") params.set("connectionType", f.connectionType)
+    return params
+  }
+
   const fetchCustomers = async (
     page: number = 1,
     limit: number = 10,
@@ -347,51 +370,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       setLoading(true)
       setError(null)
 
-      const f = currentFilters !== undefined ? currentFilters : filters
-      const params = new URLSearchParams()
-      params.set("page", String(page))
-      params.set("limit", String(limit))
-
-      if (f?.search && f.search.trim()) {
-        params.set("search", f.search.trim())
-      }
-      if (f?.area && f.area.trim()) {
-        params.set("area", f.area.trim())
-      }
-      if (f?.status && f.status !== "all") {
-        params.set("status", f.status)
-      }
-      if (f?.onlineStatus && f.onlineStatus !== "all") {
-        params.set("onlineStatus", f.onlineStatus)
-      }
-      if (f?.expiryFilter && f.expiryFilter !== "all") {
-        params.set("expiryFilter", f.expiryFilter)
-      }
-      if (f?.from) {
-        params.set("from", f.from)
-      }
-      if (f?.to) {
-        params.set("to", f.to)
-      }
-      if (f?.packageId && f.packageId !== "all") {
-        params.set("packageId", f.packageId)
-      }
-      if (f?.planId && f.planId !== "all") {
-        params.set("planId", f.planId)
-      }
-      if (f?.duration && f.duration !== "all") {
-        params.set("duration", f.duration)
-      }
-      if (f?.organizationId && f.organizationId !== "all") {
-        params.set("organizationId", f.organizationId)
-      }
-      if (f?.branchId && f.branchId !== "all") {
-        params.set("branchId", f.branchId)
-      }
-      if (f?.connectionType && f.connectionType !== "all") {
-        params.set("connectionType", f.connectionType)
-      }
-
+      const params = buildCustomerQueryParams(page, limit, currentFilters)
       const data = await apiRequest<CustomersResponse & { summary?: any }>(`/customer?${params.toString()}`)
 
       if (data && Array.isArray(data.data)) {
@@ -546,10 +525,34 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
   const canExportCustomers =
     isAdminUser || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
 
-  const handleExportCustomers = (onlySelected = false) => {
-    const sourceRows = onlySelected
-      ? customers.filter((c) => selectedCustomers.includes(String(c.id)))
-      : customers
+  const handleExportCustomers = async (onlySelected = false) => {
+    let sourceRows: Customer[] = []
+    if (onlySelected) {
+      sourceRows = customers.filter((c) => selectedCustomers.includes(String(c.id)))
+    } else {
+      const tId = toast.loading("Fetching all matching customers for export...")
+      try {
+        let curPage = 1
+        let totalPages = 1
+        do {
+          const params = buildCustomerQueryParams(curPage, 2000, filters)
+          const resp = await apiRequest<CustomersResponse>(`/customer?${params.toString()}`)
+          if (resp && Array.isArray(resp.data)) {
+            sourceRows.push(...resp.data)
+            totalPages = Math.max(1, Number(resp.pagination?.totalPages || 1))
+          } else {
+            break
+          }
+          curPage++
+        } while (curPage <= totalPages && curPage <= 50)
+      } catch (err: any) {
+        toast.dismiss(tId)
+        toast.error(err?.message || "Failed to fetch customers for export")
+        return
+      }
+      toast.dismiss(tId)
+    }
+
     if (!sourceRows.length) {
       toast.error("No customers to export")
       return
@@ -561,7 +564,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     const headers = [
       "Customer ID",
       "Name",
-      ...(isAdminUser ? ["Mobile / Phone"] : []),
+      ...(isSuperAdminUser ? ["Mobile / Phone"] : []),
       "Address",
       "Username",
       "Organization",
@@ -576,8 +579,8 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
         const addr = [c.address, c.street, c.district].filter(Boolean).join(", ")
         return [
           c.customerUniqueId || c.id,
-          `${c.firstName || ""} ${c.lastName || ""}`.trim(),
-          ...(isAdminUser ? [c.phoneNumber || ""] : []),
+          `${c.firstName || ""} ${c.middleName || ""} ${c.lastName || ""}`.replace(/\s+/g, " ").trim(),
+          ...(isSuperAdminUser ? [c.phoneNumber || ""] : []),
           addr,
           c.radiusUsername || c.connectionUsers?.[0]?.username || "",
           c.branch?.name || "",
