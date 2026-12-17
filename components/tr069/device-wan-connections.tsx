@@ -390,21 +390,21 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         fetchWanInfo();
     }, [deviceId]);
 
-    const fetchWanInfo = async () => {
+    const fetchWanInfo = async (forceSync = false) => {
         const safeId = String(deviceId ?? "").trim();
         if (!safeId || ["null", "undefined", "n/a"].includes(safeId.toLowerCase())) {
             setIsLoading(false);
             return;
         }
         try {
-            setIsLoading(true);
-            const data = await apiRequest<{ success: boolean; data: any }>(
-                `/services/genieacs/devices/${encodeURIComponent(safeId)}/waninfo`
-            );
+            if (!forceSync) setIsLoading(true);
+            const url = `/services/genieacs/devices/${encodeURIComponent(safeId)}/waninfo${forceSync ? "?sync=true" : ""}`;
+            const data = await apiRequest<{ success: boolean; data: any }>(url);
             if (data.success) {
                 setDeviceSummary(data.data);
                 setWanConnections(data.data.wanConnections || []);
                 processStats(data.data.wanConnections || []);
+                if (forceSync) toast.success("Synced live WAN info from ACS");
             } else {
                 toast.error("Failed to load WAN connections");
             }
@@ -422,9 +422,12 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         connections.forEach((conn) => {
             const params = conn.parameters || {};
             const key = `${conn.wanDeviceIndex}-${conn.wanConnectionDeviceIndex}`;
+            const wdIdx = conn.wanDeviceIndex || "1";
+            const wcdIdx = conn.wanConnectionDeviceIndex || (conn.type === "PPP" ? "2" : "1");
+            const cIdx = conn.connectionIndex || "1";
             const basePath = conn.type === "PPP"
-                ? "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.2.WANPPPConnection.1"
-                : "InternetGatewayDevice.WANDevice.1.WANConnectionDevice.1.WANIPConnection.1";
+                ? `InternetGatewayDevice.WANDevice.${wdIdx}.WANConnectionDevice.${wcdIdx}.WANPPPConnection.${cIdx}`
+                : `InternetGatewayDevice.WANDevice.${wdIdx}.WANConnectionDevice.${wcdIdx}.WANIPConnection.${cIdx}`;
 
             const getInt = (path: string) => {
                 const val = params[`${basePath}.${path}`];
@@ -465,7 +468,7 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
 
     const handleRefresh = async () => {
         setIsRefreshing(true);
-        await fetchWanInfo();
+        await fetchWanInfo(true);
         setIsRefreshing(false);
     };
 
@@ -887,7 +890,7 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
                     const hasTraffic = ethernetStats.bytesReceived > 0 || ethernetStats.bytesSent > 0;
                     const isSelected = selectedConnection === key;
                     const hasErrors = ethernetStats.errorsReceived > 0 || ethernetStats.crcErrors > 0 ||
-                        ethernetStats.discardReceived > 0 || ethernetStats.fragmentsReceived > 0;
+                        ethernetStats.fragmentsReceived > 0;
 
                     const showPassword = showPasswords[key];
 
