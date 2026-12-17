@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiRequest } from "@/lib/api";
+import { useWebSocket } from "@/contexts/WebSocketContext";
 import { CheckCircle2, Loader2, QrCode, RefreshCw, ShieldCheck, Wallet, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
@@ -113,6 +114,8 @@ export function NepalPayQrModal({
   const isWalletTopup = purpose === "WALLET_TOPUP";
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [qrParsed, setQrParsed] = useState(false);
+  const { on } = useWebSocket();
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [qrData, setQrData] = useState<QrSessionData | null>(null);
@@ -157,11 +160,30 @@ export function NepalPayQrModal({
     }
   };
 
+  useEffect(() => {
+    if (!open || !qrData?.traceId) return;
+    const unsubParsed = on("nepalpay.qr.parsed", (evt: any) => {
+      if (evt?.traceId === qrData.traceId) {
+        setQrParsed(true);
+      }
+    });
+    const unsubCompleted = on("nepalpay.qr.completed", (evt: any) => {
+      if (evt?.traceId === qrData.traceId) {
+        checkStatus(qrData.traceId, true);
+      }
+    });
+    return () => {
+      unsubParsed?.();
+      unsubCompleted?.();
+    };
+  }, [open, qrData?.traceId, on]);
+
   const generateQr = async (overrideAmount?: number) => {
     stopPolling();
     setLoading(true);
     setError(null);
     setPaid(false);
+    setQrParsed(false);
     setQrData(null);
     try {
       const resolvedAmount = isWalletTopup
@@ -364,6 +386,11 @@ export function NepalPayQrModal({
                 <p className="text-[11px] font-mono text-muted-foreground">
                   Bill: {qrData.billNumber} &bull; Trace: {qrData.traceId}
                 </p>
+                {qrParsed && (
+                  <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                    QR Scanned! Waiting for payment confirmation...
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-2 w-full">
