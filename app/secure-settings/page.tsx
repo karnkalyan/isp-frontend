@@ -72,14 +72,14 @@ export default function SecureSettingsPage() {
   const [historyTotalPages, setHistoryTotalPages] = useState(1)
   const [historyLogs, setHistoryLogs] = useState<any[]>([])
   const [loadingHistory, setLoadingHistory] = useState(false)
-  const [historyBusyId, setHistoryBusyId] = useState<number | null>(null)
+  const [historyBusyId, setHistoryBusyId] = useState<string | number | null>(null)
   const [historyInspect, setHistoryInspect] = useState<any>(null)
 
-  const fetchChangeHistory = async (targetPage = historyPage) => {
+  const fetchChangeHistory = async (targetPage = historyPage, srcOverride?: string) => {
     setLoadingHistory(true)
     try {
       const params = new URLSearchParams({
-        source: historySource,
+        source: srcOverride ?? historySource,
         page: String(targetPage),
         limit: "25",
       })
@@ -95,11 +95,11 @@ export default function SecureSettingsPage() {
     }
   }
 
-  const handleRedoHistory = async (id: number) => {
+  const handleRedoHistory = async (id: string | number) => {
     if (!window.confirm(`Redo request #${id}?`)) return
     setHistoryBusyId(id)
     try {
-      await apiRequest<any>(`/secure-settings/change-history/${id}/redo`, { method: "POST" })
+      await apiRequest<any>(`/secure-settings/change-history/${encodeURIComponent(String(id))}/redo`, { method: "POST" })
       toast.success(`Request #${id} re-executed`)
       await fetchChangeHistory(historyPage)
     } catch (err: any) {
@@ -109,11 +109,11 @@ export default function SecureSettingsPage() {
     }
   }
 
-  const handleRevertHistory = async (id: number) => {
+  const handleRevertHistory = async (id: string | number) => {
     if (!window.confirm(`Revert change #${id} back to its previous state?`)) return
     setHistoryBusyId(id)
     try {
-      await apiRequest<any>(`/secure-settings/change-history/${id}/revert`, { method: "POST" })
+      await apiRequest<any>(`/secure-settings/change-history/${encodeURIComponent(String(id))}/revert`, { method: "POST" })
       toast.success(`Change #${id} reverted`)
       await fetchChangeHistory(historyPage)
     } catch (err: any) {
@@ -881,7 +881,7 @@ export default function SecureSettingsPage() {
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="space-y-1">
                       <Label className="text-xs">Source</Label>
-                      <Select value={historySource} onValueChange={(v) => { setHistorySource(v); }}>
+                      <Select value={historySource} onValueChange={(v) => { setHistorySource(v); fetchChangeHistory(1, v) }}>
                         <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="ALL">All Sources</SelectItem>
@@ -966,7 +966,7 @@ export default function SecureSettingsPage() {
                               >
                                 {historyBusyId === log.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Redo"}
                               </Button>
-                              {!log.isReverted && log.action !== "REVERT" && (log.beforeData || log.action === "CREATE") && (
+                              {!log.isReverted && log.action !== "REVERT" && (log.beforeData || log.action === "CREATE" || log.source === "ACCOUNTING") && (
                                 <Button
                                   type="button"
                                   size="sm"
