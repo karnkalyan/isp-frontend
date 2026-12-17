@@ -253,6 +253,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
 
   const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase();
   const isSuperAdmin = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower);
+  const canCopyData = isSuperAdmin || hasPermission("allow_data_copy");
 
   return (
     <DashboardShellContext.Provider value={true}>
@@ -267,16 +268,16 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-1 flex-col overflow-hidden">
           {!useMobilePortalLayout && <Navbar onMenuClick={() => setSidebarOpen((o) => !o)} />}
           <main
-            className={`flex-1 overflow-auto p-3 pb-24 sm:p-4 md:p-6 md:pb-6 ${!isSuperAdmin ? "select-none" : ""}`}
+            className={`flex-1 overflow-auto p-3 pb-24 sm:p-4 md:p-6 md:pb-6 ${!canCopyData ? "select-none" : ""}`}
             onCopy={(e) => {
-              if (isSuperAdmin) return;
+              if (canCopyData) return;
               const tag = (e.target as HTMLElement | null)?.tagName;
               if (tag !== "INPUT" && tag !== "TEXTAREA") {
                 e.preventDefault();
               }
             }}
             onCut={(e) => {
-              if (isSuperAdmin) return;
+              if (canCopyData) return;
               const tag = (e.target as HTMLElement | null)?.tagName;
               if (tag !== "INPUT" && tag !== "TEXTAREA") {
                 e.preventDefault();
