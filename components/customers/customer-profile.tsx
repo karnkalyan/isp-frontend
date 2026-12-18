@@ -1082,6 +1082,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
     hasPermission("finance_discount_100_no_invoice")
   const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
+  const canFullSettleFirstInvoice = isAdminUser || hasPermission("finance_first_invoice_full_settlement")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const canReadServices = isAdminUser || hasPermission("services_read")
@@ -1581,6 +1582,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
     hasPermission("finance_discount_100_no_invoice")
   const canRemoveInvoiceRows = isAdminUser || !hasPermission("finance_disable_remove_invoice_rows")
   const canAdjustInvoice = isAdminUser || hasPermission("finance_adjust_amount") || hasPermission("billing_update")
+  const canFullSettleFirstInvoice = isAdminUser || hasPermission("finance_first_invoice_full_settlement")
   const canPayInvoice = isAdminUser || hasPermission("finance_change_credit_to_paid") || hasPermission("billing_update")
   const canApproveGateway = isAdminUser || hasPermission("finance_approve_for_gateway") || hasPermission("billing_update")
   const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
@@ -1771,7 +1773,11 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const [adjustDiscountLabel, setAdjustDiscountLabel] = useState("")
   const [adjustSubmitting, setAdjustSubmitting] = useState(false)
   const [editingAdjustItemId, setEditingAdjustItemId] = useState<number | null>(null)
+  const [editingAdjustItemName, setEditingAdjustItemName] = useState("")
   const [editingAdjustItemPrice, setEditingAdjustItemPrice] = useState("")
+  const [fullSettleOrderTarget, setFullSettleOrderTarget] = useState<any | null>(null)
+  const [fullSettleReason, setFullSettleReason] = useState("")
+  const [fullSettleSubmitting, setFullSettleSubmitting] = useState(false)
   const [approvingOrderId, setApprovingOrderId] = useState<number | null>(null)
   const [recalculatingOrderId, setRecalculatingOrderId] = useState<number | null>(null)
   const [syncingBillingOrderId, setSyncingBillingOrderId] = useState<number | null>(null)
@@ -5412,6 +5418,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
             setAdjustDiscountValue("")
             setAdjustDiscountLabel("")
             setEditingAdjustItemId(null)
+            setEditingAdjustItemName("")
             setEditingAdjustItemPrice("")
           }
         }}
@@ -5422,7 +5429,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
               Adjust / Discount Invoice #{adjustOrderTarget?.invoiceId || adjustOrderTarget?.id}
             </DialogTitle>
             <DialogDescription>
-              Edit item amounts, add custom charges, apply a flat or percentage discount, or remove items. Taxes &amp; VAT recalculate automatically.
+              Edit item names &amp; amounts, add custom charges, apply a flat or percentage discount, or remove items. Taxes &amp; VAT recalculate automatically.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
@@ -5436,66 +5443,85 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                     return (
                       <div key={item.id} className="flex justify-between items-center gap-2 p-2.5 text-sm">
                         <div className="min-w-0 flex-1 pr-2">
-                          <div className="font-medium truncate">{item.itemName}</div>
+                          {!isEditing && <div className="font-medium truncate">{item.itemName}</div>}
                           {isEditing ? (
-                            <div className="flex items-center gap-1.5 mt-1">
+                            <div className="space-y-1.5 mt-0.5">
                               <Input
-                                type="number"
-                                step="0.01"
-                                value={editingAdjustItemPrice}
-                                onChange={(e) => setEditingAdjustItemPrice(e.target.value)}
-                                className="h-7 w-28 text-xs"
+                                type="text"
+                                value={editingAdjustItemName}
+                                onChange={(e) => setEditingAdjustItemName(e.target.value)}
+                                placeholder="Item name"
+                                className="h-7 w-full text-xs"
                                 disabled={adjustSubmitting}
                                 autoFocus
                               />
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                disabled={adjustSubmitting}
-                                onClick={async () => {
-                                  const nextPrice = parseFloat(editingAdjustItemPrice)
-                                  if (isNaN(nextPrice)) {
-                                    toast.error("Please enter a valid amount")
-                                    return
-                                  }
-                                  try {
-                                    setAdjustSubmitting(true)
-                                    const res = await apiRequest<any>("/billing/adjustments/update", {
-                                      method: "POST",
-                                      body: JSON.stringify({
-                                        detailId: item.id,
-                                        itemPrice: nextPrice,
-                                      }),
-                                    })
-                                    toast.success("Amount updated & taxes recalculated")
-                                    setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={editingAdjustItemPrice}
+                                  onChange={(e) => setEditingAdjustItemPrice(e.target.value)}
+                                  placeholder="Amount"
+                                  className="h-7 w-28 text-xs"
+                                  disabled={adjustSubmitting}
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  disabled={adjustSubmitting}
+                                  onClick={async () => {
+                                    const nextPrice = parseFloat(editingAdjustItemPrice)
+                                    const nextName = editingAdjustItemName.trim()
+                                    if (!nextName) {
+                                      toast.error("Please enter an item name")
+                                      return
+                                    }
+                                    if (isNaN(nextPrice)) {
+                                      toast.error("Please enter a valid amount")
+                                      return
+                                    }
+                                    try {
+                                      setAdjustSubmitting(true)
+                                      const res = await apiRequest<any>("/billing/adjustments/update", {
+                                        method: "POST",
+                                        body: JSON.stringify({
+                                          detailId: item.id,
+                                          itemName: nextName,
+                                          itemPrice: nextPrice,
+                                        }),
+                                      })
+                                      toast.success("Item updated & taxes recalculated")
+                                      setAdjustOrderTarget((prev: any) => prev ? { ...prev, totalAmount: res.totalAmount, items: res.items } : null)
+                                      setEditingAdjustItemId(null)
+                                      setEditingAdjustItemName("")
+                                      setEditingAdjustItemPrice("")
+                                      const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                      if (updatedCustomer) setCustomer(updatedCustomer)
+                                    } catch (err: any) {
+                                      toast.error(err?.message || "Failed to update item")
+                                    } finally {
+                                      setAdjustSubmitting(false)
+                                    }
+                                  }}
+                                >
+                                  Save
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  disabled={adjustSubmitting}
+                                  onClick={() => {
                                     setEditingAdjustItemId(null)
+                                    setEditingAdjustItemName("")
                                     setEditingAdjustItemPrice("")
-                                    const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                    if (updatedCustomer) setCustomer(updatedCustomer)
-                                  } catch (err: any) {
-                                    toast.error(err?.message || "Failed to update amount")
-                                  } finally {
-                                    setAdjustSubmitting(false)
-                                  }
-                                }}
-                              >
-                                Save
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                disabled={adjustSubmitting}
-                                onClick={() => {
-                                  setEditingAdjustItemId(null)
-                                  setEditingAdjustItemPrice("")
-                                }}
-                              >
-                                Cancel
-                              </Button>
+                                  }}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
                             </div>
                           ) : (
                             <div className={`text-xs ${isDiscount ? "text-amber-600 font-semibold" : "text-muted-foreground"}`}>
@@ -5514,6 +5540,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                                 className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/30 h-7 px-2 text-xs"
                                 onClick={() => {
                                   setEditingAdjustItemId(item.id)
+                                  setEditingAdjustItemName(String(item.itemName ?? ""))
                                   setEditingAdjustItemPrice(String(item.itemPrice ?? 0))
                                 }}
                               >
@@ -5724,6 +5751,88 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAdjustOrderTarget(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 100% First-Invoice Settlement Modal (Set All Items to 0, Mandatory Note, No Accounting Sync) */}
+      <Dialog
+        open={Boolean(fullSettleOrderTarget)}
+        onOpenChange={(open) => {
+          if (!open && !fullSettleSubmitting) {
+            setFullSettleOrderTarget(null)
+            setFullSettleReason("")
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-purple-700 dark:text-purple-400">
+              100% Settlement (Set All to 0) — Invoice #{fullSettleOrderTarget?.invoiceId || fullSettleOrderTarget?.id}
+            </DialogTitle>
+            <DialogDescription>
+              This will set all items and total amount on this first invoice to <strong>NPR 0</strong>, mark it as paid &amp; activate the customer&apos;s subscription, and <strong>will NOT send this invoice to Accounting</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="rounded-md border border-purple-200 dark:border-purple-900 bg-purple-50/60 dark:bg-purple-950/30 p-3 text-xs space-y-1">
+              <div>Current Invoice Total: <strong>NPR {Number(fullSettleOrderTarget?.totalAmount || 0).toLocaleString()}</strong></div>
+              <div>Items to be zeroed: <strong>{(fullSettleOrderTarget?.items || []).length}</strong></div>
+              <div className="text-purple-700 dark:text-purple-300">Accounting Sync: <strong>Disabled (Will NOT be sent to Nepurix / Tshul)</strong></div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="fullSettleReason" className="text-xs font-semibold">
+                Reason / Note <span className="text-red-500">*</span>
+              </Label>
+              <Textarea
+                id="fullSettleReason"
+                rows={3}
+                placeholder="Explain why 100% settlement is being applied (e.g. Activate request from Accounts, complimentary installation, etc.)..."
+                value={fullSettleReason}
+                onChange={(e) => setFullSettleReason(e.target.value)}
+                disabled={fullSettleSubmitting}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={fullSettleSubmitting}
+              onClick={() => {
+                setFullSettleOrderTarget(null)
+                setFullSettleReason("")
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="bg-purple-600 hover:bg-purple-700 text-white"
+              disabled={fullSettleSubmitting || fullSettleReason.trim().length < 3}
+              onClick={async () => {
+                if (fullSettleReason.trim().length < 3) {
+                  toast.error("Please enter a reason/note (at least 3 characters)")
+                  return
+                }
+                try {
+                  setFullSettleSubmitting(true)
+                  const res = await apiRequest<any>(`/billing/orders/${fullSettleOrderTarget.id}/full-settlement`, {
+                    method: "POST",
+                    body: JSON.stringify({ reason: fullSettleReason.trim() }),
+                  })
+                  toast.success(res?.message || "First invoice settled to NPR 0 (Not sent to Accounting)")
+                  setFullSettleOrderTarget(null)
+                  setFullSettleReason("")
+                  const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                  if (updatedCustomer) setCustomer(updatedCustomer)
+                } catch (err: any) {
+                  toast.error(err?.message || "Failed to settle invoice")
+                } finally {
+                  setFullSettleSubmitting(false)
+                }
+              }}
+            >
+              {fullSettleSubmitting ? "Settling..." : "Confirm 100% Settlement (Set 0)"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -7536,6 +7645,24 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                                       onClick={() => setAdjustOrderTarget(order)}
                                     >
                                       Adjust / Discount
+                                    </Button>
+                                  )}
+                                  {canFullSettleFirstInvoice && (() => {
+                                    const activeOrders = (customer.orders || []).filter((o: any) => o.isActive !== false && !o.isDeleted)
+                                    const earliestId = activeOrders.length > 0 ? Math.min(...activeOrders.map((o: any) => Number(o.id))) : null
+                                    return earliestId !== null && Number(order.id) === earliestId
+                                  })() && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 px-2 text-xs border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:border-purple-500 dark:hover:bg-purple-950/40"
+                                      onClick={() => {
+                                        setFullSettleOrderTarget(order)
+                                        setFullSettleReason("")
+                                      }}
+                                    >
+                                      100% Settlement (Set 0)
                                     </Button>
                                   )}
                                   {canApproveGateway && (

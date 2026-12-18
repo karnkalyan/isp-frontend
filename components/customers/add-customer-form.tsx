@@ -649,6 +649,12 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
     )
     if (item) {
       const isDw = formData.deviceType === "DROPWIRE" || item.type === "DROPWIRE"
+      const parsedMetersFromName = isDw
+        ? (() => {
+            const m = String(item.name || "").match(/(\d+(?:\.\d+)?)\s*(?:m|mtr|meter|meters)\b/i)
+            return m ? parseFloat(m[1]) : null
+          })()
+        : null
       setFormData(prev => ({
         ...prev,
         serialNumber: isDw ? (item.serialNumber || "") : (item.serialNumber || prev.serialNumber),
@@ -661,6 +667,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         inventoryItemCode: item.itemCode || item.code || null,
         assignedToName: item.assignedTo?.name || item.branch?.name || null,
         accountingItemName: item.name || (prev as any).accountingItemName,
+        ...(isDw && parsedMetersFromName && parsedMetersFromName > 0 ? { quantity: parsedMetersFromName } : {}),
       }))
     }
   }
@@ -2458,8 +2465,14 @@ export function AddCustomerForm() {
     } else {
       addDevice(device)
     }
-    if (device.deviceType === "DROPWIRE" && (device as any).quantity) {
-      setServiceDetails(prev => prev.dropWireMeters ? prev : { ...prev, dropWireMeters: String((device as any).quantity) })
+    if (device.deviceType === "DROPWIRE") {
+      const nameMatch = String((device as any).accountingItemName || device.model || "").match(/(\d+(?:\.\d+)?)\s*(?:m|mtr|meter|meters)\b/i)
+      const metersFromName = nameMatch ? parseFloat(nameMatch[1]) : 0
+      const qtyVal = Number((device as any).quantity || 0)
+      const resolvedMeters = qtyVal > 1 ? qtyVal : (metersFromName > 0 ? metersFromName : qtyVal)
+      if (resolvedMeters > 0) {
+        setServiceDetails(prev => prev.dropWireMeters ? prev : { ...prev, dropWireMeters: String(resolvedMeters) })
+      }
     }
   }, [editingDeviceIndex, addDevice, updateDevice])
 

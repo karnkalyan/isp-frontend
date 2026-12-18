@@ -37,6 +37,7 @@ const REPORT_TYPES = [
   { value: "inventory", label: "Bulk Stock Inventory", description: "Download remaining consumable drop wire and bulk device stock metrics." },
   { value: "drums", label: "Cable Drums Inventory", description: "Export capacities, manufacturing serials, and utilization metrics." },
   { value: "users", label: "Productivity & User Performance", description: "Track ticket resolution counts and tasks completed per technician." },
+  { value: "user-activity", label: "User Activity Logs Report", description: "Full audit log of every user's actions — recharges, renewals, payments, 100% settlements, customer edits, tickets, tasks, and more." },
   { value: "branches", label: "Branch Performance Statistics", description: "Download total customers, open tasks, and closed tickets per branch." },
   { value: "yeastar-logs", label: "Yeastar PBX Sync Logs", description: "Export detailed API event logs and sync audits of Yeastar VoIP Integration." },
   { value: "asterisk-logs", label: "Asterisk VoIP Call Logs", description: "Export VoIP call logs, start times, durations, trunks, and call directions." },
@@ -157,12 +158,12 @@ export default function ReportsPage() {
   }
 
   // Dynamic filter visibility checks
-  const hasDateFilter = ["invoices", "collections", "leads", "tasks", "tickets", "sms-logs", "external-payments"].includes(selectedReport)
+  const hasDateFilter = ["invoices", "collections", "leads", "tasks", "tickets", "sms-logs", "external-payments", "user-activity"].includes(selectedReport)
   const hasStatusFilter = ["invoices", "leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments"].includes(selectedReport)
   const hasOrganizationFilter = ["invoices", "collections"].includes(selectedReport)
-  const hasBranchFilter = ["invoices", "collections", "leads", "customers", "tasks", "tickets", "users", "external-payments"].includes(selectedReport)
+  const hasBranchFilter = ["invoices", "collections", "leads", "customers", "tasks", "tickets", "users", "user-activity", "external-payments"].includes(selectedReport)
   const hasPaymentModeFilter = ["invoices", "collections"].includes(selectedReport)
-  const hasUserFilter = ["sms-logs"].includes(selectedReport)
+  const hasUserFilter = ["sms-logs", "user-activity"].includes(selectedReport)
 
   const handleExport = (format: string) => {
     const params: Record<string, string> = {}
