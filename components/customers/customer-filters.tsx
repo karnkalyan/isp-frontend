@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext"
 
 export interface CustomerFilterValues {
   search: string
+  exactUsername?: string
   area?: string
   status: string
   onlineStatus: string
@@ -29,6 +30,7 @@ export interface CustomerFilterValues {
 
 export const defaultCustomerFilters: CustomerFilterValues = {
   search: "",
+  exactUsername: "",
   area: "",
   status: "all",
   onlineStatus: "all",
@@ -80,6 +82,7 @@ export function CustomerFilters({
   const currentFilters = filters ?? internalFilters
 
   const [searchInput, setSearchInput] = useState(currentFilters.search)
+  const [exactUsernameInput, setExactUsernameInput] = useState(currentFilters.exactUsername || "")
   const [packages, setPackages] = useState<PackageOption[]>([])
   const [branches, setBranches] = useState<BranchOption[]>([])
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -132,6 +135,10 @@ export function CustomerFilters({
     setSearchInput(currentFilters.search)
   }, [currentFilters.search])
 
+  useEffect(() => {
+    setExactUsernameInput(currentFilters.exactUsername || "")
+  }, [currentFilters.exactUsername])
+
   const notifyChange = (updated: CustomerFilterValues) => {
     if (onFilterChange) {
       onFilterChange(updated)
@@ -148,22 +155,31 @@ export function CustomerFilters({
     }
 
     const timer = setTimeout(() => {
-      if (searchInput !== currentFilters.search) {
+      if (searchInput !== currentFilters.search || exactUsernameInput !== (currentFilters.exactUsername || "")) {
         notifyChange({
           ...currentFilters,
           search: searchInput,
+          exactUsername: exactUsernameInput,
         })
       }
     }, 350)
 
     return () => clearTimeout(timer)
-  }, [searchInput])
+  }, [searchInput, exactUsernameInput])
 
   const handleSearchClear = () => {
     setSearchInput("")
     notifyChange({
       ...currentFilters,
       search: "",
+    })
+  }
+
+  const handleExactUsernameClear = () => {
+    setExactUsernameInput("")
+    notifyChange({
+      ...currentFilters,
+      exactUsername: "",
     })
   }
 
@@ -176,6 +192,7 @@ export function CustomerFilters({
 
   const handleResetAll = () => {
     setSearchInput("")
+    setExactUsernameInput("")
     if (onReset) {
       onReset()
     } else {
@@ -190,6 +207,7 @@ export function CustomerFilters({
 
   const hasAnyActiveFilter =
     Boolean(currentFilters.search) ||
+    Boolean(currentFilters.exactUsername) ||
     currentFilters.status !== "all" ||
     currentFilters.onlineStatus !== "all" ||
     currentFilters.expiryFilter !== "all" ||
@@ -302,6 +320,26 @@ export function CustomerFilters({
                 onClick={handleSearchClear}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          {/* Exact Username Search */}
+          <div className="relative w-full sm:w-[200px]">
+            <Input
+              placeholder="Exact username..."
+              value={exactUsernameInput}
+              onChange={(e) => setExactUsernameInput(e.target.value)}
+              className="pr-8 bg-white border-gray-200 dark:bg-slate-800 dark:border-slate-700 dark:text-white font-mono text-sm"
+              title="Search strictly by exact RADIUS username"
+            />
+            {exactUsernameInput && (
+              <button
+                type="button"
+                onClick={handleExactUsernameClear}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                aria-label="Clear exact username"
               >
                 <X className="h-4 w-4" />
               </button>

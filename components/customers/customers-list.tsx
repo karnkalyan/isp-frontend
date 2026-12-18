@@ -346,6 +346,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     params.set("limit", String(limit))
 
     if (f?.search && f.search.trim()) params.set("search", f.search.trim())
+    if (f?.exactUsername && f.exactUsername.trim()) params.set("exactUsername", f.exactUsername.trim())
     if (f?.area && f.area.trim()) params.set("area", f.area.trim())
     if (f?.status && f.status !== "all") params.set("status", f.status)
     if (f?.onlineStatus && f.onlineStatus !== "all") params.set("onlineStatus", f.onlineStatus)
