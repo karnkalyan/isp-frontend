@@ -54,10 +54,10 @@ export default function ReportsPage() {
   const [users, setUsers] = useState<User[]>([])
   const [loadingUsers, setLoadingUsers] = useState(true)
   const [overview, setOverview] = useState<any>(null)
-  
+
   // Single selection state
   const [selectedReport, setSelectedReport] = useState("leads")
-  
+
   // Unified Filters State
   const [filters, setFilters] = useState({
     startDate: "",
@@ -86,8 +86,13 @@ export default function ReportsPage() {
     }
     const fetchUsers = async () => {
       try {
-        const data = await apiRequest<User[]>("/users")
-        setUsers(Array.isArray(data) ? data : [])
+        const data = await apiRequest<any[]>("/users")
+        const staffOnly = (Array.isArray(data) ? data : []).filter((u: any) => {
+          const email = String(u?.email || "").toLowerCase()
+          const roleName = String(u?.role?.name || u?.roleName || "").toLowerCase()
+          return !email.endsWith("@customer.portal") && roleName !== "customer"
+        })
+        setUsers(staffOnly)
       } catch (err) {
         console.error("Failed to load users", err)
       } finally {
@@ -122,7 +127,7 @@ export default function ReportsPage() {
 
       const base = getDynamicBaseUrl().replace(/\/+$/, "")
       const url = `${base}/reports/${reportType}?${queryParams.toString()}`
-      
+
       const response = await fetch(url, {
         method: "GET",
         credentials: "include",
@@ -139,7 +144,7 @@ export default function ReportsPage() {
       const downloadUrl = window.URL.createObjectURL(blob)
       const link = document.createElement("a")
       link.href = downloadUrl
-      
+
       let ext = "csv"
       if (format === "excel" || format === "xlsx") ext = "xlsx"
       else if (format === "pdf") ext = "pdf"
@@ -450,7 +455,7 @@ export default function ReportsPage() {
                       </Select>
                     </div>
                   )}
-                  
+
                   {/* User Filters */}
                   {hasUserFilter && (
                     <div className="space-y-1.5">
