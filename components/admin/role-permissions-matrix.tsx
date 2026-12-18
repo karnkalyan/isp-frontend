@@ -387,6 +387,7 @@ const SPECIAL_PERMISSION_GROUPS: {
       { label: "Allow Discount up to 80%", perms: ["finance_discount_up_to_80"] },
       { label: "Allow Discount up to 90%", perms: ["finance_discount_up_to_90"] },
       { label: "Allow 100% Discount (No Invoice Number Required)", perms: ["finance_discount_100_no_invoice"] },
+      { label: "100% First-Invoice Settlement (Set All to 0, No Accounting Sync)", perms: ["finance_first_invoice_full_settlement"] },
       { label: "* Disable Remove Invoice Detail Rows", perms: ["finance_disable_remove_invoice_rows"], danger: true },
       { label: "Adjust Amount", perms: ["finance_adjust_amount"] },
       { label: "Approve Unpaid Invoice for Payment Gateway", perms: ["finance_approve_for_gateway"] },
