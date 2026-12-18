@@ -1,6 +1,6 @@
 "use client"
 
-import { Suspense, useEffect, useState } from "react"
+import { Suspense, useEffect, useRef, useState } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { PageHeader } from "@/components/ui/page-header"
@@ -16,10 +16,13 @@ function CustomersPageContent() {
   const searchParams = useSearchParams()
   const router = useRouter()
   const { hasPermission } = useAuth()
+  const searchParamsKey = searchParams.toString()
+  const lastWrittenQueryRef = useRef<string | null>(null)
 
   const buildFiltersFromQuery = (): CustomerFilterValues => ({
     ...defaultCustomerFilters,
     search: searchParams.get("search") || "",
+    exactUsername: searchParams.get("exactUsername") || "",
     area: searchParams.get("area") || "",
     status: searchParams.get("status") || "all",
     onlineStatus: searchParams.get("onlineStatus") || "all",
@@ -27,6 +30,8 @@ function CustomersPageContent() {
     from: searchParams.get("from") || "",
     to: searchParams.get("to") || "",
     packageId: searchParams.get("packageId") || "all",
+    planId: searchParams.get("planId") || "all",
+    duration: searchParams.get("duration") || "all",
     organizationId: searchParams.get("organizationId") || "all",
     branchId: searchParams.get("branchId") || "all",
     connectionType: searchParams.get("connectionType") || "all",
@@ -35,13 +40,18 @@ function CustomersPageContent() {
   const [filters, setFilters] = useState<CustomerFilterValues>(buildFiltersFromQuery)
 
   useEffect(() => {
+    if (lastWrittenQueryRef.current === searchParamsKey) {
+      lastWrittenQueryRef.current = null
+      return
+    }
     setFilters(buildFiltersFromQuery())
-  }, [searchParams])
+  }, [searchParamsKey])
 
   const handleFiltersChange = (next: CustomerFilterValues) => {
     setFilters(next)
     const params = new URLSearchParams()
     if (next.search) params.set("search", next.search)
+    if (next.exactUsername) params.set("exactUsername", next.exactUsername)
     if (next.area) params.set("area", next.area)
     if (next.status && next.status !== "all") params.set("status", next.status)
     if (next.onlineStatus && next.onlineStatus !== "all") params.set("onlineStatus", next.onlineStatus)
@@ -59,7 +69,10 @@ function CustomersPageContent() {
     if (typeof window !== "undefined") {
       sessionStorage.setItem("customers_return_url", targetUrl)
     }
-    router.replace(targetUrl, { scroll: false })
+    if (qs !== searchParamsKey) {
+      lastWrittenQueryRef.current = qs
+      router.replace(targetUrl, { scroll: false })
+    }
   }
 
   const handleResetFilters = () => {

@@ -298,7 +298,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       })
       toast.success("Organization and branch updated successfully")
       setOrgBranchCustomer(null)
-      await fetchCustomers()
+      await fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
     } catch (err: any) {
       toast.error(err?.message || "Failed to update organization and branch")
     } finally {
@@ -362,17 +362,42 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     return params
   }
 
+  const fetchRequestIdRef = React.useRef(0)
+
   const fetchCustomers = async (
     page: number = 1,
     limit: number = 10,
-    currentFilters?: CustomerFilterValues
+    currentFilters?: CustomerFilterValues,
+    options?: { force?: boolean }
   ) => {
+    const reqId = ++fetchRequestIdRef.current
+    const params = buildCustomerQueryParams(page, limit, currentFilters)
+    const branchKey = typeof window !== "undefined" ? (localStorage.getItem("selected-branch-id") || "all") : "all"
+    const cacheKey = `customers_list_cache_v1:${branchKey}:${params.toString()}`
+
+    // Instant restore from short-lived sessionStorage cache when returning from profile (skip when forced)
+    if (!options?.force && typeof window !== "undefined") {
+      try {
+        const rawCached = sessionStorage.getItem(cacheKey)
+        if (rawCached) {
+          const parsed = JSON.parse(rawCached)
+          if (parsed && Array.isArray(parsed.data) && Date.now() - Number(parsed.ts || 0) < 60 * 1000) {
+            setCustomers(parsed.data)
+            if (parsed.pagination) setPagination(parsed.pagination)
+            if (parsed.summary) setSummary(parsed.summary)
+            setLoading(false)
+            return
+          }
+        }
+      } catch (_) {}
+    }
+
     try {
       setLoading(true)
       setError(null)
 
-      const params = buildCustomerQueryParams(page, limit, currentFilters)
       const data = await apiRequest<CustomersResponse & { summary?: any }>(`/customer?${params.toString()}`)
+      if (reqId !== fetchRequestIdRef.current) return
 
       if (data && Array.isArray(data.data)) {
         setCustomers(data.data)
@@ -382,16 +407,29 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
         if (data.summary) {
           setSummary(data.summary)
         }
+        if (typeof window !== "undefined") {
+          try {
+            sessionStorage.setItem(cacheKey, JSON.stringify({
+              ts: Date.now(),
+              data: data.data,
+              pagination: data.pagination || null,
+              summary: data.summary || null,
+            }))
+          } catch (_) {}
+        }
       } else {
         setCustomers([])
         toast.error("Invalid customer data format received")
       }
     } catch (error: any) {
+      if (reqId !== fetchRequestIdRef.current) return
       console.error("Error fetching customers:", error)
       setError(error.message || "Failed to fetch customers")
       toast.error("Failed to load customers")
     } finally {
-      setLoading(false)
+      if (reqId === fetchRequestIdRef.current) {
+        setLoading(false)
+      }
     }
   }
 
@@ -469,6 +507,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     fetchCustomers(1, pagination.limit, filters)
   }, [
     filters?.search,
+    filters?.exactUsername,
     filters?.area,
     filters?.status,
     filters?.onlineStatus,
@@ -640,7 +679,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     }
     toast.success(`Updated ${ok}/${selectedCustomers.length} customer(s) to ${nextStatus}`, { id: tId })
     setSelectedCustomers([])
-    fetchCustomers(pagination.page, pagination.limit, filters)
+    fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
   }
 
   const handleViewInvoices = (customerId: string) => {
@@ -688,7 +727,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
         body: JSON.stringify({ status: newStatus }),
       })
       toast.success(`Status updated to ${newStatus}`, { id: loadingToast })
-      fetchCustomers(pagination.page, pagination.limit)
+      fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
     } catch (error: any) {
       console.error("Error updating customer status:", error)
       toast.error(error.message || "Failed to update status", { id: loadingToast })
@@ -703,7 +742,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       })
 
       toast.success("Customer deleted successfully")
-      fetchCustomers(pagination.page, pagination.limit)
+      fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
       setSelectedCustomers(selectedCustomers.filter(id => id !== pendingDeleteCustomerId))
     } catch (error: any) {
       console.error("Error deleting customer:", error)
@@ -725,7 +764,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       toast.dismiss(loadingToast)
       toast.success(`${deleted} customers deleted successfully`)
       setSelectedCustomers([])
-      fetchCustomers(pagination.page, pagination.limit)
+      fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
     } catch (error: any) {
       toast.dismiss(loadingToast)
       toast.error(error.message || "Failed to delete selected customers")
@@ -818,7 +857,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
     fetchCustomers(1, newLimit, filters)
   }
 
-  if (loading) {
+  if (loading && customers.length === 0) {
     return (
       <CardContainer
       title="Customers"
@@ -826,7 +865,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       actions={[
         {
           label: loading ? "Refreshing..." : "Refresh",
-          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters),
+          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters, { force: true }),
           variant: "outline" as const,
           icon: <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />,
         },
@@ -847,7 +886,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       actions={[
         {
           label: loading ? "Refreshing..." : "Refresh",
-          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters),
+          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters, { force: true }),
           variant: "outline" as const,
           icon: <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />,
         },
@@ -856,7 +895,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
         <div className="flex flex-col items-center py-12 gap-2">
           <AlertTriangle className="h-8 w-8 text-destructive" />
           <p className="text-sm text-muted-foreground">{error}</p>
-          <Button variant="outline" size="sm" onClick={() => fetchCustomers(pagination.page, pagination.limit, filters)}>
+          <Button variant="outline" size="sm" onClick={() => fetchCustomers(pagination.page, pagination.limit, filters, { force: true })}>
             Retry
           </Button>
         </div>
@@ -902,7 +941,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
       actions={[
         {
           label: loading ? "Refreshing..." : "Refresh",
-          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters),
+          onClick: () => fetchCustomers(pagination.page, pagination.limit, filters, { force: true }),
           variant: "outline" as const,
           icon: <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />,
         },
@@ -1342,7 +1381,7 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
                                     try {
                                       await apiRequest(`/customer/${customerId}/restore`, { method: "POST" })
                                       toast.success("Customer restored successfully")
-                                      fetchCustomers()
+                                      fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
                                     } catch (err: any) {
                                       toast.error(err?.message || "Failed to restore customer")
                                     }
