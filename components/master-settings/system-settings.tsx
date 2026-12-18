@@ -9,7 +9,7 @@ import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "react-hot-toast"
-import { Save, Loader2, Upload, AlertTriangle, Database } from "lucide-react"
+import { Save, Loader2, Upload, AlertTriangle, Database, Building2, CreditCard, Users, Shield, SlidersHorizontal, LayoutGrid } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
   AlertDialog,
@@ -310,6 +310,18 @@ export function SystemSettings() {
   }
 
   const [saving, setSaving] = useState(false)
+  const [activeSection, setActiveSection] = useState<"branding" | "billing" | "customers" | "security" | "preferences" | "all">("branding")
+  const showSection = (section: "branding" | "billing" | "customers" | "security" | "preferences") =>
+    activeSection === "all" || activeSection === section
+
+  const SETTINGS_SECTIONS = [
+    { id: "branding" as const, label: "Branding & ISP", desc: "Logos, ISP profile & region", icon: Building2 },
+    { id: "billing" as const, label: "Billing & Discounts", desc: "Trials, grace, TSC & discounts", icon: CreditCard },
+    { id: "customers" as const, label: "Customers & Leads", desc: "ID format, leads & NAS mode", icon: Users },
+    { id: "security" as const, label: "Security & Access", desc: "Auth, RADIUS, SNMP & roles", icon: Shield },
+    { id: "preferences" as const, label: "Preferences & Legal", desc: "System flags & policies", icon: SlidersHorizontal },
+    { id: "all" as const, label: "View All", desc: "Show every section together", icon: LayoutGrid },
+  ]
   const [brandingSaving, setBrandingSaving] = useState(false)
   const [branding, setBranding] = useState<SidebarBranding>({})
   const [brandingFiles, setBrandingFiles] = useState<Partial<Record<BrandingKey, File>>>({})
@@ -525,11 +537,13 @@ export function SystemSettings() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-5">
+      <div className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/80 shadow-sm">
         <div>
-          <h2 className="text-2xl font-bold">System Configuration</h2>
-          <p className="text-muted-foreground">Configure general system settings</p>
+          <h2 className="text-xl font-bold tracking-tight">System Configuration</h2>
+          <p className="text-xs text-muted-foreground">
+            {SETTINGS_SECTIONS.find((s) => s.id === activeSection)?.desc || "Configure general system settings"}
+          </p>
         </div>
         <Button onClick={saveSettings} disabled={saving} className="flex items-center gap-2">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -537,7 +551,62 @@ export function SystemSettings() {
         </Button>
       </div>
 
-      <div className="grid gap-6">
+      {/* Mobile horizontal category strip */}
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:hidden">
+        {SETTINGS_SECTIONS.map((sec) => {
+          const Icon = sec.icon
+          const isActive = activeSection === sec.id
+          return (
+            <button
+              key={sec.id}
+              type="button"
+              onClick={() => setActiveSection(sec.id)}
+              className={`flex shrink-0 items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                isActive
+                  ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                  : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {sec.label}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-6 items-start">
+        {/* Desktop sticky left category sidebar */}
+        <aside className="hidden lg:block sticky top-20 rounded-xl border bg-card p-2 shadow-sm">
+          <div className="px-2.5 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Configuration Sections
+          </div>
+          <nav className="space-y-1">
+            {SETTINGS_SECTIONS.map((sec) => {
+              const Icon = sec.icon
+              const isActive = activeSection === sec.id
+              return (
+                <button
+                  key={sec.id}
+                  type="button"
+                  onClick={() => setActiveSection(sec.id)}
+                  className={`w-full flex items-start gap-2.5 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                    isActive
+                      ? "bg-primary/10 text-primary font-semibold border border-primary/20"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground border border-transparent"
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 mt-0.5 shrink-0 ${isActive ? "text-primary" : "text-muted-foreground"}`} />
+                  <div className="min-w-0">
+                    <div className="text-sm leading-tight truncate">{sec.label}</div>
+                    <div className="text-[11px] font-normal text-muted-foreground truncate mt-0.5">{sec.desc}</div>
+                  </div>
+                </button>
+              )
+            })}
+          </nav>
+        </aside>
+
+        <div className="grid gap-6 min-w-0">
         {/* eSewa settings moved to the Payment Gateway tab.
         <CardContainer title="eSewa Payment Configuration" description="Enable token payment and ePay independently, securely configure token credentials, and generate the Base64 values supplied to eSewa.">
           <div className="space-y-4">
@@ -618,6 +687,7 @@ export function SystemSettings() {
         </CardContainer>
 
         */}
+        {showSection("branding") && (
         <CardContainer title="Sidebar Branding" description="Upload ISP logos for expanded and collapsed sidebar states">
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -666,7 +736,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("security") && (
         <CardContainer
           title="Role & Access Control Settings"
           description="Control default read permissions applied automatically across non-customer roles"
@@ -687,7 +759,9 @@ export function SystemSettings() {
             />
           </div>
         </CardContainer>
+        )}
 
+        {showSection("branding") && (
         <CardContainer title="ISP Information" description="Details loaded from the active ISP profile">
           <div className="grid gap-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -841,7 +915,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("branding") && (
         <CardContainer title="Regional Settings" description="Timezone, currency and language settings">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
@@ -887,7 +963,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("customers") && (
         <CardContainer title="Customer ID Generation" description="Configure settings for generating unique customer IDs and view a live preview of the pattern.">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="space-y-4">
@@ -1026,7 +1104,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("billing") && (
         <CardContainer title="Global Membership Discounts" description="Set default discounts applied to members (first install + renewals)">
           <div className="space-y-4">
             {/* New Member Discount */}
@@ -1144,7 +1224,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("billing") && (
         <CardContainer title="Billing & Provisioning Features" description="Configure auto-trials, grace periods, and technical compensation limits.">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="p-4 border rounded-lg bg-slate-50 dark:bg-slate-800/50">
@@ -1315,7 +1397,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("preferences") && (
         <CardContainer title="System Preferences" description="General system behavior settings">
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1366,7 +1450,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("security") && (
         <CardContainer title="Security Settings" description="Authentication and security preferences">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -1605,7 +1691,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("preferences") && (
         <CardContainer title="Legal Documents" description="Terms and conditions, privacy policy">
           <div className="space-y-4">
             <div className="space-y-2">
@@ -1631,7 +1719,9 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
 
+        {showSection("customers") && (
         <CardContainer title="Lead & Customer Settings" description="Configure branch validation rules and auto-generation of credentials during customer onboarding">
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-lg border p-4">
@@ -1720,6 +1810,8 @@ export function SystemSettings() {
             </div>
           </div>
         </CardContainer>
+        )}
+        </div>
       </div>
 
       <AlertDialog open={!!dedupPreview} onOpenChange={(open) => { if (!open) setDedupPreview(null) }}>
