@@ -3418,7 +3418,7 @@ export function AddCustomerForm() {
                 <TabsList className="w-full flex overflow-x-auto justify-start h-auto scrollbar-none mb-4 bg-muted p-1 rounded-lg">
                   {devices.filter(d => d.deviceType === "ONT").map((device, idx) => (
                     <TabsTrigger key={idx} value={device.serialNumber} className="flex-shrink-0">
-                      {device.brand} {device.model}
+                      {String(device.serialNumber || "").trim() || [device.brand, device.model].filter(Boolean).join(" ").trim()}
                     </TabsTrigger>
                   ))}
                 </TabsList>

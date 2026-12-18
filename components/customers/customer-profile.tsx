@@ -8526,7 +8526,8 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                   <TabsList className="w-full flex overflow-x-auto justify-start h-auto scrollbar-none mb-4 bg-muted p-1 rounded-lg">
                     {acsOntDevices.map((device, idx) => {
                       const serial = String(device.serialNumber).trim();
-                      const label = [device.brand, device.model].filter(Boolean).join(" ").trim() || serial;
+                      const fallbackLabel = [device.brand, device.model].filter(Boolean).join(" ").trim();
+                      const label = serial || fallbackLabel;
                       return (
                         <TabsTrigger key={device.id ?? serial ?? idx} value={serial} className="flex-shrink-0">
                           {label}
