@@ -623,10 +623,34 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         selectedBranch && selectedBranch !== "all"
           ? `&branchId=${encodeURIComponent(selectedBranch)}`
           : ""
-      apiRequest(`/inventory?type=${encodeURIComponent(formData.deviceType)}&forProvisioning=true${branchQuery}`)
-        .then(data => {
-          const available = (data || []).filter((item: any) => !item.customerId)
-          setInventoryItems(available)
+      const isDropWireType = formData.deviceType === "DROPWIRE"
+      Promise.all([
+        apiRequest(`/inventory?type=${encodeURIComponent(formData.deviceType)}&forProvisioning=true${branchQuery}`).catch(() => []),
+        isDropWireType ? apiRequest<any[]>("/extra-charges", { suppressToast: true }).catch(() => []) : Promise.resolve([])
+      ])
+        .then(([data, extraCharges]) => {
+          const available = (Array.isArray(data) ? data : []).filter((item: any) => !item.customerId)
+          if (!isDropWireType) {
+            setInventoryItems(available)
+            return
+          }
+          const existingNames = new Set(available.map((it: any) => String(it?.name || "").trim().toLowerCase()))
+          const catalogDropWires = (Array.isArray(extraCharges) ? extraCharges : [])
+            .filter((c: any) => {
+              const t = String(c?.itemType || "").toUpperCase()
+              const n = String(c?.name || "").trim()
+              return n && (t === "DROP_WIRE" || /drop\s*wire/i.test(n)) && !existingNames.has(n.toLowerCase())
+            })
+            .map((c: any) => ({
+              id: `catalog-${c.id}`,
+              _isCatalogOnly: true,
+              name: String(c.name).trim(),
+              type: "DROPWIRE",
+              itemGroup: c.inventoryItemGroup || "Drop Wire",
+              itemCode: c.code || c.referenceId || "",
+              serialNumber: null,
+            }))
+          setInventoryItems([...catalogDropWires, ...available])
         })
         .catch(console.error)
         .finally(() => setLoadingInventory(false))
@@ -655,6 +679,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
             return m ? parseFloat(m[1]) : null
           })()
         : null
+      const numericInvId = item._isCatalogOnly ? undefined : (Number.isFinite(Number(item.id)) ? Number(item.id) : undefined)
       setFormData(prev => ({
         ...prev,
         serialNumber: isDw ? (item.serialNumber || "") : (item.serialNumber || prev.serialNumber),
@@ -663,7 +688,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         ponVendorIdIncluded: item.ponVendorIdIncluded !== false,
         brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
         model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
-        inventoryItemId: item.id,
+        inventoryItemId: numericInvId,
         inventoryItemCode: item.itemCode || item.code || null,
         assignedToName: item.assignedTo?.name || item.branch?.name || null,
         accountingItemName: item.name || (prev as any).accountingItemName,
