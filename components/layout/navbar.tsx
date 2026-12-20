@@ -17,6 +17,7 @@ import { InquiryDialog } from "@/components/layout/inquery";
 import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { NavbarWalletBadge } from "@/components/layout/navbar-wallet-badge";
 import { NavbarSmsCreditBadge } from "@/components/layout/navbar-sms-credit-badge";
+import { NavbarLicenseBadge } from "@/components/layout/navbar-license-badge";
 import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal";
 import { useAuth } from "@/contexts/AuthContext";
 import { apiRequest } from "@/lib/api";
@@ -273,6 +274,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
           </div>
 
           <div className="flex items-center gap-2 ml-auto">
+            {!isCustomer && <NavbarLicenseBadge />}
             {!isCustomer && <NavbarWalletBadge />}
             {!isCustomer && nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
               <>

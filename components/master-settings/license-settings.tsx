@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { CardContainer } from "@/components/ui/card-container"
 import { apiRequest } from "@/lib/api"
+import { NepaliFunctions } from "@/lib/nepaliFunctions"
 import { toast } from "react-hot-toast"
 import { Copy, Loader2, ShieldCheck, Trash2 } from "lucide-react"
 
@@ -135,7 +136,33 @@ export function LicenseSettings() {
             <Info label="Company" value={status?.company || "-"} />
             <Info label="Contact" value={status?.contact || "-"} />
             <Info label="License ID" value={status?.licenseId || "-"} />
-            <Info label="Expires At" value={status?.expiresAt ? new Date(status.expiresAt).toLocaleString() : "-"} />
+            <Info
+              label="Expires At (AD / BS)"
+              value={(() => {
+                if (!status?.expiresAt) return "-"
+                const parsed = new Date(status.expiresAt)
+                if (Number.isNaN(parsed.getTime())) return "-"
+                const parts = new Intl.DateTimeFormat("en-CA", {
+                  timeZone: "Asia/Kathmandu",
+                  year: "numeric",
+                  month: "2-digit",
+                  day: "2-digit",
+                }).formatToParts(parsed)
+                const y = Number(parts.find((p) => p.type === "year")?.value)
+                const m = Number(parts.find((p) => p.type === "month")?.value)
+                const d = Number(parts.find((p) => p.type === "day")?.value)
+                const adText = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")} AD`
+                try {
+                  const bs = NepaliFunctions.AD2BS({ year: y, month: m, day: d })
+                  if (bs?.year && bs?.month && bs?.day) {
+                    const months: string[] = NepaliFunctions.GetBsMonths() || []
+                    const bsIso = `${bs.year}-${String(bs.month).padStart(2, "0")}-${String(bs.day).padStart(2, "0")}`
+                    return `${adText} / ${bsIso} BS (${String(bs.day).padStart(2, "0")} ${months[bs.month - 1] || bs.month} ${bs.year})`
+                  }
+                } catch {}
+                return adText
+              })()}
+            />
           </div>
           <div className="space-y-2">
             <Label>Hardware ID</Label>
