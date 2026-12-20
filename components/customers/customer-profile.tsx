@@ -1205,10 +1205,34 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
           ? `&branchId=${encodeURIComponent(selectedBranch)}`
           : ""
       const query = `/inventory?type=${encodeURIComponent(formData.deviceType)}&forProvisioning=true${branchQuery}`
-      apiRequest<any[]>(query)
-        .then(data => {
+      const isDropWireType = formData.deviceType === "DROPWIRE"
+      Promise.all([
+        apiRequest<any[]>(query).catch(() => []),
+        isDropWireType ? apiRequest<any[]>("/extra-charges", { suppressToast: true }).catch(() => []) : Promise.resolve([])
+      ])
+        .then(([data, extraCharges]) => {
           const available = (Array.isArray(data) ? data : []).filter((item: any) => !item.customerId)
-          setInventoryItems(available)
+          if (!isDropWireType) {
+            setInventoryItems(available)
+            return
+          }
+          const existingNames = new Set(available.map((it: any) => String(it?.name || "").trim().toLowerCase()))
+          const catalogDropWires = (Array.isArray(extraCharges) ? extraCharges : [])
+            .filter((c: any) => {
+              const t = String(c?.itemType || "").toUpperCase()
+              const n = String(c?.name || "").trim()
+              return n && (t === "DROP_WIRE" || /drop\s*wire/i.test(n)) && !existingNames.has(n.toLowerCase())
+            })
+            .map((c: any) => ({
+              id: `catalog-${c.id}`,
+              _isCatalogOnly: true,
+              name: String(c.name).trim(),
+              type: "DROPWIRE",
+              itemGroup: c.inventoryItemGroup || "Drop Wire",
+              itemCode: c.code || c.referenceId || "",
+              serialNumber: null,
+            }))
+          setInventoryItems([...catalogDropWires, ...available])
         })
         .catch(console.error)
         .finally(() => setLoadingInventory(false))
@@ -1231,6 +1255,9 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
     )
     if (item) {
       const isDw = formData.deviceType === "DROPWIRE" || item.type === "DROPWIRE"
+      const parsedMetersMatch = isDw ? String(item.name || "").match(/(\d+(?:\.\d+)?)\s*(?:m|mtr|meter|meters)\b/i) : null
+      const parsedMeters = parsedMetersMatch ? Math.max(1, Math.round(parseFloat(parsedMetersMatch[1]))) : null
+      const numericInvId = item._isCatalogOnly ? undefined : (Number.isFinite(Number(item.id)) ? Number(item.id) : undefined)
       setFormData(prev => ({
         ...prev,
         serialNumber: item.serialNumber || (isDw ? (item.itemCode || `DW-${item.id}`) : prev.serialNumber),
@@ -1239,8 +1266,9 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         ponVendorIdIncluded: item.ponVendorIdIncluded !== false,
         brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
         model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
-        inventoryItemId: item.id,
+        inventoryItemId: numericInvId,
         accountingItemName: item.name || (prev as any).accountingItemName,
+        ...(isDw && parsedMeters ? { quantity: parsedMeters } : {}),
       }))
     }
   }
@@ -5446,6 +5474,16 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                           {!isEditing && <div className="font-medium truncate">{item.itemName}</div>}
                           {isEditing ? (
                             <div className="space-y-1.5 mt-0.5">
+                              <InvoiceItemSelector
+                                branchId={customer?.subBranchId || customer?.branchId || null}
+                                disabled={adjustSubmitting}
+                                onSelectItem={({ itemName, itemPrice }) => {
+                                  setEditingAdjustItemName(itemName)
+                                  if (itemPrice && (!editingAdjustItemPrice || Number(editingAdjustItemPrice) === 0)) {
+                                    setEditingAdjustItemPrice(itemPrice)
+                                  }
+                                }}
+                              />
                               <Input
                                 type="text"
                                 value={editingAdjustItemName}

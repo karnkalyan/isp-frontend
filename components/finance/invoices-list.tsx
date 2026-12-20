@@ -606,6 +606,7 @@ export function InvoicesList({
   const [newItemRef, setNewItemRef] = useState<string | null>(null)
   const [adjustmentSubmitting, setAdjustmentSubmitting] = useState(false)
   const [editingItemId, setEditingItemId] = useState<number | null>(null)
+  const [editingItemName, setEditingItemName] = useState("")
   const [editingItemPrice, setEditingItemPrice] = useState("")
   const [addonCharges, setAddonCharges] = useState<any[]>([])
   const [tscPercentage, setTscPercentage] = useState(10)
@@ -1006,6 +1007,11 @@ export function InvoicesList({
 
   const handleUpdateAdjustment = async (detailId: number) => {
     const nextPrice = parseFloat(editingItemPrice)
+    const nextName = editingItemName.trim()
+    if (!nextName) {
+      toast.error("Please enter an item name")
+      return
+    }
     if (isNaN(nextPrice)) {
       toast.error("Please enter a valid amount")
       return
@@ -1016,20 +1022,22 @@ export function InvoicesList({
         method: "POST",
         body: JSON.stringify({
           detailId,
+          itemName: nextName,
           itemPrice: nextPrice
         })
       })
-      toast.success("Amount updated & taxes recalculated")
+      toast.success("Item updated & taxes recalculated")
       setAdjustingInvoice((prev: any) => ({
         ...prev,
         amount: res.totalAmount,
         items: res.items
       }))
       setEditingItemId(null)
+      setEditingItemName("")
       setEditingItemPrice("")
       fetchInvoices()
     } catch (err: any) {
-      toast.error(err.message || "Failed to update amount")
+      toast.error(err.message || "Failed to update item")
     } finally {
       setAdjustmentSubmitting(false)
     }
@@ -1612,39 +1620,61 @@ export function InvoicesList({
                             )}
                           </div>
                           {isEditing ? (
-                            <div className="flex items-center gap-1.5 mt-1.5">
-                              <Input
-                                type="number"
-                                step="0.01"
-                                value={editingItemPrice}
-                                onChange={(e) => setEditingItemPrice(e.target.value)}
-                                className="h-7 w-28 text-xs"
+                            <div className="space-y-1.5 mt-1.5">
+                              <InvoiceItemSelector
+                                addonCharges={addonCharges}
                                 disabled={adjustmentSubmitting}
-                                autoFocus
-                              />
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="h-7 px-2 text-xs gap-1"
-                                disabled={adjustmentSubmitting}
-                                onClick={() => handleUpdateAdjustment(item.id)}
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                Save
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                disabled={adjustmentSubmitting}
-                                onClick={() => {
-                                  setEditingItemId(null)
-                                  setEditingItemPrice("")
+                                onSelectItem={({ itemName, itemPrice }) => {
+                                  setEditingItemName(itemName)
+                                  if (itemPrice && (!editingItemPrice || Number(editingItemPrice) === 0)) {
+                                    setEditingItemPrice(itemPrice)
+                                  }
                                 }}
-                              >
-                                <X className="h-3.5 w-3.5" />
-                              </Button>
+                              />
+                              <Input
+                                type="text"
+                                value={editingItemName}
+                                onChange={(e) => setEditingItemName(e.target.value)}
+                                placeholder="Item name"
+                                className="h-7 w-full text-xs"
+                                disabled={adjustmentSubmitting}
+                              />
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  value={editingItemPrice}
+                                  onChange={(e) => setEditingItemPrice(e.target.value)}
+                                  placeholder="Amount"
+                                  className="h-7 w-28 text-xs"
+                                  disabled={adjustmentSubmitting}
+                                  autoFocus
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs gap-1"
+                                  disabled={adjustmentSubmitting}
+                                  onClick={() => handleUpdateAdjustment(item.id)}
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                  Save
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  disabled={adjustmentSubmitting}
+                                  onClick={() => {
+                                    setEditingItemId(null)
+                                    setEditingItemName("")
+                                    setEditingItemPrice("")
+                                  }}
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
                             </div>
                           ) : (
                             <p className={`text-xs ${isDiscount ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-muted-foreground"}`}>
@@ -1660,10 +1690,11 @@ export function InvoicesList({
                               disabled={adjustmentSubmitting}
                               onClick={() => {
                                 setEditingItemId(item.id)
+                                setEditingItemName(String(item.itemName ?? ""))
                                 setEditingItemPrice(String(item.itemPrice ?? 0))
                               }}
                               className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-950/30"
-                              title="Edit item amount"
+                              title="Edit item"
                             >
                               <Pencil className="h-4 w-4" />
                               <span className="sr-only">Edit Amount</span>
