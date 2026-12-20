@@ -71,10 +71,21 @@ export function InvoiceItemSelector({
     for (const c of charges) {
       const cName = String(c?.name || "").trim()
       if (!cName) continue
+      const cType = String(c?.itemType || "").toUpperCase()
       const rate = Number(c?.amount ?? 0)
+      const prefix =
+        cType === "DROP_WIRE" || /drop\s*wire/i.test(cName)
+          ? "Drop Wire"
+          : cType === "ONT"
+            ? "ONT"
+            : cType === "ROUTER"
+              ? "Router"
+              : cType === "SET_TOP_BOX"
+                ? "STB"
+                : "Charge"
       opts.push({
         value: `chg:${c.id}`,
-        label: `[Charge] ${cName}${rate > 0 ? ` — NPR ${rate}` : ""}`,
+        label: `[${prefix}] ${cName}${rate > 0 ? ` — NPR ${rate}` : ""}`,
         description: c?.referenceId ? `Ref: ${c.referenceId}` : undefined,
       })
     }
@@ -113,12 +124,14 @@ export function InvoiceItemSelector({
       if (invType === "DROPWIRE") {
         const formattedBase = /^drop\s*wire/i.test(invName) ? invName : `Drop Wire - ${invName}`
         const refId = dwCharge?.referenceId || "INT-DW"
+        const parsedM = invName.match(/(\d+(?:\.\d+)?)\s*(?:m|mtr|meter|meters)\b/i)
+        const initialMeters = parsedM && parseFloat(parsedM[1]) > 0 ? String(parseFloat(parsedM[1])) : "1"
         setIsDropWire(true)
         setDwBaseName(formattedBase)
         setDwRate(String(fallbackRate))
-        setDwMeters("1")
+        setDwMeters(initialMeters)
         setDwRefId(refId)
-        emitDropWire(formattedBase, "1", String(fallbackRate), refId)
+        emitDropWire(formattedBase, initialMeters, String(fallbackRate), refId)
       } else {
         setIsDropWire(false)
         const prefix = invType === "ONT" ? "ONT" : invType === "ROUTER" ? "Router" : invType
@@ -140,12 +153,16 @@ export function InvoiceItemSelector({
       const rate = Number(chg.amount || 0)
       const dw = /drop\s*wire/i.test(chgName) || String(chg.itemType || "").toUpperCase() === "DROP_WIRE"
       if (dw) {
+        const baseDwCharge = charges.find((c) => String(c?.referenceId || "").toUpperCase() === "INT-DW" || (String(c?.itemType || "").toUpperCase() === "DROP_WIRE" && Number(c?.amount || 0) > 0))
+        const effectiveRate = rate > 0 ? rate : Number(baseDwCharge?.amount || 25)
+        const parsedM = chgName.match(/(\d+(?:\.\d+)?)\s*(?:m|mtr|meter|meters)\b/i)
+        const initialMeters = parsedM && parseFloat(parsedM[1]) > 0 ? String(parseFloat(parsedM[1])) : "1"
         setIsDropWire(true)
         setDwBaseName(chgName)
-        setDwRate(String(rate))
-        setDwMeters("1")
-        setDwRefId(chg.referenceId || null)
-        emitDropWire(chgName, "1", String(rate), chg.referenceId || null)
+        setDwRate(String(effectiveRate))
+        setDwMeters(initialMeters)
+        setDwRefId(chg.referenceId || "INT-DW")
+        emitDropWire(chgName, initialMeters, String(effectiveRate), chg.referenceId || "INT-DW")
       } else {
         setIsDropWire(false)
         onSelectItem({
