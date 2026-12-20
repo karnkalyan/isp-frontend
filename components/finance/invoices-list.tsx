@@ -616,6 +616,7 @@ export function InvoicesList({
   const [accountingRepushingId, setAccountingRepushingId] = useState<number | null>(null)
   const [billingSyncingId, setBillingSyncingId] = useState<number | null>(null)
   const [creditMarkingId, setCreditMarkingId] = useState<number | null>(null)
+  const [accountingStatus, setAccountingStatus] = useState<string>("all")
 
   const fetchInvoices = useCallback(async () => {
     setLoading(true)
@@ -623,6 +624,7 @@ export function InvoicesList({
       let url = `/billing/invoices?page=${page}&limit=10`
       if (debouncedSearch.trim()) url += `&search=${encodeURIComponent(debouncedSearch.trim())}`
       if (status !== "all") url += `&status=${status}`
+      if (accountingStatus !== "all") url += `&accountingStatus=${encodeURIComponent(accountingStatus)}`
       if (externalFilters?.startDate) url += `&startDate=${encodeURIComponent(externalFilters.startDate)}`
       if (externalFilters?.endDate) url += `&endDate=${encodeURIComponent(externalFilters.endDate)}`
       
@@ -637,7 +639,7 @@ export function InvoicesList({
     } finally {
       setLoading(false)
     }
-  }, [page, debouncedSearch, status, externalFilters?.startDate, externalFilters?.endDate])
+  }, [page, debouncedSearch, status, accountingStatus, externalFilters?.startDate, externalFilters?.endDate])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 350)
@@ -1071,6 +1073,25 @@ export function InvoicesList({
               <SelectItem value="cancelled">Cancelled</SelectItem>
             </SelectContent>
           </Select>
+          {canViewAccountingUrl && (
+            <Select
+              value={accountingStatus}
+              onValueChange={(val) => {
+                setAccountingStatus(val)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className="w-full border-slate-300 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 md:w-44">
+                <SelectValue placeholder="Accounting sync" />
+              </SelectTrigger>
+              <SelectContent className="border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                <SelectItem value="all">All Accounting</SelectItem>
+                <SelectItem value="failed">Sync Failed</SelectItem>
+                <SelectItem value="not_synced">Not Synced (Paid)</SelectItem>
+                <SelectItem value="synced">Synced</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
         </div>
       </div>
 
