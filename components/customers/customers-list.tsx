@@ -1,7 +1,7 @@
 "use client"
 import React, { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
-import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw, MapPin, Building2, ExternalLink, Download } from "lucide-react"
+import { MoreHorizontal, ChevronDown, Check, CheckCircle, Clock, User, FileText, Wifi, AlertTriangle, Ban, Loader2, Phone, MessageSquare, Send, RefreshCw, MapPin, Building2, ExternalLink, Download, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -251,6 +252,95 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
   const [selectedOrgId, setSelectedOrgId] = useState<string>("")
   const [selectedBranchId, setSelectedBranchId] = useState<string>("")
   const [savingOrgBranch, setSavingOrgBranch] = useState(false)
+  const [bulkUpdateOpen, setBulkUpdateOpen] = useState(false)
+  const [bulkPackages, setBulkPackages] = useState<any[]>([])
+  const [loadingBulkOptions, setLoadingBulkOptions] = useState(false)
+  const [bulkPkgId, setBulkPkgId] = useState<string>("")
+  const [bulkSyncRadius, setBulkSyncRadius] = useState<boolean>(true)
+  const [bulkOrgId, setBulkOrgId] = useState<string>("")
+  const [bulkSubBranchId, setBulkSubBranchId] = useState<string>("")
+  const [bulkStatus, setBulkStatus] = useState<string>("")
+  const [bulkAutoRenew, setBulkAutoRenew] = useState<string>("")
+  const [bulkUpdating, setBulkUpdating] = useState(false)
+
+  const canBulkUpdate = isAdminUser || hasPermission("customer_update") || hasPermission("customer_edit_profile") || hasPermission("sub_change_package")
+
+  const openBulkUpdateDialog = async () => {
+    setBulkPkgId("")
+    setBulkSyncRadius(true)
+    setBulkOrgId("")
+    setBulkSubBranchId("")
+    setBulkStatus("")
+    setBulkAutoRenew("")
+    setBulkUpdateOpen(true)
+    if (bulkPackages.length === 0 || branchesList.length === 0) {
+      setLoadingBulkOptions(true)
+      try {
+        const [pkgRes, branchRes] = await Promise.allSettled([
+          bulkPackages.length === 0 ? apiRequest<any>("/package-price", { suppressToast: true }) : Promise.resolve(bulkPackages),
+          branchesList.length === 0 ? apiRequest<any>("/branch", { suppressToast: true }) : Promise.resolve(branchesList),
+        ])
+        if (pkgRes.status === "fulfilled") {
+          const arr = Array.isArray(pkgRes.value) ? pkgRes.value : (Array.isArray(pkgRes.value?.data) ? pkgRes.value.data : [])
+          setBulkPackages(arr)
+        }
+        if (branchRes.status === "fulfilled") {
+          const arr = Array.isArray(branchRes.value) ? branchRes.value : (Array.isArray(branchRes.value?.data) ? branchRes.value.data : [])
+          setBranchesList(arr)
+        }
+      } finally {
+        setLoadingBulkOptions(false)
+      }
+    }
+  }
+
+  const handleApplyBulkUpdate = async () => {
+    if (selectedCustomers.length === 0) return
+    const payload: Record<string, any> = {
+      customerIds: selectedCustomers.map((id) => Number(id)).filter((n) => Number.isFinite(n) && n > 0),
+    }
+    if (bulkPkgId) {
+      payload.subscribedPkgId = Number(bulkPkgId)
+      payload.syncRadius = bulkSyncRadius
+    }
+    if (bulkOrgId) {
+      payload.branchId = Number(bulkOrgId)
+      if (bulkSubBranchId) {
+        payload.subBranchId = bulkSubBranchId === "none" ? null : Number(bulkSubBranchId)
+      }
+    } else if (bulkSubBranchId) {
+      payload.subBranchId = bulkSubBranchId === "none" ? null : Number(bulkSubBranchId)
+    }
+    if (bulkStatus) {
+      payload.status = bulkStatus
+    }
+    if (bulkAutoRenew === "true" || bulkAutoRenew === "false") {
+      payload.autoRenew = bulkAutoRenew === "true"
+    }
+
+    if (Object.keys(payload).length <= 1) {
+      toast.error("Please select at least one field to update")
+      return
+    }
+
+    setBulkUpdating(true)
+    const tId = toast.loading(`Updating ${payload.customerIds.length} customers...`)
+    try {
+      const res = await apiRequest<any>("/customer/bulk-update", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      })
+      const radiusMsg = res?.radiusSyncedCount ? ` (RADIUS synced: ${res.radiusSyncedCount})` : ""
+      toast.success(`Updated ${res?.updatedCount ?? payload.customerIds.length} customer(s)${radiusMsg}`, { id: tId })
+      setBulkUpdateOpen(false)
+      setSelectedCustomers([])
+      await fetchCustomers(pagination.page, pagination.limit, filters, { force: true })
+    } catch (err: any) {
+      toast.error(err?.message || "Bulk update failed", { id: tId })
+    } finally {
+      setBulkUpdating(false)
+    }
+  }
 
   const openOrgBranchDialog = async (customer: Customer) => {
     setOrgBranchCustomer(customer)
@@ -1454,16 +1544,29 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
 
       {/* Bulk Actions */}
       {selectedCustomers.length > 0 && (
-        <div className="mt-4 flex items-center justify-between rounded-lg border p-4">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 p-4">
           <span className="text-sm text-muted-foreground">
-            <span className="font-medium">{selectedCustomers.length}</span> customers selected
+            <span className="font-medium text-foreground">{selectedCustomers.length}</span> customers selected
           </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm">Bulk Actions</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={handleOpenSelectedInNewTabs}>
+          <div className="flex items-center gap-2">
+            {canBulkUpdate && (
+              <Button size="sm" onClick={openBulkUpdateDialog} className="gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Bulk Update ({selectedCustomers.length})
+              </Button>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm">Bulk Actions</Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canBulkUpdate && (
+                  <DropdownMenuItem onClick={openBulkUpdateDialog}>
+                    <SlidersHorizontal className="mr-2 h-4 w-4 text-primary" />
+                    Bulk Update Plan / Branch / Status ({selectedCustomers.length})
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={handleOpenSelectedInNewTabs}>
                 <ExternalLink className="mr-2 h-4 w-4" />
                 Open Selected in New Tab ({selectedCustomers.length})
               </DropdownMenuItem>
@@ -1494,8 +1597,163 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </div>
       )}
+
+      {/* Bulk Update Dialog */}
+      <Dialog open={bulkUpdateOpen} onOpenChange={(open) => !bulkUpdating && setBulkUpdateOpen(open)}>
+        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <SlidersHorizontal className="h-5 w-5 text-primary" />
+              Bulk Update Customers ({selectedCustomers.length})
+            </DialogTitle>
+            <DialogDescription>
+              Only the fields you select below will be updated for all {selectedCustomers.length} selected customers. Leave any field empty to keep it unchanged.
+            </DialogDescription>
+          </DialogHeader>
+
+          {loadingBulkOptions ? (
+            <div className="flex items-center justify-center py-8 gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading plans and branches...
+            </div>
+          ) : (
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label>Change Package / Plan (Optional)</Label>
+                <SearchableSelect
+                  options={[
+                    { value: "", label: "— Keep current plan —" },
+                    ...bulkPackages.map((p: any) => ({
+                      value: String(p.id),
+                      label: `${p.packagePlanDetails?.planName ? `${p.packagePlanDetails.planName} — ` : ""}${p.packageName || `Package #${p.id}`}${p.packageDuration ? ` (${p.packageDuration})` : ""}${p.price !== undefined ? ` • NPR ${Number(p.price).toLocaleString()}` : ""}`,
+                    })),
+                  ]}
+                  value={bulkPkgId}
+                  onValueChange={(val) => setBulkPkgId(Array.isArray(val) ? (val[0] || "") : String(val || ""))}
+                  placeholder="Select new package plan..."
+                  searchPlaceholder="Search plan or package..."
+                />
+                {bulkPkgId && (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground pt-1 cursor-pointer">
+                    <Checkbox
+                      checked={bulkSyncRadius}
+                      onCheckedChange={(checked) => setBulkSyncRadius(Boolean(checked))}
+                    />
+                    Sync new plan speed/group to RADIUS &amp; reconnect sessions
+                  </label>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>Organization (Optional)</Label>
+                  <Select
+                    value={bulkOrgId || "__unchanged__"}
+                    onValueChange={(v) => {
+                      setBulkOrgId(v === "__unchanged__" ? "" : v)
+                      setBulkSubBranchId("")
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Keep current organization" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__unchanged__">— Keep current —</SelectItem>
+                      {branchesList
+                        .filter((b) => !b.parentId)
+                        .map((b) => (
+                          <SelectItem key={b.id} value={String(b.id)}>
+                            {b.name}{b.code ? ` (${b.code})` : ""}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Sub-Branch (Optional)</Label>
+                  <Select
+                    value={bulkSubBranchId || "__unchanged__"}
+                    onValueChange={(v) => setBulkSubBranchId(v === "__unchanged__" ? "" : v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Keep current sub-branch" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__unchanged__">— Keep current —</SelectItem>
+                      <SelectItem value="none">Clear Sub-Branch (None)</SelectItem>
+                      {branchesList
+                        .filter((b) => b.parentId && (!bulkOrgId || String(b.parentId) === bulkOrgId))
+                        .map((b) => (
+                          <SelectItem key={b.id} value={String(b.id)}>
+                            {b.name}{b.code ? ` (${b.code})` : ""}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label>Status (Optional)</Label>
+                  <Select
+                    value={bulkStatus || "__unchanged__"}
+                    onValueChange={(v) => setBulkStatus(v === "__unchanged__" ? "" : v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Keep current status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__unchanged__">— Keep current —</SelectItem>
+                      <SelectItem value="active">Active</SelectItem>
+                      <SelectItem value="suspended">Suspended</SelectItem>
+                      <SelectItem value="inactive">Inactive</SelectItem>
+                      <SelectItem value="terminated">Terminated</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Auto-Renew (Optional)</Label>
+                  <Select
+                    value={bulkAutoRenew || "__unchanged__"}
+                    onValueChange={(v) => setBulkAutoRenew(v === "__unchanged__" ? "" : v)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Keep current setting" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__unchanged__">— Keep current —</SelectItem>
+                      <SelectItem value="true">Enable Auto-Renew</SelectItem>
+                      <SelectItem value="false">Disable Auto-Renew</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBulkUpdateOpen(false)} disabled={bulkUpdating}>
+              Cancel
+            </Button>
+            <Button onClick={handleApplyBulkUpdate} disabled={bulkUpdating || loadingBulkOptions}>
+              {bulkUpdating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                `Apply to ${selectedCustomers.length} Customer(s)`
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Manual SMS Dialog */}
       <Dialog open={!!smsCustomer} onOpenChange={(open) => !open && setSmsCustomer(null)}>
