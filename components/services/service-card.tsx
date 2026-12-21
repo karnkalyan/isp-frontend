@@ -126,7 +126,7 @@ export function ServiceCard({ service, onStatusChange }: ServiceCardProps) {
                                 {serviceIcons[service.service.code] || <Settings className="h-5 w-5" />}
                             </div>
                             <div>
-                                <CardTitle className="text-lg">{service.service.name}</CardTitle>
+                                <CardTitle className="text-lg">{String(service.service.name || "").replace(/genie\s*acs/gi, "ACS")}</CardTitle>
                                 <CardDescription className="flex items-center gap-2 mt-1">
                                     <Badge variant="outline" className={`text-xs ${getStatusColor()}`}>
                                         {getStatusIcon()} {getStatusText()}
@@ -152,7 +152,7 @@ export function ServiceCard({ service, onStatusChange }: ServiceCardProps) {
                 </CardHeader>
 
                 <CardContent className="pb-3">
-                    <p className="text-sm text-gray-600 mb-4">{service.service.description}</p>
+                    <p className="text-sm text-gray-600 mb-4">{String(service.service.description || "").replace(/genie\s*acs/gi, "ACS")}</p>
 
                     <div className="space-y-3">
                         <div className="grid grid-cols-2 gap-2 text-sm">

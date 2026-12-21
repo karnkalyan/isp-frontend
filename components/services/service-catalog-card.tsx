@@ -67,7 +67,7 @@ export function ServiceCatalogCard({ service }: ServiceCatalogCardProps) {
                                 {serviceIcons[service.code] || <Settings className="h-5 w-5" />}
                             </div>
                             <div>
-                                <h3 className="font-semibold">{service.name}</h3>
+                                <h3 className="font-semibold">{String(service.name || "").replace(/genie\s*acs/gi, "ACS")}</h3>
                                 <div className="flex items-center gap-2 mt-1">
                                     <Badge variant="outline" className={`text-xs ${categoryColors[service.category]}`}>
                                         {service.category}
@@ -92,11 +92,11 @@ export function ServiceCatalogCard({ service }: ServiceCatalogCardProps) {
                     </div>
 
                     <p className="text-sm text-gray-600 mb-4 line-clamp-2">
-                        {service.description}
+                        {String(service.description || "").replace(/genie\s*acs/gi, "ACS")}
                     </p>
 
                     <div className="text-xs text-gray-500 mb-2">
-                        <span className="font-medium">Service Code:</span> {service.code}
+                        <span className="font-medium">Service Code:</span> {service.code === "GENIEACS" ? "ACS" : service.code}
                     </div>
                 </CardContent>
 

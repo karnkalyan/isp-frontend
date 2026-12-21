@@ -223,7 +223,7 @@ export function TR069DeviceList() {
         toast.loading("Syncing devices & updating PPP passwords in CMS & FreeRADIUS...", { id: "sync" })
       } else {
         setIsSyncing(true)
-        toast.loading("Syncing with GenieACS (matching devices and usernames)...", { id: "sync" })
+        toast.loading("Syncing with ACS (matching devices and usernames)...", { id: "sync" })
       }
 
       const response = await apiRequest<{
@@ -259,7 +259,7 @@ export function TR069DeviceList() {
       }
     } catch (err: any) {
       console.error("Sync error:", err)
-      toast.error(err?.message || "Failed to sync with GenieACS", { id: "sync" })
+      toast.error(err?.message || "Failed to sync with ACS", { id: "sync" })
     } finally {
       setIsSyncing(false)
       setIsSyncingRadius(false)
@@ -374,7 +374,7 @@ export function TR069DeviceList() {
 
   const handleDeleteDevice = async (device: Device) => {
     const label = device.device || device.SerialNumber
-    if (!confirm(`Delete ${label} from the local TR069 list? You can sync from GenieACS again if the device still exists there.`)) return
+    if (!confirm(`Delete ${label} from the local TR069 list? You can sync from ACS again if the device still exists there.`)) return
 
     try {
       const response = await apiRequest<{ success: boolean; message?: string; error?: string }>(
@@ -483,7 +483,7 @@ export function TR069DeviceList() {
     <TooltipProvider>
       <CardContainer
         title="Network Devices (TR069)"
-        description="Monitor and manage customer premises equipment synced from GenieACS"
+        description="Monitor and manage customer premises equipment synced from ACS"
         gradientColor="#4f46e5"
       >
         <div className="flex flex-col gap-5">
@@ -565,7 +565,7 @@ export function TR069DeviceList() {
                 className="h-10 gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-50"
               >
                 <RefreshCw className={`h-4 w-4 ${isSyncing ? 'animate-spin' : ''}`} />
-                {isSyncing ? "Syncing..." : "Sync from GenieACS"}
+                {isSyncing ? "Syncing..." : "Sync from ACS"}
               </Button>
               <Button
                 onClick={() => syncDevices(true)}
