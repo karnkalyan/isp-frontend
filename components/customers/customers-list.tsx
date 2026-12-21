@@ -1071,7 +1071,13 @@ export function CustomersList({ filters, onResetFilters }: CustomersListProps = 
           <span className="text-sm text-muted-foreground">
             <span className="font-semibold text-foreground">{selectedCustomers.length}</span> customer{selectedCustomers.length === 1 ? "" : "s"} selected
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canBulkUpdate && (
+              <Button size="sm" onClick={openBulkUpdateDialog} className="gap-1.5">
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Bulk Update ({selectedCustomers.length})
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={handleOpenSelectedInNewTabs}>
               <ExternalLink className="mr-2 h-4 w-4" />
               Open in New Tab ({selectedCustomers.length})
