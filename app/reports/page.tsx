@@ -39,6 +39,7 @@ const REPORT_TYPES = [
   { value: "users", label: "Productivity & User Performance", description: "Track ticket resolution counts and tasks completed per technician." },
   { value: "user-activity", label: "User Activity Logs Report", description: "Full audit log of every user's actions — recharges, renewals, payments, 100% settlements, customer edits, tickets, tasks, and more." },
   { value: "full-settlements", label: "100% First-Invoice Settlement Report", description: "Dedicated report of all customers settled to NPR 0 via 100% First-Invoice Settlement — includes previous invoice amount, items, mandatory reason/note, and staff user." },
+  { value: "wallet-transactions", label: "Wallet Transactions & Ledger Report", description: "Detailed wallet ledger of all deposits, balance loads, customer recharges, refunds, running balances, and reference numbers." },
   { value: "branches", label: "Branch Performance Statistics", description: "Download total customers, open tasks, and closed tickets per branch." },
   { value: "yeastar-logs", label: "Yeastar PBX Sync Logs", description: "Export detailed API event logs and sync audits of Yeastar VoIP Integration." },
   { value: "asterisk-logs", label: "Asterisk VoIP Call Logs", description: "Export VoIP call logs, start times, durations, trunks, and call directions." },
@@ -164,12 +165,12 @@ export default function ReportsPage() {
   }
 
   // Dynamic filter visibility checks
-  const hasDateFilter = ["invoices", "collections", "leads", "tasks", "tickets", "sms-logs", "external-payments", "user-activity", "full-settlements"].includes(selectedReport)
-  const hasStatusFilter = ["invoices", "leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments"].includes(selectedReport)
-  const hasOrganizationFilter = ["invoices", "collections"].includes(selectedReport)
-  const hasBranchFilter = ["invoices", "collections", "leads", "customers", "tasks", "tickets", "users", "user-activity", "full-settlements", "external-payments"].includes(selectedReport)
-  const hasPaymentModeFilter = ["invoices", "collections"].includes(selectedReport)
-  const hasUserFilter = ["sms-logs", "user-activity", "full-settlements"].includes(selectedReport)
+  const hasDateFilter = ["invoices", "collections", "leads", "tasks", "tickets", "sms-logs", "external-payments", "user-activity", "full-settlements", "wallet-transactions"].includes(selectedReport)
+  const hasStatusFilter = ["invoices", "leads", "customers", "tasks", "tickets", "drums", "sms-logs", "external-payments", "wallet-transactions"].includes(selectedReport)
+  const hasOrganizationFilter = ["invoices", "collections", "wallet-transactions"].includes(selectedReport)
+  const hasBranchFilter = ["invoices", "collections", "leads", "customers", "tasks", "tickets", "users", "user-activity", "full-settlements", "external-payments", "wallet-transactions"].includes(selectedReport)
+  const hasPaymentModeFilter = ["invoices", "collections", "wallet-transactions"].includes(selectedReport)
+  const hasUserFilter = ["sms-logs", "user-activity", "full-settlements", "wallet-transactions"].includes(selectedReport)
 
   const handleExport = (format: string) => {
     const params: Record<string, string> = {}
@@ -375,6 +376,15 @@ export default function ReportsPage() {
                                 <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
                                 <SelectItem value="RESOLVED">Resolved</SelectItem>
                                 <SelectItem value="CLOSED">Closed</SelectItem>
+                              </>
+                            )}
+                            {selectedReport === "wallet-transactions" && (
+                              <>
+                                <SelectItem value="COMPANY_DEPOSIT">Company Deposit</SelectItem>
+                                <SelectItem value="COMPANY_TO_ORG">Company → Organization Load</SelectItem>
+                                <SelectItem value="ORG_TO_BRANCH">Organization → Branch Load</SelectItem>
+                                <SelectItem value="RECHARGE_DEDUCTION">Customer Recharge Usage</SelectItem>
+                                <SelectItem value="INVOICE_CANCEL_REFUND">Cancel / Refund</SelectItem>
                               </>
                             )}
                             {selectedReport === "sms-logs" && (

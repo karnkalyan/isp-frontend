@@ -32,7 +32,11 @@ export default function MyAssignedInventoryPage() {
   return (
     <DashboardLayout>
       <div className="space-y-6 px-4 py-6">
-        <PageHeader title="My Assigned Items" description="Devices, tools, and consumables assigned to you" />
+        <PageHeader
+          title="My Assigned Items"
+          description="Devices, tools, and consumables assigned to you"
+          actions={[{ label: "Record Item Used", href: "/inventory/usage-records" }]}
+        />
         {loading ? <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin" /></div> : (
           <div className="grid gap-6 lg:grid-cols-2">
             <CardContainer title="Assigned Devices" description={`${items.length} item(s)`}>
