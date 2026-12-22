@@ -34,18 +34,23 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Check,
   CheckCircle2,
+  ChevronsUpDown,
   Clock,
   ExternalLink,
   Image as ImageIcon,
   Loader2,
+  Lock,
   MapPin,
   Navigation,
   Package,
   Plus,
+  RotateCcw,
   Search,
   XCircle,
 } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { toast } from "sonner"
 
 type EligibleItem = {
@@ -118,6 +123,7 @@ export function ItemUsageRecordsView() {
   // Submit modal state
   const [submitOpen, setSubmitOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [itemPickerOpen, setItemPickerOpen] = useState(false)
   const [itemSearch, setItemSearch] = useState("")
   const [selectedItemId, setSelectedItemId] = useState<string>("")
   const [quantity, setQuantity] = useState<string>("1")
@@ -140,6 +146,17 @@ export function ItemUsageRecordsView() {
   // Image preview modal
   const [previewImage, setPreviewImage] = useState<{ url: string; title: string } | null>(null)
 
+  // Return / Status / Reassign modal (only for Admin, Global Support, Branch Admin, Inventory users)
+  const [manageItemTarget, setManageItemTarget] = useState<UsageRecord | null>(null)
+  const [manageMode, setManageMode] = useState<"STATUS" | "REASSIGN">("STATUS")
+  const [manageStatus, setManageStatus] = useState<string>("FAULTY")
+  const [manageBranchId, setManageBranchId] = useState<string>("")
+  const [manageUserId, setManageUserId] = useState<string>("")
+  const [manageNote, setManageNote] = useState<string>("")
+  const [managingItem, setManagingItem] = useState(false)
+  const [branches, setBranches] = useState<Array<{ id: number; name: string }>>([])
+  const [staffUsers, setStaffUsers] = useState<Array<{ id: number; name?: string; email?: string }>>([])
+
   const canApprove = useMemo(() => {
     const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
     const perms: string[] = Array.isArray((user as any)?.permissions) ? (user as any).permissions : []
@@ -147,7 +164,8 @@ export function ItemUsageRecordsView() {
       perms.includes("inventory_usage_approve") ||
       perms.includes("inventory_manage") ||
       ["administrator", "admin", "super admin", "superadmin", "isp_admin", "global manager", "global support", "branch admin"].includes(roleLower) ||
-      roleLower.startsWith("global")
+      roleLower.startsWith("global") ||
+      roleLower.includes("inventory")
     )
   }, [user])
 
@@ -168,6 +186,56 @@ export function ItemUsageRecordsView() {
       toast.error(err?.message || "Failed to load item usage records")
     } finally {
       setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!canApprove) return
+    apiRequest<any>("/branches").then(d => setBranches(Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : [])).catch(() => {})
+    apiRequest<any>("/users").then(d => {
+      const list = Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : []
+      setStaffUsers(list.filter((u: any) => String(u?.role?.name || u?.role || "").toLowerCase() !== "customer"))
+    }).catch(() => {})
+  }, [canApprove])
+
+  const handleManageItemSubmit = async () => {
+    if (!manageItemTarget) return
+    setManagingItem(true)
+    try {
+      if (manageMode === "STATUS") {
+        await apiRequest(`/inventory/${manageItemTarget.inventoryItemId}/return`, {
+          method: "PUT",
+          body: JSON.stringify({
+            status: manageStatus,
+            ...(manageBranchId ? { toBranchId: Number(manageBranchId) } : {}),
+            note: manageNote.trim() || `Updated from Usage Record #${manageItemTarget.id}`,
+          }),
+        })
+        toast.success(`Item status updated to ${manageStatus}`)
+      } else {
+        if (!manageBranchId && !manageUserId) {
+          toast.error("Please select a branch or staff user to reassign")
+          setManagingItem(false)
+          return
+        }
+        await apiRequest(`/inventory/${manageItemTarget.inventoryItemId}/assign`, {
+          method: "PUT",
+          body: JSON.stringify({
+            ...(manageBranchId ? { branchId: Number(manageBranchId) } : {}),
+            ...(manageUserId ? { userId: Number(manageUserId) } : {}),
+            qty: 1,
+            note: manageNote.trim() || `Reassigned from Usage Record #${manageItemTarget.id}`,
+          }),
+        })
+        toast.success("Item reassigned successfully")
+      }
+      setManageItemTarget(null)
+      setManageNote("")
+      await loadData()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update item")
+    } finally {
+      setManagingItem(false)
     }
   }
 
@@ -529,6 +597,29 @@ export function ItemUsageRecordsView() {
                                 Reject
                               </Button>
                             </div>
+                          ) : rec.status === "APPROVED" ? (
+                            canApprove ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2.5 text-xs gap-1"
+                                onClick={() => {
+                                  setManageMode("STATUS")
+                                  setManageStatus("FAULTY")
+                                  setManageBranchId(rec.branchId ? String(rec.branchId) : "")
+                                  setManageUserId("")
+                                  setManageNote("")
+                                  setManageItemTarget(rec)
+                                }}
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                Return / Status
+                              </Button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                <Lock className="h-3 w-3" /> Locked
+                              </span>
+                            )
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
@@ -555,34 +646,69 @@ export function ItemUsageRecordsView() {
           <form onSubmit={handleSubmitUsage} className="space-y-4">
             <div className="space-y-1.5">
               <Label>Search & Select Assigned Item *</Label>
-              <Input
-                value={itemSearch}
-                onChange={(e) => setItemSearch(e.target.value)}
-                placeholder="Filter items by name, serial, or branch..."
-                className="mb-1.5"
-              />
-              <Select
-                value={selectedItemId}
-                onValueChange={(val) => {
-                  setSelectedItemId(val)
-                  setQuantity("1")
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Choose item..." />
-                </SelectTrigger>
-                <SelectContent className="max-h-60">
-                  {filteredEligibleItems.length === 0 ? (
-                    <div className="p-2 text-xs text-muted-foreground">No available items found</div>
-                  ) : (
-                    filteredEligibleItems.map((it) => (
-                      <SelectItem key={it.id} value={String(it.id)}>
-                        {it.name || it.type} {it.serialNumber ? `(${it.serialNumber})` : ""} — Avail: {it.availableQty} [{it.branchName}]
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
+              <Popover open={itemPickerOpen} onOpenChange={setItemPickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={itemPickerOpen}
+                    className="w-full justify-between font-normal"
+                  >
+                    <span className="truncate">
+                      {selectedItem
+                        ? `${selectedItem.name || selectedItem.type}${selectedItem.serialNumber ? ` (${selectedItem.serialNumber})` : ""} — Avail: ${selectedItem.availableQty} [${selectedItem.branchName}]`
+                        : "Search & select item..."}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[460px] max-w-[90vw] p-2" align="start">
+                  <div className="flex items-center border-b px-2 pb-2 mb-1.5">
+                    <Search className="h-4 w-4 mr-2 text-muted-foreground shrink-0" />
+                    <input
+                      value={itemSearch}
+                      onChange={(e) => setItemSearch(e.target.value)}
+                      placeholder="Type item name, serial, type, or branch..."
+                      className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                      autoFocus
+                    />
+                  </div>
+                  <div className="max-h-60 overflow-y-auto space-y-0.5">
+                    {filteredEligibleItems.length === 0 ? (
+                      <div className="p-3 text-center text-xs text-muted-foreground">No available items found</div>
+                    ) : (
+                      filteredEligibleItems.map((it) => {
+                        const isSelected = String(it.id) === selectedItemId
+                        return (
+                          <button
+                            key={it.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedItemId(String(it.id))
+                              setQuantity("1")
+                              setItemPickerOpen(false)
+                            }}
+                            className={`flex w-full items-center justify-between rounded px-2.5 py-2 text-left text-sm hover:bg-accent ${
+                              isSelected ? "bg-accent font-medium" : ""
+                            }`}
+                          >
+                            <div className="min-w-0 pr-2">
+                              <div className="truncate">
+                                {it.name || it.type} {it.serialNumber ? `(${it.serialNumber})` : ""}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {it.type} • Avail: {it.availableQty} • {it.branchName}
+                              </div>
+                            </div>
+                            {isSelected && <Check className="h-4 w-4 text-primary shrink-0" />}
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -734,6 +860,114 @@ export function ItemUsageRecordsView() {
           {previewImage && (
             <img src={previewImage.url} alt={previewImage.title} className="w-full max-h-[70vh] object-contain rounded" />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Privileged Return / Status / Reassign Dialog */}
+      <Dialog open={Boolean(manageItemTarget)} onOpenChange={(open) => !open && setManageItemTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Return, Reassign, or Update Item Status</DialogTitle>
+            <DialogDescription>
+              {manageItemTarget?.item?.name || "Item"} {manageItemTarget?.item?.serialNumber ? `(${manageItemTarget.item.serialNumber})` : ""} — Allowed for Admin, Global Support, Branch Admin, and Inventory users.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                variant={manageMode === "STATUS" ? "default" : "outline"}
+                onClick={() => setManageMode("STATUS")}
+                size="sm"
+              >
+                Return / Mark Status
+              </Button>
+              <Button
+                type="button"
+                variant={manageMode === "REASSIGN" ? "default" : "outline"}
+                onClick={() => setManageMode("REASSIGN")}
+                size="sm"
+              >
+                Reassign Item
+              </Button>
+            </div>
+
+            {manageMode === "STATUS" ? (
+              <>
+                <div className="space-y-1.5">
+                  <Label>New Item Status</Label>
+                  <Select value={manageStatus} onValueChange={setManageStatus}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="FAULTY">Faulty</SelectItem>
+                      <SelectItem value="DAMAGED">Damaged</SelectItem>
+                      <SelectItem value="REFURBISHED">Refurbished</SelectItem>
+                      <SelectItem value="SCRAPPED">Scrapped</SelectItem>
+                      <SelectItem value="ASSIGNED_TO_BRANCH">Return to Branch Stock</SelectItem>
+                      <SelectItem value="IN_STOCK">Return to Head Office Stock</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {manageStatus === "ASSIGNED_TO_BRANCH" && (
+                  <div className="space-y-1.5">
+                    <Label>Target Branch</Label>
+                    <Select value={manageBranchId} onValueChange={setManageBranchId}>
+                      <SelectTrigger><SelectValue placeholder="Keep current branch" /></SelectTrigger>
+                      <SelectContent>
+                        {branches.map((b) => (
+                          <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label>Reassign to Branch</Label>
+                  <Select value={manageBranchId} onValueChange={setManageBranchId}>
+                    <SelectTrigger><SelectValue placeholder="Select branch (optional)" /></SelectTrigger>
+                    <SelectContent>
+                      {branches.map((b) => (
+                        <SelectItem key={b.id} value={String(b.id)}>{b.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Reassign to Staff User (Optional)</Label>
+                  <Select value={manageUserId} onValueChange={setManageUserId}>
+                    <SelectTrigger><SelectValue placeholder="Select staff user (optional)" /></SelectTrigger>
+                    <SelectContent>
+                      {staffUsers.map((u) => (
+                        <SelectItem key={u.id} value={String(u.id)}>{u.name || u.email}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
+
+            <div className="space-y-1.5">
+              <Label>Note / Reason</Label>
+              <Textarea
+                value={manageNote}
+                onChange={(e) => setManageNote(e.target.value)}
+                placeholder="Reason for return, fault, damage, or reassignment..."
+                rows={2}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManageItemTarget(null)}>Cancel</Button>
+            <Button onClick={handleManageItemSubmit} disabled={managingItem}>
+              {managingItem && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+              Save Changes
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
