@@ -144,8 +144,9 @@ export function ItemUsageRecordsView() {
     const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
     const perms: string[] = Array.isArray((user as any)?.permissions) ? (user as any).permissions : []
     return (
+      perms.includes("inventory_usage_approve") ||
       perms.includes("inventory_manage") ||
-      ["administrator", "admin", "super admin", "superadmin", "isp_admin", "global manager", "branch admin"].includes(roleLower) ||
+      ["administrator", "admin", "super admin", "superadmin", "isp_admin", "global manager", "global support", "branch admin"].includes(roleLower) ||
       roleLower.startsWith("global")
     )
   }, [user])
