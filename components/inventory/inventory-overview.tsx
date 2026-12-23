@@ -155,6 +155,8 @@ export function InventoryOverview() {
         macAddress: "",
         branchId: "none",
         qty: "1",
+        unit: "",
+        unitSymbol: "",
         condition: "Good",
         vendorId: "none"
     })
@@ -358,6 +360,8 @@ export function InventoryOverview() {
             macAddress: item.macAddress || "",
             branchId: item.branchId ? String(item.branchId) : "none",
             qty: String(item.qty || 1),
+            unit: item.unit || "",
+            unitSymbol: item.unitSymbol || "",
             condition: item.condition || "Good",
             vendorId: item.vendorId ? String(item.vendorId) : "none"
         })
@@ -920,7 +924,7 @@ export function InventoryOverview() {
                                                         <span>{item.type}</span>
                                                         {item.itemGroup && <span>• {item.itemGroup}</span>}
                                                         {item.itemCode && <span>• {item.itemCode}</span>}
-                                                        {item.unitSymbol && <span>• {item.unitSymbol}</span>}
+                                                        {(item.unitSymbol || item.unit) && <span>• {item.unitSymbol || item.unit}</span>}
                                                     </div>
                                                     {group.records.length > 1 && (
                                                         <Badge variant="outline" className="mt-1 text-[10px]">
@@ -935,7 +939,7 @@ export function InventoryOverview() {
                                                 <div className="text-xs font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded w-fit">SN: {group.rootSerial || item.serialNumber || "N/A"}</div>
                                                 {item.macAddress && <div className="text-xs font-mono text-muted-foreground">MAC: {item.macAddress}</div>}
                                                 <div className="text-xs text-muted-foreground">
-                                                    Remaining Qty <span className="font-bold text-foreground">{group.availableQty}</span>/{group.totalQty}
+                                                    Remaining Qty <span className="font-bold text-foreground">{group.availableQty}</span>/{group.totalQty}{(item.unitSymbol || item.unit) ? ` ${item.unitSymbol || item.unit}` : ""}
                                                 </div>
                                             </div>
                                         </TableCell>
@@ -1560,7 +1564,23 @@ export function InventoryOverview() {
                                 disabled={serializedTypes.has(editForm.type)}
                             />
                         </div>
-                        <div className="space-y-2 md:col-span-2">
+                        <div className="space-y-2">
+                            <Label>Unit (e.g. Pieces, Roll, Meter)</Label>
+                            <Input
+                                value={editForm.unit}
+                                onChange={(e) => updateEditForm("unit", e.target.value)}
+                                placeholder="Pieces"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Unit Symbol (e.g. Pcs, Mtr, Roll)</Label>
+                            <Input
+                                value={editForm.unitSymbol}
+                                onChange={(e) => updateEditForm("unitSymbol", e.target.value)}
+                                placeholder="Pcs"
+                            />
+                        </div>
+                        <div className="space-y-2">
                             <Label>Condition</Label>
                             <Input value={editForm.condition} onChange={(e) => updateEditForm("condition", e.target.value)} />
                         </div>
@@ -1642,7 +1662,9 @@ export function InventoryOverview() {
                                                 </TableCell>
                                                 <TableCell>{getStatusBadge(record.status)}</TableCell>
                                                 <TableCell>
-                                                    <div className="text-sm font-medium"><span className="font-bold text-foreground">{record.availableQty || 0}</span>/{record.qty || 1}</div>
+                                                    <div className="text-sm font-medium">
+                                                        <span className="font-bold text-foreground">{record.availableQty || 0}</span>/{record.qty || 1}{(record.unitSymbol || record.unit) ? ` ${record.unitSymbol || record.unit}` : ""}
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell>
                                                     <div className="text-xs">

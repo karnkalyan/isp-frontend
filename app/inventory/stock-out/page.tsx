@@ -1,0 +1,871 @@
+"use client"
+
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useSearchParams } from "next/navigation"
+import toast from "react-hot-toast"
+import { DashboardLayout } from "@/components/layout/dashboard-layout"
+import { apiRequest } from "@/lib/api"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { Textarea } from "@/components/ui/textarea"
+import { SearchableSelect } from "@/components/ui/searchable-select"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
+  BranchItem,
+  DualDateInput,
+  FinTagSelection,
+  FinTagSelector,
+} from "@/components/inventory/stock-flow-shared"
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  Eye,
+  Loader2,
+  Package,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react"
+
+interface CatalogItem {
+  inventoryItemId: number
+  name: string
+  type: string
+  itemGroup: string
+  itemCode?: string | null
+  unit: string
+  unitSymbol: string
+  salesRate: number
+  purchaseRate: number
+  totalStockQty: number
+  sourceStockQty: number
+}
+
+interface IssueLineDraft {
+  key: string
+  requisitionItemId: number | null
+  inventoryItemId: number | null
+  itemName: string
+  itemCode?: string | null
+  itemGroup?: string | null
+  batchInfo: string
+  unit: string
+  unitSymbol: string
+  onHandQty: number
+  requestedQty: number
+  issueQty: number
+  unitPrice: number
+}
+
+const makeEmptyIssueLine = (): IssueLineDraft => ({
+  key: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  requisitionItemId: null,
+  inventoryItemId: null,
+  itemName: "",
+  itemCode: null,
+  itemGroup: null,
+  batchInfo: "",
+  unit: "",
+  unitSymbol: "",
+  onHandQty: 0,
+  requestedQty: 0,
+  issueQty: 0,
+  unitPrice: 0,
+})
+
+function StockOutContent() {
+  const searchParams = useSearchParams()
+  const initialReqId = searchParams?.get("reqId")
+
+  const [mode, setMode] = useState<"list" | "form">("list")
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+
+  // Context metadata
+  const [branches, setBranches] = useState<BranchItem[]>([])
+  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([])
+  const [companyInfo, setCompanyInfo] = useState<any>(null)
+  const [todayAd, setTodayAd] = useState("")
+  const [todayBs, setTodayBs] = useState("")
+  const [nextIssueNo, setNextIssueNo] = useState("STKISU-00001-83/84")
+  const [requisitionChoices, setRequisitionChoices] = useState<any[]>([])
+
+  // List state
+  const [issues, setIssues] = useState<any[]>([])
+  const [search, setSearch] = useState("")
+  const [statusFilter, setStatusFilter] = useState("ALL")
+  const [periodFilter, setPeriodFilter] = useState("THIS_YEAR")
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+
+  // Form state
+  const [issueNo, setIssueNo] = useState("")
+  const [dateAd, setDateAd] = useState("")
+  const [dateBs, setDateBs] = useState("")
+  const [selectedReqId, setSelectedReqId] = useState("")
+  const [fromTag, setFromTag] = useState<FinTagSelection>({
+    entityType: "HEAD_OFFICE",
+    orgId: null,
+    branchId: null,
+  })
+  const [toTag, setToTag] = useState<FinTagSelection | null>(null)
+  const [lines, setLines] = useState<IssueLineDraft[]>([makeEmptyIssueLine()])
+  const [remarks, setRemarks] = useState("")
+
+  // Print / Slip dialog
+  const [viewIssue, setViewIssue] = useState<any | null>(null)
+  const printRef = useRef<HTMLDivElement>(null)
+
+  const loadContextAndChoices = useCallback(async (sourceBranchId?: number | null) => {
+    const qs = sourceBranchId ? `?sourceBranchId=${sourceBranchId}` : ""
+    const [ctx, reqRes] = await Promise.all([
+      apiRequest<any>(`/inventory/stock-flow/context${qs}`),
+      apiRequest<any>("/inventory/requisitions?requestType=STOCK&period=ALL"),
+    ])
+    setBranches(Array.isArray(ctx?.branches) ? ctx.branches : [])
+    setCatalogItems(Array.isArray(ctx?.catalogItems) ? ctx.catalogItems : [])
+    setCompanyInfo(ctx?.companyInfo || null)
+    setTodayAd(ctx?.todayAd || "")
+    setTodayBs(ctx?.todayBs || "")
+    setNextIssueNo(ctx?.nextIssueNo || "STKISU-00001-83/84")
+    const reqList = Array.isArray(reqRes?.data) ? reqRes.data : []
+    setRequisitionChoices(
+      reqList.filter(
+        (r: any) =>
+          !r.isLegacy &&
+          r.requestType === "STOCK" &&
+          ["Requested", "Approved", "Partially Issued"].includes(r.status)
+      )
+    )
+    return ctx
+  }, [])
+
+  const loadIssues = useCallback(async () => {
+    try {
+      setLoading(true)
+      const params = new URLSearchParams()
+      if (statusFilter !== "ALL") params.set("status", statusFilter)
+      if (periodFilter !== "ALL") params.set("period", periodFilter)
+      if (search.trim()) params.set("search", search.trim())
+      const res = await apiRequest<any>(`/inventory/stock-issues?${params.toString()}`)
+      setIssues(Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []))
+    } catch (e: any) {
+      toast.error(e.message || "Failed to load stock issues")
+    } finally {
+      setLoading(false)
+    }
+  }, [statusFilter, periodFilter, search])
+
+  const applySelectedRequisition = useCallback(async (reqIdStr: string) => {
+    setSelectedReqId(reqIdStr)
+    if (!reqIdStr) {
+      setLines([makeEmptyIssueLine()])
+      return
+    }
+    try {
+      const detail = await apiRequest<any>(`/inventory/requisitions/${reqIdStr}`)
+      // When issuing from a requisition: From = Requisition To (supplier), To = Requisition From (requester)
+      setFromTag({
+        entityType: detail.toEntityType || "HEAD_OFFICE",
+        orgId: detail.toOrgId ? Number(detail.toOrgId) : null,
+        branchId: detail.toBranchId ? Number(detail.toBranchId) : null,
+      })
+      setToTag({
+        entityType: detail.fromEntityType || "BRANCH",
+        orgId: detail.fromOrgId ? Number(detail.fromOrgId) : null,
+        branchId: detail.fromBranchId ? Number(detail.fromBranchId) : null,
+      })
+      if (detail.remarks) setRemarks(detail.remarks)
+      await loadContextAndChoices(detail.toBranchId ? Number(detail.toBranchId) : null)
+
+      const mapped = (detail.items || []).map((it: any) => {
+        const remainingReq = Math.max(0, Number(it.requestedQty || 0) - Number(it.issuedQty || 0))
+        return {
+          key: `${it.id}-${Math.random().toString(36).slice(2, 6)}`,
+          requisitionItemId: Number(it.id),
+          inventoryItemId: it.inventoryItemId ? Number(it.inventoryItemId) : null,
+          itemName: it.itemName || "",
+          itemCode: it.itemCode || null,
+          itemGroup: it.itemGroup || null,
+          batchInfo: it.batchInfo || it.itemCode || "",
+          unit: it.unit || "Pieces",
+          unitSymbol: it.unitSymbol || it.unit || "Pcs",
+          onHandQty: Number(it.onHandQty ?? it.inStockQty ?? 0),
+          requestedQty: remainingReq || Number(it.requestedQty || 0),
+          issueQty: remainingReq || Number(it.requestedQty || 0),
+          unitPrice: Number(it.unitPrice || 0),
+        }
+      })
+      setLines(mapped.length ? mapped : [makeEmptyIssueLine()])
+    } catch (e: any) {
+      toast.error(e.message || "Failed to load requisition details")
+    }
+  }, [loadContextAndChoices])
+
+  const openCreateForm = useCallback(async (preselectedReqId?: string) => {
+    try {
+      const ctx = await loadContextAndChoices(null)
+      setIssueNo(ctx?.nextIssueNo || nextIssueNo)
+      setDateAd(ctx?.todayAd || todayAd)
+      setDateBs(ctx?.todayBs || todayBs)
+      setSelectedReqId("")
+      setFromTag({ entityType: "HEAD_OFFICE", orgId: null, branchId: null })
+      setToTag(null)
+      setLines([makeEmptyIssueLine()])
+      setRemarks("")
+      setMode("form")
+      if (preselectedReqId) {
+        await applySelectedRequisition(preselectedReqId)
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Failed to initialize Stock Issue form")
+    }
+  }, [loadContextAndChoices, nextIssueNo, todayAd, todayBs, applySelectedRequisition])
+
+  useEffect(() => {
+    loadContextAndChoices().catch(() => {})
+    loadIssues()
+  }, [loadContextAndChoices, loadIssues])
+
+  useEffect(() => {
+    if (initialReqId) {
+      openCreateForm(initialReqId)
+    }
+  }, [initialReqId, openCreateForm])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [search, statusFilter, periodFilter, pageSize])
+
+  const reqOptions = useMemo(() => {
+    return requisitionChoices.map((r) => ({
+      value: String(r.id),
+      label: r.requisitionNo,
+      description: `${(r.from?.tags || []).join(" / ")} • ${(r.items || []).length} item(s)`,
+    }))
+  }, [requisitionChoices])
+
+  const catalogOptions = useMemo(() => {
+    return catalogItems.map((c) => ({
+      value: String(c.inventoryItemId),
+      label: c.name,
+      description: [c.itemGroup, c.itemCode, `On Hand: ${fromTag?.branchId ? c.sourceStockQty : c.totalStockQty} ${c.unitSymbol || c.unit}`]
+        .filter(Boolean)
+        .join(" • "),
+    }))
+  }, [catalogItems, fromTag])
+
+  const handleSelectItemOnRow = (rowIndex: number, invIdStr: string) => {
+    const cat = catalogItems.find((c) => String(c.inventoryItemId) === invIdStr)
+    if (!cat) return
+    setLines((prev) =>
+      prev.map((row, idx) =>
+        idx === rowIndex
+          ? {
+              ...row,
+              inventoryItemId: cat.inventoryItemId,
+              itemName: cat.name,
+              itemCode: cat.itemCode || null,
+              itemGroup: cat.itemGroup || null,
+              batchInfo: cat.itemCode || "",
+              unit: cat.unit || "Pieces",
+              unitSymbol: cat.unitSymbol || cat.unit || "Pcs",
+              onHandQty: fromTag?.branchId ? cat.sourceStockQty : cat.totalStockQty,
+              unitPrice: Number(cat.salesRate ?? cat.purchaseRate ?? 0),
+            }
+          : row
+      )
+    )
+  }
+
+  const handleSaveIssue = async (saveAsDraft: boolean) => {
+    if (!toTag || (!toTag.branchId && !toTag.orgId)) {
+      toast.error("Destination Organization / Branch (To) is required")
+      return
+    }
+    if (!saveAsDraft && !remarks.trim()) {
+      toast.error("Remarks is required")
+      return
+    }
+    const validLines = lines.filter((l) => l.itemName.trim() || Number(l.issueQty) > 0)
+    if (!validLines.length) {
+      toast.error("Please add at least one item to issue")
+      return
+    }
+    for (const l of validLines) {
+      if (!l.itemName.trim()) {
+        toast.error("Each row requires an item selection")
+        return
+      }
+      if (!saveAsDraft && Number(l.issueQty) <= 0) {
+        toast.error(`Enter Issue Qty > 0 for ${l.itemName}`)
+        return
+      }
+    }
+
+    try {
+      setSaving(true)
+      const res = await apiRequest<any>("/inventory/stock-issues", {
+        method: "POST",
+        body: JSON.stringify({
+          requisitionId: selectedReqId ? Number(selectedReqId) : null,
+          dateAd,
+          dateBs,
+          fromEntityType: fromTag.entityType,
+          fromOrgId: fromTag.orgId,
+          fromBranchId: fromTag.branchId,
+          toEntityType: toTag.entityType,
+          toOrgId: toTag.orgId,
+          toBranchId: toTag.branchId,
+          remarks: remarks.trim(),
+          saveAsDraft,
+          items: validLines.map((l) => ({
+            requisitionItemId: l.requisitionItemId,
+            inventoryItemId: l.inventoryItemId,
+            itemName: l.itemName,
+            itemCode: l.itemCode,
+            itemGroup: l.itemGroup,
+            batchInfo: l.batchInfo,
+            unit: l.unit || "Pieces",
+            unitSymbol: l.unitSymbol || l.unit || "Pcs",
+            onHandQty: l.onHandQty,
+            requestedQty: l.requestedQty,
+            issueQty: Number(l.issueQty || 0),
+            unitPrice: Number(l.unitPrice || 0),
+          })),
+        }),
+      })
+      toast.success(`Stock Issue ${res?.issueNo || ""} ${saveAsDraft ? "saved as draft" : "dispatched (InTransit)"}`)
+      setMode("list")
+      await loadIssues()
+      if (res?.id) {
+        const slip = await apiRequest<any>(`/inventory/stock-issues/${res.id}`).catch(() => null)
+        if (slip) setViewIssue(slip)
+      }
+    } catch (e: any) {
+      toast.error(e.message || "Failed to create stock issue")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handlePrint = () => {
+    if (!printRef.current) return
+    const w = window.open("", "_blank", "width=900,height=700")
+    if (!w) return
+    w.document.write(`
+      <html>
+        <head>
+          <title>${viewIssue?.issueNo || "Stock Issue"}</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 28px; color: #111827; }
+            .center { text-align: center; }
+            h1 { margin: 0; font-size: 20px; }
+            h2 { margin: 8px 0 18px; font-size: 14px; letter-spacing: 0.14em; }
+            .meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 18px; border-top: 1px solid #e5e7eb; padding-top: 12px; }
+            .meta table td { padding: 3px 8px 3px 0; }
+            table.items { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 12px; }
+            table.items th, table.items td { border: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; }
+            table.items th { background: #f8fafc; font-weight: 600; }
+            .right { text-align: right !important; }
+            .remarks { margin-top: 18px; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 12px; }
+          </style>
+        </head>
+        <body>${printRef.current.innerHTML}</body>
+      </html>
+    `)
+    w.document.close()
+    w.focus()
+    w.print()
+  }
+
+  const totalPages = Math.max(1, Math.ceil(issues.length / pageSize))
+  const safePage = Math.min(currentPage, totalPages)
+  const paginatedRows = useMemo(() => {
+    const start = (safePage - 1) * pageSize
+    return issues.slice(start, start + pageSize)
+  }, [issues, safePage, pageSize])
+
+  const getStatusBadge = (status: string) => {
+    if (status === "Received") return <Badge className="bg-emerald-600 text-white">{status}</Badge>
+    if (status === "InTransit") return <Badge className="bg-amber-500 text-white">{status}</Badge>
+    return <Badge variant="secondary">{status}</Badge>
+  }
+
+  return (
+    <DashboardLayout>
+      <div className="w-full space-y-5">
+        {mode === "list" ? (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
+              <div>
+                <div className="text-xs text-muted-foreground">Inventory Management</div>
+                <h1 className="text-2xl font-bold tracking-tight">Stock Out / Stock Issue</h1>
+              </div>
+              <Button size="sm" onClick={() => openCreateForm()} className="gap-1.5">
+                <Plus className="h-4 w-4" />
+                Create Stock Issue
+              </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[220px] max-w-md">
+                <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search issue no, requisition no, branch, item..."
+                  className="pl-9"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+              >
+                <option value="ALL">All Statuses</option>
+                <option value="InTransit">InTransit</option>
+                <option value="Received">Received</option>
+                <option value="Draft">Draft</option>
+              </select>
+              <select
+                value={periodFilter}
+                onChange={(e) => setPeriodFilter(e.target.value)}
+                className="h-9 rounded-md border border-input bg-background px-2.5 text-xs"
+              >
+                <option value="THIS_YEAR">This Year</option>
+                <option value="THIS_MONTH">This Month</option>
+                <option value="ALL">All Time</option>
+              </select>
+            </div>
+
+            <div className="bg-card border rounded-xl overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead>Invoice No</TableHead>
+                      <TableHead>Date (BS / AD)</TableHead>
+                      <TableHead>Requisition No</TableHead>
+                      <TableHead>From</TableHead>
+                      <TableHead>To</TableHead>
+                      <TableHead>Qty / Items</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Remarks</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="text-center py-12">
+                          <Loader2 className="h-7 w-7 animate-spin mx-auto text-primary" />
+                        </TableCell>
+                      </TableRow>
+                    ) : paginatedRows.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={9} className="text-center py-12 text-muted-foreground">
+                          No stock issues recorded yet.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      paginatedRows.map((row) => (
+                        <TableRow key={row.id} className="hover:bg-muted/30">
+                          <TableCell className="font-mono text-xs font-semibold text-primary">
+                            <button type="button" onClick={() => setViewIssue(row)} className="hover:underline">
+                              {row.issueNo}
+                            </button>
+                          </TableCell>
+                          <TableCell className="font-mono text-xs whitespace-nowrap">
+                            {row.dateBs} / {row.dateAd}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
+                            {row.requisitionNo || <span className="text-muted-foreground">Manual</span>}
+                          </TableCell>
+                          <TableCell className="text-xs">{(row.from?.tags || []).join(" / ")}</TableCell>
+                          <TableCell className="text-xs">{(row.to?.tags || []).join(" / ")}</TableCell>
+                          <TableCell className="text-xs font-semibold">
+                            {row.totalQty} ({(row.items || []).length} line{(row.items || []).length === 1 ? "" : "s"})
+                          </TableCell>
+                          <TableCell>{getStatusBadge(row.status)}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate">
+                            {row.remarks || "-"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button variant="outline" size="sm" onClick={() => setViewIssue(row)} className="gap-1.5">
+                              <Eye className="h-3.5 w-3.5" />
+                              View / Print
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t bg-muted/20">
+                <div className="text-xs text-muted-foreground">
+                  Showing {paginatedRows.length} of {issues.length} rows
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(1)} disabled={safePage <= 1}>
+                    <ChevronsLeft className="h-4 w-4" />
+                  </Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={safePage <= 1}>
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-xs font-medium px-2">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={safePage >= totalPages}>
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPage(totalPages)} disabled={safePage >= totalPages}>
+                    <ChevronsRight className="h-4 w-4" />
+                  </Button>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(Number(e.target.value))}
+                    className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                  >
+                    <option value={25}>Show 25</option>
+                    <option value={50}>Show 50</option>
+                    <option value={100}>Show 100</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="bg-card border rounded-xl shadow-sm p-5 space-y-5">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div className="flex items-center gap-3">
+                <Button variant="ghost" size="icon" onClick={() => setMode("list")}>
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+                <div>
+                  <div className="text-xs text-muted-foreground">Stock Issue</div>
+                  <h2 className="text-lg font-bold">Stock Issue - {issueNo}</h2>
+                </div>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setMode("list")}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Invoice Number</Label>
+                <Input value={issueNo} readOnly className="bg-muted/40 font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">
+                  Date <span className="text-rose-500">*</span>
+                </Label>
+                <DualDateInput
+                  dateAd={dateAd}
+                  dateBs={dateBs}
+                  onChange={({ dateAd: ad, dateBs: bs }) => {
+                    setDateAd(ad)
+                    setDateBs(bs)
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Stock Requisition Number (Optional)</Label>
+                <SearchableSelect
+                  options={reqOptions}
+                  value={selectedReqId}
+                  onValueChange={(val) => applySelectedRequisition(String(val || ""))}
+                  placeholder="Select Stock Requisition (optional)..."
+                  searchPlaceholder="Search requisition number..."
+                  clearable
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">
+                  From (Source Organization / Branch) <span className="text-rose-500">*</span>
+                </Label>
+                <FinTagSelector
+                  value={fromTag}
+                  onChange={async (next) => {
+                    setFromTag(next)
+                    await loadContextAndChoices(next.branchId || null).catch(() => {})
+                  }}
+                  branches={branches}
+                  companyName={companyInfo?.companyName}
+                  allowGlobalAdmin={true}
+                  globalAdminLabel="Head Office"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">
+                  To (Destination Organization / Branch) <span className="text-rose-500">*</span>
+                </Label>
+                <FinTagSelector
+                  value={toTag}
+                  onChange={(next) => setToTag(next)}
+                  branches={branches}
+                  companyName={companyInfo?.companyName}
+                  allowGlobalAdmin={false}
+                />
+              </div>
+            </div>
+
+            <div className="border rounded-lg overflow-visible">
+              <Table>
+                <TableHeader className="bg-muted/40">
+                  <TableRow>
+                    <TableHead className="w-[320px]">Name of Items</TableHead>
+                    <TableHead>Batch / Ref</TableHead>
+                    <TableHead className="w-[120px] text-right">On Hand</TableHead>
+                    <TableHead className="w-[120px] text-right">Req Qty</TableHead>
+                    <TableHead className="w-[140px] text-right">Issue Qty</TableHead>
+                    <TableHead className="w-[130px] text-right">Unit Price</TableHead>
+                    <TableHead className="w-[50px]"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {lines.map((row, idx) => (
+                    <TableRow key={row.key} className="align-top">
+                      <TableCell>
+                        <SearchableSelect
+                          options={catalogOptions}
+                          value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
+                          onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
+                          placeholder="Select item..."
+                          searchPlaceholder="Search item name or code..."
+                          clearable
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          value={row.batchInfo}
+                          onChange={(e) =>
+                            setLines((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, batchInfo: e.target.value } : r))
+                            )
+                          }
+                          placeholder="Batch / Bill Ref"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
+                          {row.onHandQty}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
+                          {row.requestedQty}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          min="0"
+                          value={row.issueQty || ""}
+                          onChange={(e) =>
+                            setLines((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, issueQty: Number(e.target.value) || 0 } : r))
+                            )
+                          }
+                          className="text-right font-mono"
+                        />
+                        {(row.unitSymbol || row.unit) && (
+                          <div className="text-[10px] text-muted-foreground text-right mt-0.5">
+                            {row.unitSymbol || row.unit}
+                          </div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={row.unitPrice || ""}
+                          onChange={(e) =>
+                            setLines((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, unitPrice: Number(e.target.value) || 0 } : r))
+                            )
+                          }
+                          className="text-right font-mono bg-muted/30"
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [makeEmptyIssueLine()]))
+                          }
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setLines((prev) => [...prev, makeEmptyIssueLine()])}
+              className="gap-1.5"
+            >
+              <Plus className="h-4 w-4" />
+              Add Field
+            </Button>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">
+                Remarks <span className="text-rose-500">*</span>
+              </Label>
+              <Textarea
+                rows={3}
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                placeholder="Enter remarks..."
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t">
+              <Button
+                type="button"
+                variant="link"
+                className="px-0 text-sky-600"
+                disabled={saving}
+                onClick={() => handleSaveIssue(true)}
+              >
+                Save Draft
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => setMode("list")} disabled={saving}>
+                  Cancel
+                </Button>
+                <Button type="button" onClick={() => handleSaveIssue(false)} disabled={saving}>
+                  {saving && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
+                  Save
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <Dialog open={!!viewIssue} onOpenChange={(open) => !open && setViewIssue(null)}>
+          <DialogContent className="sm:max-w-[820px]">
+            <DialogHeader>
+              <div className="flex items-center justify-between pr-6">
+                <DialogTitle>{viewIssue?.issueNo}</DialogTitle>
+                <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
+                  <Printer className="h-4 w-4" />
+                  Print
+                </Button>
+              </div>
+            </DialogHeader>
+            {viewIssue && (
+              <div ref={printRef} className="p-4 border rounded-lg bg-white text-slate-900 space-y-5">
+                <div className="center text-center">
+                  <h1 className="text-xl font-bold">{companyInfo?.companyName || "ISP Company"}</h1>
+                  {(companyInfo?.address || companyInfo?.phoneNumber) && (
+                    <div className="text-xs text-slate-500">
+                      {[companyInfo?.address, companyInfo?.phoneNumber ? `Ph: ${companyInfo.phoneNumber}` : ""].filter(Boolean).join(" | ")}
+                    </div>
+                  )}
+                  <h2 className="mt-3 text-xs font-bold tracking-[0.2em] uppercase">STOCK ISSUE</h2>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 text-xs border-t pt-3">
+                  <div className="space-y-1">
+                    <div><span className="font-semibold">Document No:</span> {viewIssue.issueNo}</div>
+                    <div><span className="font-semibold">Branch:</span> {viewIssue.from?.branchName || "-"}</div>
+                    <div><span className="font-semibold">Destination Branch:</span> {viewIssue.to?.branchName || "-"}</div>
+                    <div><span className="font-semibold">Fin Tag:</span> {[...(viewIssue.to?.tags || [])].join(", ") || "-"}</div>
+                  </div>
+                  <div className="space-y-1 text-right">
+                    <div><span className="font-semibold">Date (AD):</span> {viewIssue.dateAd}</div>
+                    <div><span className="font-semibold">Date (BS):</span> {viewIssue.dateBs}</div>
+                    <div><span className="font-semibold">Transfer Status:</span> {viewIssue.status}</div>
+                    {viewIssue.requisitionNo && (
+                      <div><span className="font-semibold">Requisition No:</span> {viewIssue.requisitionNo}</div>
+                    )}
+                  </div>
+                </div>
+
+                <table className="items w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50">
+                      <th className="border p-2 text-left">SN</th>
+                      <th className="border p-2 text-left">ITEM</th>
+                      <th className="border p-2 text-left">BATCH</th>
+                      <th className="border p-2 text-right">QTY</th>
+                      <th className="border p-2 text-left">UNIT</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(viewIssue.items || []).map((it: any, i: number) => (
+                      <tr key={it.id || i}>
+                        <td className="border p-2">{i + 1}</td>
+                        <td className="border p-2 text-sky-700 font-medium">{it.itemName}</td>
+                        <td className="border p-2 font-mono">{it.batchInfo || it.itemCode || "-"}</td>
+                        <td className="border p-2 text-right font-semibold">{it.issueQty}</td>
+                        <td className="border p-2">{it.unitSymbol || it.unit || "Pcs"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="remarks text-xs border-t pt-3">
+                  <span className="font-semibold">Remarks:</span> {viewIssue.remarks || "-"}
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+    </DashboardLayout>
+  )
+}
+
+export default function StockOutPage() {
+  return (
+    <Suspense
+      fallback={
+        <DashboardLayout>
+          <div className="flex justify-center py-16">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+          </div>
+        </DashboardLayout>
+      }
+    >
+      <StockOutContent />
+    </Suspense>
+  )
+}

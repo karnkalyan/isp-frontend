@@ -288,12 +288,15 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Inventory Management",
         icon: Package,
-        permission: ["nav_inventory_assign", "nav_inventory_add", "nav_inventory_bulk", "nav_inventory_import", "nav_inventory_lifecycle", "nav_inventory_vendors", "inventory_assigned"],
+        permission: ["nav_inventory_assign", "nav_inventory_add", "nav_inventory_bulk", "nav_inventory_import", "nav_inventory_requisition", "nav_inventory_stock_out", "nav_inventory_stock_receive", "nav_inventory_lifecycle", "nav_inventory_vendors", "inventory_assigned", "nav_finance_requests"],
         submenu: [
           { title: "Assign Inventory", href: "/inventory", permission: "nav_inventory_assign" },
           { title: "Add Inventory", href: "/inventory/add", permission: "nav_inventory_add" },
           { title: "Bulk Inventory", href: "/inventory/bulk", permission: "nav_inventory_bulk" },
           { title: "Import Inventory", href: "/inventory/import", permission: "nav_inventory_import" },
+          { title: "Stock Requisition", href: "/inventory/requisitions", permission: ["nav_inventory_requisition", "nav_finance_requests"] },
+          { title: "Stock Out", href: "/inventory/stock-out", permission: "nav_inventory_stock_out" },
+          { title: "Stock Receive", href: "/inventory/stock-receive", permission: "nav_inventory_stock_receive" },
           { title: "Device Lifecycle", href: "/inventory/lifecycle", permission: "nav_inventory_lifecycle" },
           { title: "Vendor", href: "/vendors", permission: "nav_inventory_vendors" },
         ],
@@ -357,14 +360,13 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Billing",
         icon: Receipt,
-        permission: ["nav_finance_invoices", "nav_finance_invoice_ranges", "nav_finance_recharge", "nav_finance_renewal", "nav_finance_requests"],
+        permission: ["nav_finance_invoices", "nav_finance_invoice_ranges", "nav_finance_recharge", "nav_finance_renewal"],
         submenu: [
           { title: "Invoices", href: "/finance/invoices", permission: "nav_finance_invoices" },
           { title: "Billing Invoices Report", href: "/reports/invoices", permission: ["nav_reports_invoices", "nav_reports"] },
           { title: "Invoice Ranges", href: "/finance/invoice-ranges", permission: "nav_finance_invoice_ranges" },
           { title: "Recharge", href: "/finance/recharge", permission: "nav_finance_recharge" },
           { title: "Renewal", href: "/finance/renew", permission: "nav_finance_renewal" },
-          { title: "Branch Requests", href: "/finance/requests", permission: "nav_finance_requests" },
         ],
       },
       {
