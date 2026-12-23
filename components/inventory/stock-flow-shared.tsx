@@ -273,16 +273,46 @@ export function DualDateInput({ dateAd, dateBs, onChange, compact = false, clear
 
   const displayBs = dateBs || (dateAd ? adToBsString(dateAd) : "")
   const displayAd = dateAd || (dateBs ? bsToAdString(dateBs) : "")
+  const secondaryLabel = mode === "BS" ? (displayAd ? `${displayAd} AD` : "") : (displayBs ? `${displayBs} BS` : "")
 
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-end gap-1.5">
-        <div className="inline-flex rounded-full border bg-muted p-0.5 text-[10px] font-semibold">
+    <div className="w-full">
+      <div className="flex items-center gap-1.5 w-full">
+        <div className="relative flex-1 min-w-0">
+          {mode === "BS" ? (
+            <NepaliDatePicker
+              value={displayBs}
+              onChange={(bs) => onChange({ dateBs: bs, dateAd: bsToAdString(bs) })}
+              placeholder="YYYY-MM-DD (BS)"
+              className="h-10 w-full text-sm pr-24"
+            />
+          ) : (
+            <div className="relative flex items-center w-full">
+              <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
+              <Input
+                type="date"
+                value={displayAd}
+                onChange={(e) => {
+                  const ad = e.target.value
+                  onChange({ dateAd: ad, dateBs: adToBsString(ad) })
+                }}
+                className="h-10 w-full pl-8 pr-2 text-sm"
+              />
+            </div>
+          )}
+          {mode === "BS" && secondaryLabel && !compact && (
+            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground font-mono">
+              {secondaryLabel}
+            </span>
+          )}
+        </div>
+
+        <div className="inline-flex shrink-0 h-10 items-center rounded-md border bg-muted p-0.5 text-[11px] font-semibold">
           <button
             type="button"
             onClick={() => setMode("BS")}
-            className={`px-2 py-0.5 rounded-full transition-colors ${
-              mode === "BS" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+            className={`h-8 px-2.5 rounded-sm transition-colors ${
+              mode === "BS" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             BS
@@ -290,58 +320,28 @@ export function DualDateInput({ dateAd, dateBs, onChange, compact = false, clear
           <button
             type="button"
             onClick={() => setMode("AD")}
-            className={`px-2 py-0.5 rounded-full transition-colors ${
-              mode === "AD" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+            className={`h-8 px-2.5 rounded-sm transition-colors ${
+              mode === "AD" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             AD
           </button>
         </div>
+
         {clearable && (displayAd || displayBs) && (
           <button
             type="button"
             onClick={() => onChange({ dateAd: "", dateBs: "" })}
-            className="text-muted-foreground hover:text-destructive"
+            className="shrink-0 p-1 text-muted-foreground hover:text-destructive"
             title="Clear date"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
-
-      {mode === "BS" ? (
-        <div className="relative">
-          <NepaliDatePicker
-            value={displayBs}
-            onChange={(bs) => onChange({ dateBs: bs, dateAd: bsToAdString(bs) })}
-            placeholder="YYYY-MM-DD (BS)"
-            className={compact ? "h-9 text-xs" : "h-10 text-sm"}
-          />
-          {displayAd && (
-            <div className="text-[10px] text-muted-foreground mt-0.5 text-right font-mono">
-              {displayAd} AD
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="relative">
-          <div className="relative flex items-center">
-            <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 pointer-events-none" />
-            <Input
-              type="date"
-              value={displayAd}
-              onChange={(e) => {
-                const ad = e.target.value
-                onChange({ dateAd: ad, dateBs: adToBsString(ad) })
-              }}
-              className={`pl-8 ${compact ? "h-9 text-xs" : "h-10 text-sm"}`}
-            />
-          </div>
-          {displayBs && (
-            <div className="text-[10px] text-muted-foreground mt-0.5 text-right font-mono">
-              {displayBs} BS
-            </div>
-          )}
+      {secondaryLabel && (compact || mode === "AD") && (
+        <div className="text-[10px] text-muted-foreground mt-1 font-mono leading-none">
+          {secondaryLabel}
         </div>
       )}
     </div>

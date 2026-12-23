@@ -141,6 +141,7 @@ export function SystemSettings() {
     showLicenseTab: true,
     isVpsVersion: true,
     syncFirstInvoiceToAccounting: "true",
+    inventoryCatalogAccountingOnly: "true",
     oltSnmpAutoSyncEnabled: "true",
     oltSnmpAutoSyncIntervalMinutes: "60",
     discountAllocationMode: "PROPORTIONAL_AMOUNT",
@@ -378,6 +379,7 @@ export function SystemSettings() {
             showLicenseTab: data.showLicenseTab !== 'false',
             isVpsVersion: data.isVpsVersion !== 'false',
             syncFirstInvoiceToAccounting: data.syncFirstInvoiceToAccounting !== undefined ? String(data.syncFirstInvoiceToAccounting) : 'true',
+            inventoryCatalogAccountingOnly: data.inventoryCatalogAccountingOnly !== undefined ? String(data.inventoryCatalogAccountingOnly) : 'true',
             oltSnmpAutoSyncEnabled: data.oltSnmpAutoSyncEnabled !== undefined ? String(data.oltSnmpAutoSyncEnabled) : 'true',
             oltSnmpAutoSyncIntervalMinutes: data.oltSnmpAutoSyncIntervalMinutes !== undefined ? String(data.oltSnmpAutoSyncIntervalMinutes) : '60',
             discountAllocationMode: data.discountAllocationMode ? String(data.discountAllocationMode) : 'PROPORTIONAL_AMOUNT',
@@ -1635,6 +1637,24 @@ export function SystemSettings() {
               <Switch
                 checked={String(settings.syncFirstInvoiceToAccounting) !== "false"}
                 onCheckedChange={(checked) => updateSetting("syncFirstInvoiceToAccounting", checked.toString())}
+              />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-indigo-50/50 dark:bg-indigo-950/20 border-indigo-200/60 dark:border-indigo-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-indigo-900 dark:text-indigo-300">Show Inventory Items From Accounting Only</Label>
+                  <span className="text-[10px] font-semibold bg-indigo-200/80 text-indigo-800 dark:bg-indigo-900 dark:text-indigo-200 px-1.5 py-0.5 rounded">
+                    {String(settings.inventoryCatalogAccountingOnly) === "false" ? "Accounting + Local" : "Accounting Only"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  If Yes (default), Name of Items selectors in Stock Requisition, Stock Out, and Add Inventory show only items synced from Accounting (Nepurix / Tshul). If No, both local created items and accounting items are shown.
+                </p>
+              </div>
+              <Switch
+                checked={String(settings.inventoryCatalogAccountingOnly) !== "false"}
+                onCheckedChange={(checked) => updateSetting("inventoryCatalogAccountingOnly", checked.toString())}
               />
             </div>
 

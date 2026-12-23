@@ -133,7 +133,7 @@ export default function StockRequisitionsPage() {
 
   // Form state
   const [reqNo, setReqNo] = useState("")
-  const [requestType, setRequestType] = useState<"STOCK" | "BALANCE_TOPUP">("STOCK")
+  const [requestType, setRequestType] = useState<"STOCK" | "BALANCE_TOPUP" | "MIXED">("STOCK")
   const [dateAd, setDateAd] = useState("")
   const [dateBs, setDateBs] = useState("")
   const [fromTag, setFromTag] = useState<FinTagSelection | null>(null)
@@ -255,7 +255,10 @@ export default function StockRequisitionsPage() {
       await loadContext(row.toBranchId || null)
       setEditingId(Number(row.id))
       setReqNo(row.requisitionNo)
-      setRequestType(row.requestType === "BALANCE_TOPUP" ? "BALANCE_TOPUP" : "STOCK")
+      const normalizedType = row.requestType === "BALANCE_TOPUP"
+        ? "BALANCE_TOPUP"
+        : (row.requestType === "MIXED" ? "MIXED" : "STOCK")
+      setRequestType(normalizedType)
       setDateAd(row.dateAd || todayAd)
       setDateBs(row.dateBs || todayBs)
       setFromTag({
@@ -269,18 +272,24 @@ export default function StockRequisitionsPage() {
         branchId: row.toBranchId ? Number(row.toBranchId) : null,
       })
       setRemarks(row.remarks || "")
-      if (row.requestType === "BALANCE_TOPUP") {
-        const first = row.items?.[0]
-        setBalanceAmount(String(first?.requestedQty || ""))
+      const rawItems = Array.isArray(row.items) ? row.items : []
+      const balItem = rawItems.find((it: any) => it.itemCode === "BAL-TOPUP" || it.itemGroup === "Balance Top Up")
+      const stockOnlyItems = rawItems.filter((it: any) => it.itemCode !== "BAL-TOPUP" && it.itemGroup !== "Balance Top Up")
+
+      if (balItem || normalizedType === "BALANCE_TOPUP") {
+        setBalanceAmount(String(balItem?.requestedQty || ""))
         setPaymentMethod(row.paymentMethod || "BANK_TRANSFER")
         setReferenceNumber(row.referenceNumber || "")
-        setBalanceReqAd(first?.requiredByAd || "")
-        setBalanceReqBs(first?.requiredByBs || "")
-        setBalanceUrgency(first?.urgency || "Standard")
+        setBalanceReqAd(balItem?.requiredByAd || "")
+        setBalanceReqBs(balItem?.requiredByBs || "")
+        setBalanceUrgency(balItem?.urgency || "Standard")
         setAutoCreditWallet(row.autoCreditWallet !== false)
-        setLines([makeEmptyLine()])
       } else {
-        const mapped = (row.items || []).map((it: any) => ({
+        setBalanceAmount("")
+      }
+
+      if (stockOnlyItems.length > 0) {
+        const mapped = stockOnlyItems.map((it: any) => ({
           key: `${it.id || Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           inventoryItemId: it.inventoryItemId ? Number(it.inventoryItemId) : null,
           itemName: it.itemName || "",
@@ -295,7 +304,9 @@ export default function StockRequisitionsPage() {
           requiredByBs: it.requiredByBs || "",
           urgency: (it.urgency as any) || "Standard",
         }))
-        setLines(mapped.length ? [...mapped, makeEmptyLine()] : [makeEmptyLine()])
+        setLines([...mapped, makeEmptyLine()])
+      } else {
+        setLines([makeEmptyLine()])
       }
       setMode("form")
     } catch (e: any) {
@@ -393,7 +404,7 @@ export default function StockRequisitionsPage() {
       }
     } else {
       const validLines = lines.filter((l) => l.itemName.trim() || Number(l.requestedQty) > 0)
-      if (!validLines.length) {
+      if (!validLines.length && requestType === "STOCK") {
         toast.error("Please select at least one inventory item")
         return
       }
@@ -406,6 +417,24 @@ export default function StockRequisitionsPage() {
           toast.error(`Enter a valid quantity for ${l.itemName}`)
           return
         }
+      }
+      if (requestType === "MIXED") {
+        const amt = Number(balanceAmount)
+        if (!amt || isNaN(amt) || amt <= 0) {
+          toast.error("Enter a valid Balance Top Up amount (or switch to Inventory Items only)")
+          return
+        }
+        if (!validLines.length) {
+          toast.error("Add at least one inventory item (or switch to Balance Top Up only)")
+          return
+        }
+        payload.balanceTopupAmount = amt
+        payload.paymentMethod = paymentMethod
+        payload.referenceNumber = referenceNumber.trim() || null
+        payload.balanceRequiredByAd = balanceReqAd || null
+        payload.balanceRequiredByBs = balanceReqBs || null
+        payload.balanceUrgency = balanceUrgency
+        payload.autoCreditWallet = autoCreditWallet
       }
       payload.items = validLines.map((l) => ({
         inventoryItemId: l.inventoryItemId,
@@ -577,6 +606,7 @@ export default function StockRequisitionsPage() {
                   <option value="ALL">All</option>
                   <option value="STOCK">Inventory Items</option>
                   <option value="BALANCE_TOPUP">Balance Top Up</option>
+                  <option value="MIXED">Items & Balance</option>
                 </select>
               </div>
 
@@ -775,7 +805,7 @@ export default function StockRequisitionsPage() {
                                 </>
                               )}
                               {!row.isLegacy &&
-                                row.requestType === "STOCK" &&
+                                ["STOCK", "MIXED"].includes(row.requestType) &&
                                 ["Requested", "Approved", "Partially Issued"].includes(row.status) && (
                                   <Button
                                     variant="ghost"
@@ -830,7 +860,7 @@ export default function StockRequisitionsPage() {
             </div>
           </>
         ) : (
-          <div className="bg-card border rounded-xl shadow-sm p-5 space-y-5">
+          <div className="bg-card border rounded-xl shadow-sm p-6 space-y-5">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-3">
                 <Button variant="ghost" size="icon" onClick={() => setMode("list")}>
@@ -846,13 +876,13 @@ export default function StockRequisitionsPage() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Invoice Number</Label>
-                <Input value={reqNo} readOnly className="bg-muted/40 font-mono" />
+                <Label className="text-xs font-semibold block h-5 leading-5">Invoice Number</Label>
+                <Input value={reqNo} readOnly className="h-10 bg-muted/40 font-mono" />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
+                <Label className="text-xs font-semibold block h-5 leading-5">
                   Date <span className="text-rose-500">*</span>
                 </Label>
                 <DualDateInput
@@ -865,33 +895,42 @@ export default function StockRequisitionsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Requisition Type</Label>
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <Label className="text-xs font-semibold block h-5 leading-5">Requisition Type</Label>
+                <div className="grid grid-cols-3 gap-1.5">
                   <Button
                     type="button"
                     variant={requestType === "STOCK" ? "default" : "outline"}
                     onClick={() => setRequestType("STOCK")}
-                    className="gap-1.5 h-10 text-xs"
+                    className="gap-1 h-10 px-2 text-xs"
                   >
-                    <Package className="h-4 w-4" />
-                    Inventory Items
+                    <Package className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Items</span>
                   </Button>
                   <Button
                     type="button"
                     variant={requestType === "BALANCE_TOPUP" ? "default" : "outline"}
                     onClick={() => setRequestType("BALANCE_TOPUP")}
-                    className="gap-1.5 h-10 text-xs"
+                    className="gap-1 h-10 px-2 text-xs"
                   >
-                    <Wallet className="h-4 w-4" />
-                    Balance Top Up
+                    <Wallet className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Balance</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={requestType === "MIXED" ? "default" : "outline"}
+                    onClick={() => setRequestType("MIXED")}
+                    className="gap-1 h-10 px-2 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">Both</span>
                   </Button>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
+                <Label className="text-xs font-semibold block h-5 leading-5">
                   From (Requester Organization / Branch) <span className="text-rose-500">*</span>
                 </Label>
                 <FinTagSelector
@@ -911,14 +950,30 @@ export default function StockRequisitionsPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
+                <Label className="text-xs font-semibold block h-5 leading-5">
                   To (Approver / Supplier Organization or Branch) <span className="text-rose-500">*</span>
                 </Label>
                 <FinTagSelector
                   value={toTag}
                   onChange={async (next) => {
                     setToTag(next)
-                    await loadContext(next.branchId || null).catch(() => {})
+                    const ctx = await loadContext(next.branchId || null).catch(() => null)
+                    const freshCatalog: CatalogItem[] = Array.isArray(ctx?.catalogItems) ? ctx.catalogItems : []
+                    if (freshCatalog.length > 0) {
+                      setLines((prev) =>
+                        prev.map((row) => {
+                          if (!row.itemName) return row
+                          const match = freshCatalog.find(
+                            (c) =>
+                              (row.itemCode && c.itemCode && c.itemCode === row.itemCode) ||
+                              c.name.toLowerCase() === row.itemName.toLowerCase()
+                          )
+                          return match
+                            ? { ...row, inStockQty: next.branchId ? match.sourceStockQty : match.totalStockQty }
+                            : row
+                        })
+                      )
+                    }
                   }}
                   branches={branches}
                   companyName={companyInfo?.companyName}
@@ -928,25 +983,193 @@ export default function StockRequisitionsPage() {
               </div>
             </div>
 
-            {requestType === "BALANCE_TOPUP" ? (
-              <div className="border rounded-lg overflow-hidden">
-                <Table>
+            {requestType !== "BALANCE_TOPUP" && (
+              <div className="space-y-3">
+                <div className="border rounded-lg overflow-x-auto">
+                  <Table className="min-w-[980px]">
+                    <TableHeader className="bg-muted/40">
+                      <TableRow>
+                        <TableHead className="w-[270px]">Name of Items</TableHead>
+                        <TableHead className="w-[180px]">Narration</TableHead>
+                        <TableHead className="w-[110px]">In Stock</TableHead>
+                        <TableHead className="w-[110px]">Qty</TableHead>
+                        <TableHead className="w-[240px]">Required By</TableHead>
+                        <TableHead className="w-[130px]">Urgency</TableHead>
+                        <TableHead className="w-[46px]"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {lines.map((row, idx) => (
+                        <TableRow key={row.key} className="align-top">
+                          <TableCell className="align-top py-3">
+                            <SearchableSelect
+                              options={catalogOptions}
+                              value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
+                              onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
+                              placeholder="Select an item..."
+                              searchPlaceholder="Search accounting item..."
+                              clearable
+                            />
+                            {(row.itemGroup || row.itemCode) && (
+                              <div className="mt-1 flex flex-wrap gap-1">
+                                {row.itemGroup && (
+                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                                    {row.itemGroup}
+                                  </Badge>
+                                )}
+                                {row.itemCode && (
+                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
+                                    {row.itemCode}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="align-top py-3">
+                            <Input
+                              value={row.narration}
+                              onChange={(e) =>
+                                setLines((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, narration: e.target.value } : r))
+                                )
+                              }
+                              placeholder="Note"
+                              className="h-10"
+                            />
+                          </TableCell>
+                          <TableCell className="align-top py-3">
+                            <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center text-xs font-semibold whitespace-nowrap">
+                              {row.itemName ? `${row.inStockQty} ${row.unitSymbol || row.unit || ""}` : "-"}
+                            </div>
+                          </TableCell>
+                          <TableCell className="align-top py-3">
+                            <Input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={row.requestedQty || ""}
+                              onChange={(e) =>
+                                setLines((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, requestedQty: Number(e.target.value) || 0 } : r))
+                                )
+                              }
+                              placeholder="0"
+                              className="h-10"
+                            />
+                            {(row.unitSymbol || row.unit) && (
+                              <div className="text-[10px] text-muted-foreground mt-1">
+                                {row.unitSymbol || row.unit}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="align-top py-3">
+                            <DualDateInput
+                              compact
+                              clearable
+                              dateAd={row.requiredByAd}
+                              dateBs={row.requiredByBs}
+                              onChange={({ dateAd: ad, dateBs: bs }) =>
+                                setLines((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, requiredByAd: ad, requiredByBs: bs } : r))
+                                )
+                              }
+                            />
+                          </TableCell>
+                          <TableCell className="align-top py-3">
+                            <select
+                              value={row.urgency}
+                              onChange={(e) => handleUrgencyChange(idx, e.target.value as any)}
+                              className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
+                            >
+                              <option value="">Select item</option>
+                              <option value="Urgent">Urgent</option>
+                              <option value="High">High</option>
+                              <option value="Standard">Standard</option>
+                            </select>
+                          </TableCell>
+                          <TableCell className="align-top py-3">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() =>
+                                setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [makeEmptyLine()]))
+                              }
+                              className="h-10 w-9 text-muted-foreground hover:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setLines((prev) => [...prev, makeEmptyLine()])}
+                    className="gap-1.5"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add Field
+                  </Button>
+                  {requestType === "STOCK" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setRequestType("MIXED")}
+                      className="gap-1.5"
+                    >
+                      <Wallet className="h-4 w-4" />
+                      Also Add Balance Top Up
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {(requestType === "BALANCE_TOPUP" || requestType === "MIXED") && (
+              <div className="border rounded-lg overflow-x-auto">
+                {requestType === "MIXED" && (
+                  <div className="flex items-center justify-between px-3 py-2 bg-muted/30 border-b">
+                    <span className="text-xs font-semibold flex items-center gap-1.5">
+                      <Wallet className="h-3.5 w-3.5 text-primary" />
+                      Balance Top Up
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 text-xs text-muted-foreground hover:text-destructive"
+                      onClick={() => {
+                        setBalanceAmount("")
+                        setRequestType("STOCK")
+                      }}
+                    >
+                      Remove Balance
+                    </Button>
+                  </div>
+                )}
+                <Table className="min-w-[900px]">
                   <TableHeader className="bg-muted/40">
                     <TableRow>
-                      <TableHead>Fixed Item</TableHead>
-                      <TableHead>Payment Method</TableHead>
-                      <TableHead>Reference No</TableHead>
-                      <TableHead>Amount (Qty)</TableHead>
-                      <TableHead>Required By</TableHead>
-                      <TableHead>Urgency</TableHead>
+                      <TableHead className="w-[180px]">Fixed Item</TableHead>
+                      <TableHead className="w-[160px]">Payment Method</TableHead>
+                      <TableHead className="w-[160px]">Reference No</TableHead>
+                      <TableHead className="w-[140px]">Amount (Qty)</TableHead>
+                      <TableHead className="w-[240px]">Required By</TableHead>
+                      <TableHead className="w-[130px]">Urgency</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    <TableRow>
-                      <TableCell>
-                        <Input value="Balance Top Up" readOnly className="bg-muted/40 font-semibold" />
+                    <TableRow className="align-top">
+                      <TableCell className="align-top py-3">
+                        <Input value="Balance Top Up" readOnly className="h-10 bg-muted/40 font-semibold" />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <select
                           value={paymentMethod}
                           onChange={(e) => setPaymentMethod(e.target.value)}
@@ -959,24 +1182,27 @@ export default function StockRequisitionsPage() {
                           <option value="CHEQUE">Cheque</option>
                         </select>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <Input
                           value={referenceNumber}
                           onChange={(e) => setReferenceNumber(e.target.value)}
                           placeholder="Receipt / Txn Ref"
+                          className="h-10"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <Input
                           type="number"
                           min="1"
+                          step="any"
                           value={balanceAmount}
                           onChange={(e) => setBalanceAmount(e.target.value)}
                           placeholder="50000"
+                          className="h-10"
                         />
-                        <div className="text-[10px] text-muted-foreground mt-0.5">NPR</div>
+                        <div className="text-[10px] text-muted-foreground mt-1">NPR</div>
                       </TableCell>
-                      <TableCell className="min-w-[190px]">
+                      <TableCell className="align-top py-3">
                         <DualDateInput
                           compact
                           clearable
@@ -988,7 +1214,7 @@ export default function StockRequisitionsPage() {
                           }}
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <select
                           value={balanceUrgency}
                           onChange={(e) => setBalanceUrgency(e.target.value as any)}
@@ -1014,136 +1240,6 @@ export default function StockRequisitionsPage() {
                     Automatically transfer wallet balance upon approval
                   </label>
                 </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <div className="border rounded-lg overflow-visible">
-                  <Table>
-                    <TableHeader className="bg-muted/40">
-                      <TableRow>
-                        <TableHead className="w-[290px]">Name of Items</TableHead>
-                        <TableHead>Narration</TableHead>
-                        <TableHead className="w-[120px]">In Stock</TableHead>
-                        <TableHead className="w-[120px]">Qty</TableHead>
-                        <TableHead className="w-[200px]">Required By</TableHead>
-                        <TableHead className="w-[140px]">Urgency</TableHead>
-                        <TableHead className="w-[50px]"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {lines.map((row, idx) => (
-                        <TableRow key={row.key} className="align-top">
-                          <TableCell>
-                            <SearchableSelect
-                              options={catalogOptions}
-                              value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
-                              onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
-                              placeholder="Select an item..."
-                              searchPlaceholder="Search item name, code, group..."
-                              clearable
-                            />
-                            {(row.itemGroup || row.itemCode) && (
-                              <div className="mt-1 flex flex-wrap gap-1">
-                                {row.itemGroup && (
-                                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">
-                                    {row.itemGroup}
-                                  </Badge>
-                                )}
-                                {row.itemCode && (
-                                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
-                                    {row.itemCode}
-                                  </Badge>
-                                )}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              value={row.narration}
-                              onChange={(e) =>
-                                setLines((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, narration: e.target.value } : r))
-                                )
-                              }
-                              placeholder="Note"
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center text-xs font-semibold">
-                              {row.itemName ? `${row.inStockQty} ${row.unitSymbol || row.unit || ""}` : "-"}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              min="0"
-                              step="any"
-                              value={row.requestedQty || ""}
-                              onChange={(e) =>
-                                setLines((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, requestedQty: Number(e.target.value) || 0 } : r))
-                                )
-                              }
-                              placeholder="0"
-                            />
-                            {(row.unitSymbol || row.unit) && (
-                              <div className="text-[10px] text-muted-foreground mt-0.5">
-                                {row.unitSymbol || row.unit}
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <DualDateInput
-                              compact
-                              clearable
-                              dateAd={row.requiredByAd}
-                              dateBs={row.requiredByBs}
-                              onChange={({ dateAd: ad, dateBs: bs }) =>
-                                setLines((prev) =>
-                                  prev.map((r, i) => (i === idx ? { ...r, requiredByAd: ad, requiredByBs: bs } : r))
-                                )
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <select
-                              value={row.urgency}
-                              onChange={(e) => handleUrgencyChange(idx, e.target.value as any)}
-                              className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
-                            >
-                              <option value="">Select item</option>
-                              <option value="Urgent">Urgent</option>
-                              <option value="High">High</option>
-                              <option value="Standard">Standard</option>
-                            </select>
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              onClick={() =>
-                                setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [makeEmptyLine()]))
-                              }
-                              className="text-muted-foreground hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setLines((prev) => [...prev, makeEmptyLine()])}
-                  className="gap-1.5"
-                >
-                  <Plus className="h-4 w-4" />
-                  Add Field
-                </Button>
               </div>
             )}
 
@@ -1199,7 +1295,7 @@ export default function StockRequisitionsPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-3 py-2">
-              {actionDialog.action === "APPROVED" && actionDialog.item?.requestType === "BALANCE_TOPUP" && (
+              {actionDialog.action === "APPROVED" && ["BALANCE_TOPUP", "MIXED"].includes(actionDialog.item?.requestType) && (
                 <div className="flex items-center gap-2 rounded-lg border bg-emerald-50 dark:bg-emerald-950/30 p-3 text-xs">
                   <input
                     id="action-auto-credit"

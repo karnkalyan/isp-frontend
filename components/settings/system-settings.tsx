@@ -27,7 +27,8 @@ export function SystemSettings() {
     allowDuplicateLeadEmail: "false",
     autoGenerateRadius: "false",
     autoGenerateCustomerLogin: "false",
-    radiusNasMode: "decentralized"
+    radiusNasMode: "decentralized",
+    inventoryCatalogAccountingOnly: "true"
   })
 
   useEffect(() => {
@@ -233,6 +234,17 @@ export function SystemSettings() {
             <Switch 
               checked={settings.allowDuplicateLeadPhone === "true"} 
               onCheckedChange={checked => handleChange("allowDuplicateLeadPhone", checked.toString())} 
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="space-y-0.5">
+              <Label className="text-base">Show Inventory Items From Accounting Only</Label>
+              <p className="text-sm text-muted-foreground">Only list items synced from Accounting (default) instead of local + accounting items</p>
+            </div>
+            <Switch 
+              checked={settings.inventoryCatalogAccountingOnly !== "false"} 
+              onCheckedChange={checked => handleChange("inventoryCatalogAccountingOnly", checked.toString())} 
             />
           </div>
 

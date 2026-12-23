@@ -153,7 +153,7 @@ function StockOutContent() {
       reqList.filter(
         (r: any) =>
           !r.isLegacy &&
-          r.requestType === "STOCK" &&
+          ["STOCK", "MIXED"].includes(r.requestType) &&
           ["Requested", "Approved", "Partially Issued"].includes(r.status)
       )
     )
@@ -183,7 +183,7 @@ function StockOutContent() {
       return
     }
     try {
-      const detail = await apiRequest<any>(`/inventory/requisitions/${reqIdStr}`)
+      const detail = await apiRequest<any>(`/inventory/requisitions/${reqIdStr}?forIssue=true`)
       // When issuing from a requisition: From = Requisition To (supplier), To = Requisition From (requester)
       setFromTag({
         entityType: detail.toEntityType || "HEAD_OFFICE",
@@ -557,7 +557,7 @@ function StockOutContent() {
             </div>
           </>
         ) : (
-          <div className="bg-card border rounded-xl shadow-sm p-5 space-y-5">
+          <div className="bg-card border rounded-xl shadow-sm p-6 space-y-5">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-3">
                 <Button variant="ghost" size="icon" onClick={() => setMode("list")}>
@@ -573,13 +573,13 @@ function StockOutContent() {
               </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Invoice Number</Label>
-                <Input value={issueNo} readOnly className="bg-muted/40 font-mono" />
+                <Label className="text-xs font-semibold block h-5 leading-5">Invoice Number</Label>
+                <Input value={issueNo} readOnly className="h-10 bg-muted/40 font-mono" />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
+                <Label className="text-xs font-semibold block h-5 leading-5">
                   Date <span className="text-rose-500">*</span>
                 </Label>
                 <DualDateInput
@@ -592,7 +592,7 @@ function StockOutContent() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">Stock Requisition Number (Optional)</Label>
+                <Label className="text-xs font-semibold block h-5 leading-5">Stock Requisition Number (Optional)</Label>
                 <SearchableSelect
                   options={reqOptions}
                   value={selectedReqId}
@@ -604,9 +604,9 @@ function StockOutContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
+                <Label className="text-xs font-semibold block h-5 leading-5">
                   From (Source Organization / Branch) <span className="text-rose-500">*</span>
                 </Label>
                 <FinTagSelector
@@ -623,7 +623,7 @@ function StockOutContent() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-semibold">
+                <Label className="text-xs font-semibold block h-5 leading-5">
                   To (Destination Organization / Branch) <span className="text-rose-500">*</span>
                 </Label>
                 <FinTagSelector
@@ -636,33 +636,33 @@ function StockOutContent() {
               </div>
             </div>
 
-            <div className="border rounded-lg overflow-visible">
-              <Table>
+            <div className="border rounded-lg overflow-x-auto">
+              <Table className="min-w-[920px]">
                 <TableHeader className="bg-muted/40">
                   <TableRow>
-                    <TableHead className="w-[320px]">Name of Items</TableHead>
-                    <TableHead>Batch / Ref</TableHead>
-                    <TableHead className="w-[120px] text-right">On Hand</TableHead>
-                    <TableHead className="w-[120px] text-right">Req Qty</TableHead>
-                    <TableHead className="w-[140px] text-right">Issue Qty</TableHead>
-                    <TableHead className="w-[130px] text-right">Unit Price</TableHead>
-                    <TableHead className="w-[50px]"></TableHead>
+                    <TableHead className="w-[300px]">Name of Items</TableHead>
+                    <TableHead className="w-[160px]">Batch / Ref</TableHead>
+                    <TableHead className="w-[110px] text-right">On Hand</TableHead>
+                    <TableHead className="w-[110px] text-right">Req Qty</TableHead>
+                    <TableHead className="w-[130px] text-right">Issue Qty</TableHead>
+                    <TableHead className="w-[120px] text-right">Unit Price</TableHead>
+                    <TableHead className="w-[46px]"></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {lines.map((row, idx) => (
                     <TableRow key={row.key} className="align-top">
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <SearchableSelect
                           options={catalogOptions}
                           value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
                           onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
                           placeholder="Select item..."
-                          searchPlaceholder="Search item name or code..."
+                          searchPlaceholder="Search accounting item..."
                           clearable
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <Input
                           value={row.batchInfo}
                           onChange={(e) =>
@@ -671,37 +671,39 @@ function StockOutContent() {
                             )
                           }
                           placeholder="Batch / Bill Ref"
+                          className="h-10"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
                           {row.onHandQty}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
                           {row.requestedQty}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <Input
                           type="number"
                           min="0"
+                          step="any"
                           value={row.issueQty || ""}
                           onChange={(e) =>
                             setLines((prev) =>
                               prev.map((r, i) => (i === idx ? { ...r, issueQty: Number(e.target.value) || 0 } : r))
                             )
                           }
-                          className="text-right font-mono"
+                          className="h-10 text-right font-mono"
                         />
                         {(row.unitSymbol || row.unit) && (
-                          <div className="text-[10px] text-muted-foreground text-right mt-0.5">
+                          <div className="text-[10px] text-muted-foreground text-right mt-1">
                             {row.unitSymbol || row.unit}
                           </div>
                         )}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <Input
                           type="number"
                           min="0"
@@ -712,10 +714,10 @@ function StockOutContent() {
                               prev.map((r, i) => (i === idx ? { ...r, unitPrice: Number(e.target.value) || 0 } : r))
                             )
                           }
-                          className="text-right font-mono bg-muted/30"
+                          className="h-10 text-right font-mono bg-muted/30"
                         />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="align-top py-3">
                         <Button
                           type="button"
                           variant="ghost"
@@ -723,7 +725,7 @@ function StockOutContent() {
                           onClick={() =>
                             setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [makeEmptyIssueLine()]))
                           }
-                          className="text-muted-foreground hover:text-destructive"
+                          className="h-10 w-9 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
