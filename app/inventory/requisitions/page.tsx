@@ -1077,6 +1077,7 @@ export default function StockRequisitionsPage() {
                             <Input
                               type="number"
                               min="0"
+                              step="any"
                               value={row.requestedQty || ""}
                               onChange={(e) =>
                                 setLines((prev) =>
