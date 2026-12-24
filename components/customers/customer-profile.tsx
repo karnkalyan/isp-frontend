@@ -2856,10 +2856,14 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
       }
 
       const vlanIdStr = hwProvisionDetails.selectedVlanIds.join(',')
-      let newOltPort = hwProvisionDetails.oltPort || null
+      let newOltPort = hwProvisionDetails.oltPort?.trim() || null
       if (hwProvisionDetails.useSplitter && hwProvisionDetails.splitterId) {
         const path = getSplitterPath(hwProvisionDetails.splitterId)
-        newOltPort = resolveSplitterBoardPort(path) || hwProvisionDetails.oltPort || null
+        newOltPort = resolveSplitterBoardPort(path) || newOltPort
+      } else if (newOltPort && !/^\d+\/\d+(?:\/\d+)?$/.test(newOltPort)) {
+        toast.error("Invalid OLT Port format. Use frame/slot/port (e.g. 0/0/2)")
+        setHwProvisionLoading(false)
+        return
       }
 
       await apiRequest(`/customer/${customer.id}`, {
@@ -7055,7 +7059,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                       <div>Model:</div><div className="font-medium">{olt.model}</div>
                       <div>IP Address:</div><div className="font-mono">{olt.ipAddress}</div>
                       <div>Vendor:</div><div>{olt.vendor}</div>
-                      <div>Ports:</div><div>{olt.usedPorts}/{olt.totalPorts} used</div>
+                      <div>Ports:</div><div>{olt.totalPorts > 0 ? Math.min(olt.usedPorts || 0, olt.totalPorts) : (olt.usedPorts || 0)}/{olt.totalPorts || 0} used</div>
                       {serviceDetail.oltPort && (
                         <>
                           <div>OLT Port:</div><div>{serviceDetail.oltPort}</div>
