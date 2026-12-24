@@ -406,7 +406,7 @@ export default function SuperAdminDynamicReportsBuilderPage() {
             <div className="text-sm font-semibold">Saved Custom Report Templates ({templates.length})</div>
             <Link href="/reports/custom">
               <Button type="button" variant="ghost" size="sm" className="text-xs">
-                Open End-User Custom Reports Page &rarr;
+                Open Super Admin Custom Reports &rarr;
               </Button>
             </Link>
           </div>
@@ -489,7 +489,7 @@ export default function SuperAdminDynamicReportsBuilderPage() {
             </label>
             <label className="flex items-center gap-2 text-xs font-medium">
               <Switch checked={isVisibleToIsp} onCheckedChange={setIsVisibleToIsp} />
-              Visible on ISP Custom Reports Page (`/reports/custom`)
+              Visible in Super Admin Custom Reports (`/reports/custom`)
             </label>
           </div>
         </CardContainer>

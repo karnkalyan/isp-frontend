@@ -192,10 +192,10 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading || !mounted) return;
 
-    if (pathname?.startsWith("/super-admin") && !isPlatformSuperAdmin) {
+    if ((pathname?.startsWith("/super-admin") || pathname?.startsWith("/reports/custom")) && !isPlatformSuperAdmin) {
       const fallbackPath = resolveDefaultLandingPath(hasPermission, normalizedRole);
       setIsAuthorized(false);
-      toast.error("Access Denied: Platform Setup is restricted to Software Team Super Admin.");
+      toast.error("Access Denied: This section is strictly restricted to Software Team Super Admin.");
       if (fallbackPath && fallbackPath !== pathname) {
         router.replace(fallbackPath);
       }

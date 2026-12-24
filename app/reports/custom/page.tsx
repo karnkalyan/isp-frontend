@@ -30,6 +30,7 @@ import {
   Loader2,
   Play,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
 } from "lucide-react"
 
@@ -42,7 +43,7 @@ type TemplateItem = {
 }
 
 export default function CustomDynamicReportsPage() {
-  const { isPlatformSuperAdmin, hasPermission } = useAuth()
+  const { isPlatformSuperAdmin, hasPermission, loading: authLoading } = useAuth()
   const { isPageItemPermitted, getPageOverride } = usePlatformCustomization()
   const override = getPageOverride("/reports/custom")
 
@@ -75,6 +76,7 @@ export default function CustomDynamicReportsPage() {
   } | null>(null)
 
   const loadTemplates = useCallback(async () => {
+    if (!isPlatformSuperAdmin) return
     setLoadingTemplates(true)
     try {
       const res = await apiRequest<{ success: boolean; data: TemplateItem[] }>("/custom-reports/templates")
@@ -88,11 +90,13 @@ export default function CustomDynamicReportsPage() {
     } finally {
       setLoadingTemplates(false)
     }
-  }, [selectedId])
+  }, [selectedId, isPlatformSuperAdmin])
 
   useEffect(() => {
-    loadTemplates()
-  }, [loadTemplates])
+    if (!authLoading && isPlatformSuperAdmin) {
+      loadTemplates()
+    }
+  }, [authLoading, isPlatformSuperAdmin, loadTemplates])
 
   const runSelectedReport = useCallback(
     async (tplId?: string) => {
@@ -158,6 +162,31 @@ export default function CustomDynamicReportsPage() {
     } finally {
       setExporting(null)
     }
+  }
+
+  if (authLoading) {
+    return (
+      <DashboardLayout>
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-primary" />
+          <span className="text-sm text-muted-foreground">Loading...</span>
+        </div>
+      </DashboardLayout>
+    )
+  }
+
+  if (!isPlatformSuperAdmin) {
+    return (
+      <DashboardLayout>
+        <CardContainer className="mx-auto mt-10 max-w-lg p-8 text-center">
+          <ShieldAlert className="mx-auto mb-3 h-10 w-10 text-destructive" />
+          <h2 className="text-lg font-semibold">Super Admin Access Only</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Dynamic Custom Reports are strictly restricted to Software Team Super Admin.
+          </p>
+        </CardContainer>
+      </DashboardLayout>
+    )
   }
 
   return (

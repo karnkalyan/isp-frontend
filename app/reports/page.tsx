@@ -239,7 +239,7 @@ export default function ReportsPage() {
               icon: <BarChart3 className="h-4 w-4" />,
               variant: "outline" as const,
             }] : []),
-            ...(!isSubmenuHidden("/reports/custom") ? [{
+            ...(isPlatformSuperAdmin ? [{
               label: "Dynamic Custom Reports",
               href: "/reports/custom",
               icon: <BarChart3 className="h-4 w-4" />,
