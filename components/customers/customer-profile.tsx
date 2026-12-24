@@ -7059,7 +7059,12 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                       <div>Model:</div><div className="font-medium">{olt.model}</div>
                       <div>IP Address:</div><div className="font-mono">{olt.ipAddress}</div>
                       <div>Vendor:</div><div>{olt.vendor}</div>
-                      <div>Ports:</div><div>{olt.totalPorts > 0 ? Math.min(olt.usedPorts || 0, olt.totalPorts) : (olt.usedPorts || 0)}/{olt.totalPorts || 0} used</div>
+                      <div>PON Ports:</div><div>{olt.totalPorts > 0 ? Math.min(olt.usedPorts || 0, olt.totalPorts) : (olt.usedPorts || 0)}/{olt.totalPorts || 0} used</div>
+                      {Number(olt.totalSubscribers || 0) > 0 && (
+                        <>
+                          <div>ONTs:</div><div>{olt.activeSubscribers || 0} online / {olt.totalSubscribers} total</div>
+                        </>
+                      )}
                       {serviceDetail.oltPort && (
                         <>
                           <div>OLT Port:</div><div>{serviceDetail.oltPort}</div>
