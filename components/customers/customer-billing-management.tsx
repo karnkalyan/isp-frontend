@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { 
     Calendar, 
     Plus, 
@@ -52,6 +53,8 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     const [extendToDate, setExtendToDate] = useState("")
     const [extendType, setExtendType] = useState<"grace" | "special_grace" | "compensation" | "admin_extension" | "admin_set_expiry">("grace")
     const [setExpiryMode, setSetExpiryMode] = useState<"non_deductible" | "deductible">("non_deductible")
+    const [showPauseDialog, setShowPauseDialog] = useState(false)
+    const [pauseComment, setPauseComment] = useState("")
     const [configuredGraceDays, setConfiguredGraceDays] = useState(3)
     const [specialGraceMaxDays, setSpecialGraceMaxDays] = useState(10)
     const [graceAllowedBeforeExpiryDays, setGraceAllowedBeforeExpiryDays] = useState(0)
@@ -168,17 +171,48 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
     }
 
     const handlePauseToggle = async () => {
+        if (!latestSub?.isPaused) {
+            setPauseComment("")
+            setShowPauseDialog(true)
+            return
+        }
         setLoading(true)
         try {
-            const action = latestSub?.isPaused ? 'play' : 'pause'
             await apiRequest("/billing/pause-play", {
                 method: "POST",
                 body: JSON.stringify({
                     customerId: customer.id,
-                    action
+                    action: 'play'
                 })
             })
-            toast({ title: "Success", description: `Subscription ${action === 'play' ? 'resumed' : 'paused'} successfully` })
+            toast({ title: "Success", description: "Subscription resumed successfully" })
+            await refreshCustomer()
+        } catch (error: any) {
+            toast({ title: "Error", description: error.message, variant: "destructive" })
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const handleConfirmPause = async () => {
+        const trimmedComment = pauseComment.trim()
+        if (!trimmedComment) {
+            toast({ title: "Required", description: "Please enter a comment before pausing service", variant: "destructive" })
+            return
+        }
+        setLoading(true)
+        try {
+            await apiRequest("/billing/pause-play", {
+                method: "POST",
+                body: JSON.stringify({
+                    customerId: customer.id,
+                    action: 'pause',
+                    comment: trimmedComment
+                })
+            })
+            setShowPauseDialog(false)
+            setPauseComment("")
+            toast({ title: "Success", description: "Subscription paused successfully" })
             await refreshCustomer()
         } catch (error: any) {
             toast({ title: "Error", description: error.message, variant: "destructive" })
@@ -222,6 +256,19 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                                         {!latestSub ? "NOT SET" : (latestSub.isTrial ? "TRIAL" : "PREPAID")}
                                     </Badge>
                                 </div>
+                                {latestSub?.isPaused && (latestSub.pauseReason || latestSub.pauseDate) && (
+                                    <div className="mt-2 text-xs rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2.5 py-1.5 text-amber-900 dark:text-amber-200 space-y-0.5">
+                                        {latestSub.pauseReason && (
+                                            <div>
+                                                <span className="font-semibold">Pause Comment:</span> {latestSub.pauseReason}
+                                            </div>
+                                        )}
+                                        <div className="text-[11px] text-amber-700 dark:text-amber-300">
+                                            {latestSub.pauseDate ? `Paused on ${new Date(latestSub.pauseDate).toLocaleString()}` : ""}
+                                            {latestSub.pausedByName ? `${latestSub.pauseDate ? " · " : ""}By ${latestSub.pausedByName}` : ""}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
                         {latestSub && (
@@ -237,6 +284,33 @@ export function CustomerBillingManagement({ customer, refreshCustomer, controlsO
                         </Button>
                         )}
                     </div>
+
+                    <Dialog open={showPauseDialog} onOpenChange={(open) => { setShowPauseDialog(open); if (!open) setPauseComment(""); }}>
+                        <DialogContent>
+                            <DialogHeader>
+                                <DialogTitle>Pause Service</DialogTitle>
+                                <DialogDescription>
+                                    Please enter a mandatory comment/reason for pausing this customer&apos;s subscription. It will be saved and displayed on their profile.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <div className="space-y-3 py-2">
+                                <Label htmlFor="pause-comment">Pause Comment <span className="text-red-500">*</span></Label>
+                                <Textarea
+                                    id="pause-comment"
+                                    value={pauseComment}
+                                    onChange={(e) => setPauseComment(e.target.value)}
+                                    placeholder="e.g., Customer requested temporary vacation hold / relocation..."
+                                    rows={3}
+                                />
+                            </div>
+                            <DialogFooter>
+                                <Button variant="outline" onClick={() => setShowPauseDialog(false)} disabled={loading}>Cancel</Button>
+                                <Button onClick={handleConfirmPause} disabled={loading || !pauseComment.trim()} className="bg-amber-600 hover:bg-amber-700 text-white">
+                                    {loading ? "Pausing..." : "Confirm Pause"}
+                                </Button>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 h-full">
                         <Dialog open={showExtendDialog} onOpenChange={setShowExtendDialog}>

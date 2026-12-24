@@ -376,6 +376,8 @@ interface Customer {
     isInvoicing: boolean
     isPaused?: boolean
     pauseDate?: string | null
+    pauseReason?: string | null
+    pausedByName?: string | null
     extensionCount?: number
     graceDaysBalance?: number
     compensationDays?: number
@@ -6805,6 +6807,17 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                         <span className="text-muted-foreground">Current Status:</span>
                         <Badge className={latestSubscription.isPaused ? "bg-amber-600 text-white" : "bg-green-600 text-white"}>{latestSubscription.isPaused ? "PAUSED" : latestSubscription.isTrial ? "TRIAL" : "ACTIVE"}</Badge>
                       </div>
+                      {latestSubscription.isPaused && latestSubscription.pauseReason && (
+                        <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-amber-800 dark:text-amber-200">Pause Comment:</span>
+                            {latestSubscription.pausedByName && (
+                              <span className="text-[11px] text-amber-700 dark:text-amber-300">By {latestSubscription.pausedByName}</span>
+                            )}
+                          </div>
+                          <span className="text-amber-950 dark:text-amber-100 break-words">{latestSubscription.pauseReason}</span>
+                        </div>
+                      )}
                       <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                         <span className="text-muted-foreground">Plan Start:</span>
                         <span className="font-medium">{formatDate(latestSubscription.planStart)}</span>
