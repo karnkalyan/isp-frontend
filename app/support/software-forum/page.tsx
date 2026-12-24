@@ -299,6 +299,16 @@ export default function SoftwareSupportForumPage() {
           title="Software Support Forum"
           description="Submit, track, and collaborate on software issues, bugs, and feature requests."
           actions={[
+            ...(isPlatformSuperAdmin
+              ? [
+                  {
+                    label: "Super Admin Dashboard",
+                    href: "/super-admin/software-support",
+                    variant: "outline" as const,
+                    icon: <LayoutDashboard className="mr-2 h-4 w-4" />,
+                  },
+                ]
+              : []),
             ...(canCreate
               ? [
                   {

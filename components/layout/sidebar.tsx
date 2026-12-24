@@ -591,6 +591,11 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
         category: "Software Team",
         items: [
           {
+            title: "Support Dashboard",
+            icon: MessageSquare,
+            href: "/super-admin/software-support",
+          },
+          {
             title: "Platform Setup",
             icon: Crown,
             href: "/super-admin/customization",
