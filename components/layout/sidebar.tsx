@@ -29,6 +29,7 @@ import {
   Building,
   RefreshCw,
   Globe,
+  Mail,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -592,6 +593,11 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
             title: "Platform Setup",
             icon: Crown,
             href: "/super-admin/customization",
+          },
+          {
+            title: "Support Email Setup",
+            icon: Mail,
+            href: "/super-admin/software-email",
           },
         ],
       })
