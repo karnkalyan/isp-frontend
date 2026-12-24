@@ -40,6 +40,7 @@ import {
   Layers,
   Lightbulb,
   Loader2,
+  Lock,
   Mail,
   Plus,
   Repeat,
@@ -173,6 +174,13 @@ const STATUS_OPTIONS = [
   { value: "CLOSED", label: "Closed" },
 ]
 
+const ALLOWED_STATUS_TRANSITIONS: Record<string, string[]> = {
+  OPENED: ["ON_PROGRESS", "REVIEW", "CLOSED"],
+  ON_PROGRESS: ["REVIEW", "CLOSED"],
+  REVIEW: ["ON_PROGRESS", "CLOSED"],
+  CLOSED: [],
+}
+
 function formatDateTime(val?: string | null) {
   if (!val) return "—"
   const d = new Date(val)
@@ -259,6 +267,15 @@ export default function SoftwareIssueDetailPage() {
 
   const handleStatusChange = async (newStatus: string) => {
     if (!issue || issue.status === newStatus) return
+    if (issue.status === "CLOSED") {
+      toast.error("Closed tickets are locked and cannot be reopened.")
+      return
+    }
+    const allowed = ALLOWED_STATUS_TRANSITIONS[issue.status] || []
+    if (!allowed.includes(newStatus)) {
+      toast.error(`Cannot move ticket from ${STATUS_META[issue.status]?.label || issue.status} to ${STATUS_META[newStatus]?.label || newStatus}.`)
+      return
+    }
     setUpdatingStatus(true)
     try {
       await apiRequest(`/software-support/${issue.id}/status`, {
@@ -394,7 +411,12 @@ export default function SoftwareIssueDetailPage() {
               )}
             </div>
 
-            {canUpdateStatus && (
+            {issue.status === "CLOSED" ? (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+                <Lock className="h-3.5 w-3.5" />
+                Ticket Closed & Locked — Status cannot be reopened or moved backward.
+              </div>
+            ) : canUpdateStatus ? (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <Input
                   value={statusNote}
@@ -415,17 +437,21 @@ export default function SoftwareIssueDetailPage() {
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
                     <SelectContent>
-                      {STATUS_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
+                      {STATUS_OPTIONS.map((opt) => {
+                        const allowed = ALLOWED_STATUS_TRANSITIONS[issue.status] || []
+                        const isDisabled = opt.value !== issue.status && !allowed.includes(opt.value)
+                        return (
+                          <SelectItem key={opt.value} value={opt.value} disabled={isDisabled}>
+                            {opt.label}
+                          </SelectItem>
+                        )
+                      })}
                     </SelectContent>
                   </Select>
                   {updatingStatus && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
                 </div>
               </div>
-            )}
+            ) : null}
           </div>
         </CardContainer>
 
@@ -682,7 +708,19 @@ export default function SoftwareIssueDetailPage() {
               )}
             </div>
 
-            {canReply && (
+            {issue.status === "CLOSED" ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed bg-muted/20 p-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-2 font-medium text-foreground">
+                  <Lock className="h-4 w-4 text-emerald-600" />
+                  This ticket is closed and locked. New replies are disabled.
+                </span>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/support/software-forum/create">
+                    <Plus className="mr-1.5 h-3.5 w-3.5" /> Create New Issue Ticket
+                  </Link>
+                </Button>
+              </div>
+            ) : canReply ? (
               <form onSubmit={handlePostReply} className="space-y-3 border-t pt-4">
                 <Textarea
                   rows={3}
@@ -728,7 +766,7 @@ export default function SoftwareIssueDetailPage() {
                   </div>
                 )}
               </form>
-            )}
+            ) : null}
           </div>
         </CardContainer>
       </div>

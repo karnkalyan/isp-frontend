@@ -68,6 +68,7 @@ const ISSUE_TYPES = [
   { value: "CASUAL", label: "Casual", hint: "General operational question or minor issue" },
   { value: "LOW", label: "Low", hint: "Cosmetic or minor inconvenience" },
   { value: "BUG", label: "Software Bug", hint: "Unexpected error or broken logic" },
+  { value: "ENHANCEMENT", label: "Enhancement", hint: "Workflow or usability improvement" },
   { value: "FEATURE_REQUEST", label: "Feature Request", hint: "New improvement or workflow idea" },
 ]
 
@@ -124,6 +125,7 @@ export default function CreateSoftwareIssuePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submitting) return
     if (!title.trim() || title.trim().length < 3) {
       toast.error("Please enter a clear case title (at least 3 characters).")
       return

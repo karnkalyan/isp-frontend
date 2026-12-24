@@ -40,6 +40,7 @@ import {
   FolderOpen,
   Lightbulb,
   Loader2,
+  Lock,
   Mail,
   MessageSquare,
   Paperclip,
@@ -175,6 +176,13 @@ const STATUS_OPTIONS = [
   { value: "REVIEW", label: "Review" },
   { value: "CLOSED", label: "Closed" },
 ]
+
+const ALLOWED_STATUS_TRANSITIONS: Record<string, string[]> = {
+  OPENED: ["ON_PROGRESS", "REVIEW", "CLOSED"],
+  ON_PROGRESS: ["REVIEW", "CLOSED"],
+  REVIEW: ["ON_PROGRESS", "CLOSED"],
+  CLOSED: [],
+}
 
 function formatDateTime(val?: string | null) {
   if (!val) return "—"
@@ -802,29 +810,43 @@ export default function SuperAdminSoftwareSupportDashboardPage() {
                         </TableCell>
 
                         <TableCell className="align-top">
-                          <div className="flex items-center gap-1.5">
-                            <Select
-                              value={issue.status}
-                              disabled={updatingId === issue.id}
-                              onValueChange={(val) => {
-                                if (val !== issue.status) handleStatusChange(issue.id, val)
-                              }}
-                            >
-                              <SelectTrigger className={`h-8 w-[178px] text-xs font-medium ${stMeta.className}`}>
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {STATUS_OPTIONS.map((opt) => (
-                                  <SelectItem key={opt.value} value={opt.value}>
-                                    {opt.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            {updatingId === issue.id && (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                            )}
-                          </div>
+                          {issue.status === "CLOSED" ? (
+                            <Badge variant="outline" className={`gap-1 ${stMeta.className}`}>
+                              <Lock className="h-3 w-3" />
+                              Closed (Locked)
+                            </Badge>
+                          ) : (
+                            <div className="flex items-center gap-1.5">
+                              <Select
+                                value={issue.status}
+                                disabled={updatingId === issue.id}
+                                onValueChange={(val) => {
+                                  const allowed = ALLOWED_STATUS_TRANSITIONS[issue.status] || []
+                                  if (val !== issue.status && allowed.includes(val)) {
+                                    handleStatusChange(issue.id, val)
+                                  }
+                                }}
+                              >
+                                <SelectTrigger className={`h-8 w-[178px] text-xs font-medium ${stMeta.className}`}>
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {STATUS_OPTIONS.map((opt) => {
+                                    const allowed = ALLOWED_STATUS_TRANSITIONS[issue.status] || []
+                                    const isDisabled = opt.value !== issue.status && !allowed.includes(opt.value)
+                                    return (
+                                      <SelectItem key={opt.value} value={opt.value} disabled={isDisabled}>
+                                        {opt.label}
+                                      </SelectItem>
+                                    )
+                                  })}
+                                </SelectContent>
+                              </Select>
+                              {updatingId === issue.id && (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+                              )}
+                            </div>
+                          )}
                         </TableCell>
 
                         <TableCell className="align-top text-xs">
