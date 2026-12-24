@@ -37,7 +37,7 @@ export function useNepalPayStatus(branchScopeKey?: number | string | null): Nepa
 
   useEffect(() => {
     let active = true;
-    apiRequest<{ success: boolean; data?: Partial<NepalPayStatusData> }>("/nepalpay/status")
+    apiRequest<{ success: boolean; data?: Partial<NepalPayStatusData> }>("/nepalpay/status", { suppressToast: true })
       .then((res) => {
         if (!active) return;
         const d = res?.data;

@@ -1,13 +1,14 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { LayoutDashboard, Router, Settings, Users, UserPlus, HelpCircle, Receipt, MessageCircle, ListChecks, Cable, LogOut, Wallet, Building2, Check, ArrowRightLeft } from "lucide-react"
+import { LayoutDashboard, Router, Settings, Users, UserPlus, HelpCircle, Receipt, MessageCircle, ListChecks, Cable, LogOut, Wallet, Building2, Check, ArrowRightLeft, QrCode } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { usePathname } from "next/navigation"
 import { motion } from "framer-motion"
 import { useAuth } from "@/contexts/AuthContext"
 import { useBranch } from "@/contexts/BranchContext"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal"
 import { apiRequest } from "@/lib/api"
 import Link from "next/link"
 
@@ -48,6 +49,7 @@ export function BottomNav() {
   const { user, hasPermission, logout } = useAuth()
   const { branches, selectedBranchId, setSelectedBranchId } = useBranch()
   const [accountOpen, setAccountOpen] = useState(false)
+  const [walletQrOpen, setWalletQrOpen] = useState(false)
   const [walletData, setWalletData] = useState<any>(null)
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name
   const isCustomer = String(roleName || "").toLowerCase() === "customer"
@@ -64,9 +66,11 @@ export function BottomNav() {
     "global admin",
   ].includes(normalizedRole) || normalizedRole.startsWith("global ")
 
+  const nepalPayStatus = useNepalPayStatus(`${user?.id ?? "anon"}:${selectedBranchId ?? user?.branchId ?? "none"}`)
+  const canShowNepalPayQr = Boolean(user && !isCustomer && nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch)
   const canShowWallet = Boolean(user && !isCustomer && hasPermission("finance_show_balance_header"))
   const canSwitchBranch = Boolean(user && !isCustomer && !isGlobalRole && branches.length > 1)
-  const showMobileAccountMenu = canShowWallet || canSwitchBranch
+  const showMobileAccountMenu = canShowWallet || canSwitchBranch || canShowNepalPayQr
 
   const fetchWallet = useCallback(async () => {
     if (!canShowWallet) return
@@ -197,6 +201,16 @@ export function BottomNav() {
                   </div>
                 </div>
               )}
+              {canShowNepalPayQr && (
+                <button
+                  type="button"
+                  onClick={() => { setAccountOpen(false); setWalletQrOpen(true) }}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/30 px-2.5 py-2 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>Generate NEPALPAY QR Top-Up</span>
+                </button>
+              )}
               {canSwitchBranch && (
                 <div className="space-y-1.5">
                   <div className="text-xs font-semibold flex items-center gap-1.5 text-muted-foreground">
@@ -237,6 +251,19 @@ export function BottomNav() {
           </button>
         )}
       </nav>
+      {canShowNepalPayQr && (
+        <NepalPayQrModal
+          open={walletQrOpen}
+          onOpenChange={setWalletQrOpen}
+          purpose="WALLET_TOPUP"
+          branchId={nepalPayStatus.branchId ?? selectedBranchId ?? user?.branchId ?? null}
+          branchName={nepalPayStatus.branchName ?? null}
+          allowManualConfirm={false}
+          onSuccess={() => {
+            window.location.reload()
+          }}
+        />
+      )}
     </div>
   )
 }

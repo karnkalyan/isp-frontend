@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { LogOut, Users, RotateCcw, Search, X, User as UserIcon, Wallet, Building2, Check, ArrowRightLeft } from "lucide-react"
+import { LogOut, Users, RotateCcw, Search, X, User as UserIcon, Wallet, Building2, Check, ArrowRightLeft, QrCode } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { toast } from "react-hot-toast"
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog"
 import { useAuth } from "@/contexts/AuthContext"
 import { useBranch } from "@/contexts/BranchContext"
+import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal"
 import { Badge } from "@/components/ui/badge"
 
 export function UserNav() {
@@ -34,11 +35,13 @@ export function UserNav() {
   const { user, impersonating, logout, switchUser, revertToAdmin, hasPermission } = useAuth()
   const { branches, selectedBranchId, setSelectedBranchId } = useBranch()
   const [switchOpen, setSwitchOpen] = useState(false)
+  const [walletQrOpen, setWalletQrOpen] = useState(false)
   const [usersList, setUsersList] = useState<any[]>([])
   const [userSearch, setUserSearch] = useState("")
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [switching, setSwitching] = useState(false)
   const [walletSummary, setWalletSummary] = useState<any>(null)
+  const nepalPayStatus = useNepalPayStatus(`${user?.id ?? "anon"}:${selectedBranchId ?? user?.branchId ?? "none"}`)
 
   const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role?.name || "")).toLowerCase()
   const isAdmin = ["admin", "isp_admin", "administrator", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower)
@@ -154,7 +157,7 @@ export function UserNav() {
         {canShowWallet && (
           <>
             <DropdownMenuSeparator />
-            <div className="px-2 py-1.5">
+            <div className="px-2 py-1.5 space-y-1.5">
               <button
                 type="button"
                 onClick={() => router.push("/finance/wallet/branches")}
@@ -177,6 +180,31 @@ export function UserNav() {
                     </span>
                   </div>
                 )}
+              </button>
+              {nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
+                <button
+                  type="button"
+                  onClick={() => setWalletQrOpen(true)}
+                  className="w-full flex items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/30 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>NEPALPAY QR Top-Up</span>
+                </button>
+              )}
+            </div>
+          </>
+        )}
+        {!canShowWallet && !isCustomer && nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
+          <>
+            <DropdownMenuSeparator />
+            <div className="px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => setWalletQrOpen(true)}
+                className="w-full flex items-center justify-center gap-1.5 rounded-md border border-red-200 bg-red-50/80 dark:border-red-900/50 dark:bg-red-950/30 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-950/50 transition-colors"
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>NEPALPAY QR Top-Up</span>
               </button>
             </div>
           </>
@@ -308,6 +336,20 @@ export function UserNav() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {!isCustomer && nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
+        <NepalPayQrModal
+          open={walletQrOpen}
+          onOpenChange={setWalletQrOpen}
+          purpose="WALLET_TOPUP"
+          branchId={nepalPayStatus.branchId ?? selectedBranchId ?? user?.branchId ?? null}
+          branchName={nepalPayStatus.branchName ?? null}
+          allowManualConfirm={false}
+          onSuccess={() => {
+            window.location.reload()
+          }}
+        />
+      )}
     </>
   )
 }
