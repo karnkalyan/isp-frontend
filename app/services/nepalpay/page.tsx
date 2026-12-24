@@ -9,9 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { QrCode, RefreshCw, Search } from "lucide-react";
 import { apiRequest } from "@/lib/api";
-import { useAuth } from "@/contexts/AuthContext";
-import { useBranch } from "@/contexts/BranchContext";
-import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal";
 
 interface NepalPayTxn {
   id: number;
@@ -32,13 +29,9 @@ interface NepalPayTxn {
 }
 
 export default function NepalPayTransactionsPage() {
-  const { user } = useAuth();
-  const { selectedBranchId } = useBranch();
   const [rows, setRows] = useState<NepalPayTxn[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [walletQrOpen, setWalletQrOpen] = useState(false);
-  const nepalPayStatus = useNepalPayStatus(`${user?.id ?? "anon"}:${selectedBranchId ?? user?.branchId ?? "none"}`);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -80,37 +73,11 @@ export default function NepalPayTransactionsPage() {
               Dynamic QR payment history and confirmation statuses.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setWalletQrOpen(true)}
-                className="border-red-200 bg-red-50/70 text-red-700 hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
-              >
-                <QrCode className="h-4 w-4 mr-2" />
-                Generate QR Top-Up
-              </Button>
-            )}
-            <Button variant="outline" onClick={load} disabled={loading}>
-              <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
-              Refresh
-            </Button>
-          </div>
+          <Button variant="outline" onClick={load} disabled={loading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
         </div>
-        {nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
-          <NepalPayQrModal
-            open={walletQrOpen}
-            onOpenChange={setWalletQrOpen}
-            purpose="WALLET_TOPUP"
-            branchId={nepalPayStatus.branchId ?? selectedBranchId ?? user?.branchId ?? null}
-            branchName={nepalPayStatus.branchName ?? null}
-            allowManualConfirm={false}
-            onSuccess={() => {
-              load();
-            }}
-          />
-        )}
 
         <CardContainer title="Transaction History">
           <div className="mb-4 relative max-w-sm">

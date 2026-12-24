@@ -518,6 +518,7 @@ export function InvoicesList({
   const [cancelSubmitting, setCancelSubmitting] = useState(false)
   const [cancelPreview, setCancelPreview] = useState<any | null>(null)
   const [cancelDeductionAmount, setCancelDeductionAmount] = useState<string>("0")
+  const [cancelRefundableAmount, setCancelRefundableAmount] = useState<string>("0")
   const [cancelAdjustNextDates, setCancelAdjustNextDates] = useState(true)
   const [cancelNextStartDate, setCancelNextStartDate] = useState("")
   const [cancelNextEndDate, setCancelNextEndDate] = useState("")
@@ -543,6 +544,7 @@ export function InvoicesList({
     if (!cancelTargetInvoice?.id) {
       setCancelPreview(null)
       setCancelDeductionAmount("0")
+      setCancelRefundableAmount("0")
       setCancelAdjustNextDates(true)
       setCancelNextStartDate("")
       setCancelNextEndDate("")
@@ -554,7 +556,13 @@ export function InvoicesList({
       .then((res) => {
         if (!alive) return
         setCancelPreview(res)
-        setCancelDeductionAmount(String(res?.suggestedDeduction ?? 0))
+        const orig = Number(res?.originalDeducted || 0)
+        const orderTot = Number(res?.orderTotal || cancelTargetInvoice?.amount || 0)
+        const maxBase = orig > 0 ? orig : orderTot
+        const sugDed = Math.min(maxBase, Math.max(0, Number(res?.suggestedDeduction ?? 0)))
+        const sugRef = Math.max(0, Math.round((maxBase - sugDed) * 100) / 100)
+        setCancelDeductionAmount(String(sugDed))
+        setCancelRefundableAmount(String(sugRef))
         if (res?.defaultPreviousOrderId) {
           setCancelRestoreOrderId(String(res.defaultPreviousOrderId))
         } else if (Array.isArray(res?.previousActiveOrders) && res.previousActiveOrders.length > 0) {
@@ -575,6 +583,7 @@ export function InvoicesList({
         if (!alive) return
         setCancelPreview(null)
         setCancelDeductionAmount("0")
+        setCancelRefundableAmount("0")
         setCancelNextStartDate("")
         setCancelNextEndDate("")
         setCancelRestoreOrderId("")
@@ -1918,38 +1927,76 @@ export function InvoicesList({
               </div>
             </div>
 
-            {cancelPreview && Number(cancelPreview.originalDeducted || 0) > 0 && (() => {
+            {cancelPreview && (() => {
               const orig = Number(cancelPreview.originalDeducted || 0)
-              const ded = Math.min(orig, Math.max(0, Number(cancelDeductionAmount || 0) || 0))
-              const refAmt = Math.max(0, Math.round((orig - ded) * 100) / 100)
+              const orderTotal = Number(cancelPreview.orderTotal || cancelTargetInvoice?.amount || 0)
+              const maxDed = orig > 0 ? orig : orderTotal
+              const dedVal = Math.min(maxDed, Math.max(0, Number(cancelDeductionAmount || 0) || 0))
+              const refVal = Math.min(maxDed, Math.max(0, Number(cancelRefundableAmount || 0) || 0))
+              const walletLabel = cancelPreview.entityName || cancelPreview.entityType || "Branch"
               return (
-                <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/20 p-3 space-y-2 text-sm">
+                <div className="rounded-lg border border-blue-200 bg-blue-50/60 dark:border-blue-800/50 dark:bg-blue-950/20 p-3 space-y-2.5 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Wallet Deducted ({cancelPreview.entityType || "BRANCH"}):</span>
-                    <span className="font-mono font-semibold">{formatNpr(orig)}</span>
+                    <span className="text-muted-foreground">
+                      {orig > 0 ? `Wallet Deducted (${walletLabel}):` : `Invoice Amount (${walletLabel} Wallet):`}
+                    </span>
+                    <span className="font-mono font-semibold">{formatNpr(maxDed)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Used Duration (Auto):</span>
                     <span className="font-mono">{cancelPreview.usedDays} / {cancelPreview.totalDays} days</span>
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="invoices-cancel-deduction" className="text-xs font-semibold">
-                      Deduction Amount (NPR) — Auto-calculated, editable
-                    </Label>
-                    <Input
-                      id="invoices-cancel-deduction"
-                      type="number"
-                      min="0"
-                      max={orig}
-                      step="0.01"
-                      value={cancelDeductionAmount}
-                      onChange={(e) => setCancelDeductionAmount(e.target.value)}
-                      disabled={cancelSubmitting}
-                    />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <Label htmlFor="invoices-cancel-deduction" className="text-xs font-semibold">
+                        Usage Deduction (NPR) — Editable
+                      </Label>
+                      <Input
+                        id="invoices-cancel-deduction"
+                        type="number"
+                        min="0"
+                        max={maxDed}
+                        step="0.01"
+                        value={cancelDeductionAmount}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          setCancelDeductionAmount(raw)
+                          const parsed = Number(raw)
+                          if (!isNaN(parsed)) {
+                            const clamped = Math.min(maxDed, Math.max(0, parsed))
+                            setCancelRefundableAmount(String(Math.max(0, Math.round((maxDed - clamped) * 100) / 100)))
+                          }
+                        }}
+                        disabled={cancelSubmitting}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="invoices-cancel-refund" className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        Refund to Wallet (NPR) — Editable
+                      </Label>
+                      <Input
+                        id="invoices-cancel-refund"
+                        type="number"
+                        min="0"
+                        max={maxDed}
+                        step="0.01"
+                        value={cancelRefundableAmount}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          setCancelRefundableAmount(raw)
+                          const parsed = Number(raw)
+                          if (!isNaN(parsed)) {
+                            const clamped = Math.min(maxDed, Math.max(0, parsed))
+                            setCancelDeductionAmount(String(Math.max(0, Math.round((maxDed - clamped) * 100) / 100)))
+                          }
+                        }}
+                        disabled={cancelSubmitting}
+                      />
+                    </div>
                   </div>
-                  <div className="flex justify-between border-t pt-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                    <span>Refundable to Wallet:</span>
-                    <span className="font-mono">{formatNpr(refAmt)}</span>
+                  <div className="flex justify-between border-t pt-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    <span>Will credit {walletLabel} wallet (after {formatNpr(dedVal)} cut):</span>
+                    <span className="font-mono">{formatNpr(refVal)}</span>
                   </div>
                 </div>
               )
@@ -2083,6 +2130,7 @@ export function InvoicesList({
                       reason: cleanReason,
                       releaseInvoiceNumber: cancelReleaseInvoiceNo,
                       deductionAmount: Math.max(0, Number(cancelDeductionAmount || 0) || 0),
+                      refundableAmount: Math.max(0, Number(cancelRefundableAmount || 0) || 0),
                       ...(cancelRestoreOrderId ? { restoreFromOrderId: cancelRestoreOrderId } : {}),
                       ...(cancelPreview?.nextActiveOrder ? {
                         adjustNextInvoiceDates: cancelAdjustNextDates,

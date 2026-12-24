@@ -38,8 +38,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [inquiryDialogOpen, setInquiryDialogOpen] = useState(false);
   const [walletQrOpen, setWalletQrOpen] = useState(false);
   const { user } = useAuth();
-  const { branches, selectedBranchId } = useBranch();
-  const nepalPayStatus = useNepalPayStatus(`${user?.id ?? "anon"}:${selectedBranchId ?? user?.branchId ?? "none"}`);
+  const { branches } = useBranch();
+  const nepalPayStatus = useNepalPayStatus(user?.branchId ?? null);
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
   const [voipProvider, setVoipProvider] = useState<"yeastar" | "asterisk" | null>(null);
@@ -305,7 +305,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
                   open={walletQrOpen}
                   onOpenChange={setWalletQrOpen}
                   purpose="WALLET_TOPUP"
-                  branchId={nepalPayStatus.branchId ?? selectedBranchId ?? user?.branchId ?? null}
+                  branchId={nepalPayStatus.branchId ?? user?.branchId ?? null}
                   branchName={nepalPayStatus.branchName ?? null}
                   allowManualConfirm={false}
                   onSuccess={() => {
