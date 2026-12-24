@@ -49,11 +49,11 @@ const REPORT_TYPES = [
 ]
 
 export default function ReportsPage() {
-  const { hasPermission, isSystemAdmin } = useAuth()
+  const { hasPermission, isPlatformSuperAdmin } = useAuth()
   const { isPageItemPermitted, getPageOverride, isSubmenuHidden } = usePlatformCustomization()
   const permittedReportTypes = REPORT_TYPES.filter((r) => isPageItemPermitted("reports", r.value))
   const reportPageOverride = getPageOverride("/reports")
-  const canExportData = isSystemAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
+  const canExportData = isPlatformSuperAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
   const [branches, setBranches] = useState<Branch[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
   const [users, setUsers] = useState<User[]>([])
@@ -236,6 +236,12 @@ export default function ReportsPage() {
             ...(!isSubmenuHidden("/reports/collection") ? [{
               label: "Open Collection & Recharge Report",
               href: "/reports/collection",
+              icon: <BarChart3 className="h-4 w-4" />,
+              variant: "outline" as const,
+            }] : []),
+            ...(!isSubmenuHidden("/reports/custom") ? [{
+              label: "Dynamic Custom Reports",
+              href: "/reports/custom",
               icon: <BarChart3 className="h-4 w-4" />,
               variant: "outline" as const,
             }] : []),

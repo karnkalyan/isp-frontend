@@ -435,6 +435,7 @@ const menuCategories: MenuCategory[] = [
           { title: "Billing Invoices Report", href: "/reports/invoices", permission: "nav_reports_invoices" },
           { title: "Collection & Recharge Report", href: "/reports/collection", permission: "nav_reports_collection" },
           { title: "General Reports", href: "/reports", permission: "nav_reports_general" },
+          { title: "Dynamic Custom Reports", href: "/reports/custom", permission: "nav_reports_general" },
         ],
       },
       {
@@ -593,6 +594,11 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
             title: "Platform Setup",
             icon: Crown,
             href: "/super-admin/customization",
+          },
+          {
+            title: "Dynamic Report Builder",
+            icon: Activity,
+            href: "/super-admin/dynamic-reports",
           },
           {
             title: "Support Email Setup",

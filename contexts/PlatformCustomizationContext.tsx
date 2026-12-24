@@ -20,6 +20,8 @@ export interface PlatformCustomizationConfig {
   pageContentOverrides: Record<string, PageContentOverride>;
   serviceLabels: Record<string, string>;
   permittedPageItems: Record<string, string[]>;
+  disabledPermissions: string[];
+  reportColumns: Record<string, string[]>;
 }
 
 const EMPTY_CONFIG: PlatformCustomizationConfig = {
@@ -32,6 +34,8 @@ const EMPTY_CONFIG: PlatformCustomizationConfig = {
   pageContentOverrides: {},
   serviceLabels: {},
   permittedPageItems: {},
+  disabledPermissions: [],
+  reportColumns: {},
 };
 
 interface PlatformCustomizationContextType {
@@ -46,6 +50,9 @@ interface PlatformCustomizationContextType {
   getServiceLabel: (codeOrKey: string, fallbackName: string) => string;
   getPageOverride: (pathname: string) => PageContentOverride | null;
   isPageItemPermitted: (pageKey: string, itemKey: string) => boolean;
+  isPermissionDisabled: (permission: string) => boolean;
+  isReportColumnAllowed: (reportKey: string, columnKey: string) => boolean;
+  getPermittedReportColumns: (reportKey: string) => string[] | null;
 }
 
 const PlatformCustomizationContext = createContext<PlatformCustomizationContextType>({
@@ -60,6 +67,9 @@ const PlatformCustomizationContext = createContext<PlatformCustomizationContextT
   getServiceLabel: (_c, f) => f,
   getPageOverride: () => null,
   isPageItemPermitted: () => true,
+  isPermissionDisabled: () => false,
+  isReportColumnAllowed: () => true,
+  getPermittedReportColumns: () => null,
 });
 
 export function PlatformCustomizationProvider({ children }: { children: React.ReactNode }) {
@@ -70,6 +80,7 @@ export function PlatformCustomizationProvider({ children }: { children: React.Re
   const refreshCustomization = useCallback(async () => {
     if (!user) {
       setCustomization(EMPTY_CONFIG);
+      window.dispatchEvent(new CustomEvent("platform-disabled-permissions", { detail: [] }));
       return;
     }
     setLoading(true);
@@ -79,7 +90,13 @@ export function PlatformCustomizationProvider({ children }: { children: React.Re
         { suppressToast: true }
       );
       if (res?.data) {
-        setCustomization({ ...EMPTY_CONFIG, ...res.data });
+        const merged = { ...EMPTY_CONFIG, ...res.data };
+        setCustomization(merged);
+        window.dispatchEvent(
+          new CustomEvent("platform-disabled-permissions", {
+            detail: Array.isArray(merged.disabledPermissions) ? merged.disabledPermissions : [],
+          })
+        );
       }
     } catch {
       // Keep safe defaults if endpoint fails
@@ -171,6 +188,34 @@ export function PlatformCustomizationProvider({ children }: { children: React.Re
     [customization.permittedPageItems, isPlatformSuperAdmin]
   );
 
+  const isPermissionDisabled = useCallback(
+    (permission: string) => {
+      if (isPlatformSuperAdmin || !permission) return false;
+      const lower = permission.toLowerCase();
+      return (customization.disabledPermissions || []).some((p) => String(p).toLowerCase() === lower);
+    },
+    [customization.disabledPermissions, isPlatformSuperAdmin]
+  );
+
+  const getPermittedReportColumns = useCallback(
+    (reportKey: string): string[] | null => {
+      if (isPlatformSuperAdmin || !reportKey) return null;
+      const cols = customization.reportColumns?.[reportKey];
+      return Array.isArray(cols) && cols.length > 0 ? cols : null;
+    },
+    [customization.reportColumns, isPlatformSuperAdmin]
+  );
+
+  const isReportColumnAllowed = useCallback(
+    (reportKey: string, columnKey: string) => {
+      if (isPlatformSuperAdmin || !reportKey || !columnKey) return true;
+      const cols = customization.reportColumns?.[reportKey];
+      if (!Array.isArray(cols) || cols.length === 0) return true;
+      return cols.includes(columnKey);
+    },
+    [customization.reportColumns, isPlatformSuperAdmin]
+  );
+
   return (
     <PlatformCustomizationContext.Provider
       value={{
@@ -185,6 +230,9 @@ export function PlatformCustomizationProvider({ children }: { children: React.Re
         getServiceLabel,
         getPageOverride,
         isPageItemPermitted,
+        isPermissionDisabled,
+        isReportColumnAllowed,
+        getPermittedReportColumns,
       }}
     >
       {children}

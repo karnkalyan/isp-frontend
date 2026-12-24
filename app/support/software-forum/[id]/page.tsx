@@ -250,7 +250,7 @@ export default function SoftwareIssueDetailPage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title={`${issue.ticketNumber} — ${issue.title}`}
           description={`Submitted by ${issue.createdBy?.name || issue.createdBy?.email || "User"} on ${new Date(issue.createdAt).toLocaleString()}`}

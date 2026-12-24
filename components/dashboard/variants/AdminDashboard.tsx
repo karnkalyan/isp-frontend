@@ -8,12 +8,18 @@ import { QuickActions } from "@/components/dashboard/quick-actions"
 import { RealTimeStats } from "@/components/dashboard/real-time-stats"
 import { NepaliCalendarWidget } from "@/components/dashboard/nepali-calendar-widget"
 import { useAuth } from "@/contexts/AuthContext"
+import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Activity, Shield, MapPin, Users } from "lucide-react"
 
 export function AdminDashboard() {
     const { user } = useAuth()
+    const { isPageItemPermitted } = usePlatformCustomization()
+    const showKpis = isPageItemPermitted("dashboard_widgets", "overview_kpis")
+    const showRevenueChart = isPageItemPermitted("dashboard_widgets", "overview_revenue_chart")
+    const showTrafficChart = isPageItemPermitted("dashboard_widgets", "overview_traffic_chart")
+    const showAlerts = isPageItemPermitted("dashboard_widgets", "overview_alerts")
 
     const dashboardTitle = useMemo(() => {
         if (!user) return "Dashboard"
@@ -59,9 +65,11 @@ export function AdminDashboard() {
             </div>
 
 
-            <StatsCards />
+            {showKpis && <StatsCards />}
 
+            {(showRevenueChart || showAlerts) && (
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-10">
+                {showRevenueChart && (
                 <Card className="lg:col-span-6 shadow-sm border-muted/60 bg-card/50 backdrop-blur-sm">
                     <CardHeader className="flex flex-row items-center justify-between pb-2">
                         <div className="space-y-1">
@@ -73,6 +81,7 @@ export function AdminDashboard() {
                         <RevenueChart />
                     </CardContent>
                 </Card>
+                )}
                 <div className="lg:col-span-4 flex flex-col gap-6">
                     <Card className="shadow-sm border-muted/60 bg-card/50 backdrop-blur-sm h-fit">
                         <CardHeader className="pb-3">
@@ -88,8 +97,11 @@ export function AdminDashboard() {
                     </div>
                 </div>
             </div>
+            )}
 
+            {(showTrafficChart || showAlerts) && (
             <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-7">
+                {showTrafficChart && (
                 <Card className="col-span-1 lg:col-span-4 shadow-sm border-muted/60 bg-card/50 backdrop-blur-sm">
                     <CardHeader className="flex flex-row items-center justify-between border-b pb-4 mb-4">
                         <div className="flex items-center gap-3">
@@ -106,6 +118,8 @@ export function AdminDashboard() {
                         <ActiveSessions />
                     </CardContent>
                 </Card>
+                )}
+                {showAlerts && (
                 <Card className="col-span-1 lg:col-span-3 shadow-sm border-muted/60 bg-card/50 backdrop-blur-sm">
                     <CardHeader className="flex flex-row items-center gap-3 border-b pb-4 mb-4">
                         <div className="p-2 bg-primary/10 rounded-lg">
@@ -120,7 +134,9 @@ export function AdminDashboard() {
                         <ActivityFeed />
                     </CardContent>
                 </Card>
+                )}
             </div>
+            )}
 
             <Card className="shadow-sm border-muted/60 bg-card/50 backdrop-blur-sm">
                 <CardHeader className="flex flex-row items-center gap-3 border-b pb-4 mb-4">

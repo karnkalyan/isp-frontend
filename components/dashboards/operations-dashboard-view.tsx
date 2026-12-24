@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from "react"
 import Link from "next/link"
 import { apiRequest } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
+import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,10 +28,13 @@ interface OperationsDashboardViewProps {
 }
 
 export function OperationsDashboardView({ title, defaultRange = "today" }: OperationsDashboardViewProps) {
-  const { user, hasPermission } = useAuth()
-  const roleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase()
-  const isAdmin = ["super_admin", "super admin", "superadmin", "administrator", "admin", "isp_admin", "isp admin"].includes(roleLower)
-  const canExportData = isAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
+  const { isPlatformSuperAdmin, hasPermission } = useAuth()
+  const { isPageItemPermitted } = usePlatformCustomization()
+  const showMainKpis = isPageItemPermitted("dashboard_widgets", "main_kpis")
+  const showMain7Day = isPageItemPermitted("dashboard_widgets", "main_7day_trend")
+  const showMainOrgReport = isPageItemPermitted("dashboard_widgets", "main_org_report")
+  const showMainOnlinePay = isPageItemPermitted("dashboard_widgets", "main_online_payments")
+  const canExportData = isPlatformSuperAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
   const todayStr = new Date().toISOString().slice(0, 10)
   const weekAgoStr = new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)
 
@@ -123,6 +127,7 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
       </div>
 
       {/* KPI Tiles (clickable drill-down into filtered customer list) */}
+      {showMainKpis && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-blue-600 text-white border-0 hover:brightness-105 transition">
           <CardContent className="p-4">
@@ -224,8 +229,10 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* 7-Day Charts */}
+      {showMain7Day && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader><CardTitle className="text-base">New Customer Last 7 Days</CardTitle></CardHeader>
@@ -259,8 +266,10 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
           </CardContent>
         </Card>
       </div>
+      )}
 
       {/* Organization / Branch Wise Customer Report */}
+      {showMainOrgReport && (
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Organization / Branch Wise Customer Report</CardTitle>
@@ -352,8 +361,10 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
           </table>
         </CardContent>
       </Card>
+      )}
 
       {/* Online Payments Summary */}
+      {showMainOnlinePay && (
       <Card>
         <CardHeader><CardTitle className="text-base">Online Payments (Selected Range)</CardTitle></CardHeader>
         <CardContent>
@@ -371,6 +382,7 @@ export function OperationsDashboardView({ title, defaultRange = "today" }: Opera
           )}
         </CardContent>
       </Card>
+      )}
     </div>
   )
 }

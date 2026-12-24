@@ -1,6 +1,7 @@
 "use client"
 
-import React, { useState, useEffect, useCallback } from "react"
+import React, { useState, useEffect, useCallback, useMemo } from "react"
+import Link from "next/link"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { PageHeader } from "@/components/ui/page-header"
 import { CardContainer } from "@/components/ui/card-container"
@@ -25,17 +26,23 @@ import {
 } from "@/contexts/PlatformCustomizationContext"
 import { toast } from "react-hot-toast"
 import {
+  BarChart3,
+  Columns,
   Crown,
   Eye,
   EyeOff,
   FileText,
   Layers,
   Loader2,
+  Lock,
+  Mail,
   Plus,
   RotateCcw,
   Save,
+  Search,
   Server,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react"
 
@@ -52,6 +59,23 @@ type IspRecord = {
   companyName: string
   masterEmail: string
 }
+
+type PermissionRecord = {
+  id: number
+  name: string
+  description?: string | null
+  menuName?: string | null
+}
+
+type ReportColumnsCatalog = Record<
+  string,
+  { label: string; columns: { key: string; label: string }[] }
+>
+
+type PageSectionsCatalog = Record<
+  string,
+  { label: string; items: { key: string; label: string }[] }
+>
 
 const SIDEBAR_MENUS_CATALOG: {
   title: string
@@ -81,61 +105,104 @@ const SIDEBAR_MENUS_CATALOG: {
     category: "Management",
     submenus: [
       { title: "Users", href: "/admin/users" },
-      { title: "Roles & Permissions", href: "/admin/roles" },
-      { title: "System Logs", href: "/admin/audit-log" },
+      { title: "Roles", href: "/admin/roles" },
+      { title: "Audit Logs", href: "/admin/audit-log" },
     ],
   },
   {
-    title: "Branches & Organization",
+    title: "Customer Management",
+    category: "Management",
+    submenus: [
+      { title: "All Customers", href: "/customers/all" },
+      { title: "Add New Customer", href: "/customers/new" },
+      { title: "Import Customers", href: "/import?type=customers" },
+    ],
+  },
+  {
+    title: "Branch Management",
     category: "Management",
     submenus: [
       { title: "Branches", href: "/branch" },
-      { title: "Departments", href: "/department" },
-      { title: "Memberships", href: "/membership" },
+      { title: "Import Branches", href: "/import?type=branches" },
     ],
   },
   {
-    title: "Customers",
+    title: "Department Management",
     category: "Management",
-    submenus: [
-      { title: "All Customers", href: "/customers" },
-      { title: "Add New Customer", href: "/customers/new" },
-      { title: "Customer Requisitions", href: "/finance/requests" },
-    ],
+    submenus: [{ title: "Departments", href: "/department" }],
   },
   {
-    title: "Sales & Marketing",
+    title: "Membership Management",
+    category: "Management",
+    submenus: [{ title: "Membership", href: "/membership" }],
+  },
+  {
+    title: "Lead Management (CRM)",
     category: "Sales & Marketing",
     submenus: [
-      { title: "Leads Management", href: "/leads" },
-      { title: "Existing ISP Providers", href: "/existing-isp" },
-      { title: "SMS Campaigns", href: "/sms-campaign" },
+      { title: "Create Lead", href: "/leads/create" },
+      { title: "Lead Management", href: "/leads" },
+      { title: "Qualified", href: "/leads/qualified" },
+      { title: "Unqualified", href: "/leads/unqualified" },
+      { title: "Converted", href: "/leads/converted" },
+      { title: "Follow-up Tracking", href: "/leads/follow-ups" },
+      { title: "Import Leads", href: "/import?type=leads" },
+      { title: "Lead Reports", href: "/leads/reports" },
     ],
   },
   {
-    title: "Network Infrastructure",
-    category: "Network",
+    title: "Existing ISP Migration",
+    category: "Sales & Marketing",
+    submenus: [{ title: "Existing ISP Data", href: "/existing-isp" }],
+  },
+  { title: "SMS Campaign", category: "Sales & Marketing" },
+  {
+    title: "TR-069 ACS",
+    category: "Network Infrastructure",
+    submenus: [{ title: "TR-069 Management", href: "/tr069" }],
+  },
+  {
+    title: "NAS Management",
+    category: "Network Infrastructure",
     submenus: [
+      { title: "NAS Servers", href: "/nas" },
+      { title: "Add NAS", href: "/nas/new" },
+    ],
+  },
+  { title: "Disconnect Sessions", category: "Network Infrastructure" },
+  {
+    title: "Fiber Management",
+    category: "Access Networks",
+    submenus: [
+      { title: "Fiber Networks", href: "/fiber/networks" },
+      { title: "Fiber Map", href: "/fiber/map" },
+      { title: "Fiber Service", href: "/fiber/service" },
       { title: "OLT Management", href: "/fiber/olt" },
-      { title: "ONT & Provisioning", href: "/fiber/ont" },
-      { title: "GIS Fiber Map", href: "/fiber/map" },
-      { title: "NAS Management", href: "/nas" },
-      { title: "TR-069 / ACS", href: "/tr069" },
-      { title: "RADIUS Pools", href: "/settings/radius-pools" },
+      { title: "Get Splitters", href: "/fiber/splitters/nearby" },
     ],
   },
   {
     title: "Inventory Management",
-    category: "Resources",
+    category: "Access Networks",
     submenus: [
-      { title: "Inventory Items", href: "/inventory" },
-      { title: "Stock Requisition", href: "/inventory/requisitions" },
-      { title: "Stock Out / Issue", href: "/inventory/stock-out" },
-      { title: "Stock Receive", href: "/inventory/stock-receive" },
-      { title: "Item Usage Records", href: "/inventory/usage" },
-      { title: "Device Lifecycle", href: "/inventory/lifecycle" },
+      { title: "Assign Inventory", href: "/inventory" },
+      { title: "Add Inventory", href: "/inventory/add" },
       { title: "Bulk Inventory", href: "/inventory/bulk" },
-      { title: "Cable Drums", href: "/drums" },
+      { title: "Import Inventory", href: "/inventory/import" },
+      { title: "Stock Requisition", href: "/inventory/requisitions" },
+      { title: "Stock Out", href: "/inventory/stock-out" },
+      { title: "Stock Receive", href: "/inventory/stock-receive" },
+      { title: "Item Usage Records", href: "/inventory/usage-records" },
+      { title: "Device Lifecycle", href: "/inventory/lifecycle" },
+      { title: "Vendor", href: "/vendors" },
+    ],
+  },
+  {
+    title: "Drum Management",
+    category: "Access Networks",
+    submenus: [
+      { title: "Drums", href: "/drums" },
+      { title: "Drum Assignments", href: "/drums/assignments" },
     ],
   },
   {
@@ -154,6 +221,7 @@ const SIDEBAR_MENUS_CATALOG: {
       { title: "VoIP / PBX Service", href: "/voip" },
     ],
   },
+  { title: "External Payment API Requests", category: "Services" },
   {
     title: "Billing",
     category: "Finance",
@@ -207,6 +275,7 @@ const SIDEBAR_MENUS_CATALOG: {
       { title: "Billing Invoices Report", href: "/reports/invoices" },
       { title: "Collection & Recharge Report", href: "/reports/collection" },
       { title: "General Reports", href: "/reports" },
+      { title: "Dynamic Custom Reports", href: "/reports/custom" },
     ],
   },
   { title: "Audit Logs", category: "System" },
@@ -222,6 +291,35 @@ const SIDEBAR_MENUS_CATALOG: {
       { title: "Push Notifications", href: "/notifications/push" },
     ],
   },
+]
+
+const QUICK_PAGE_PATHS = [
+  "/reports",
+  "/reports/invoices",
+  "/reports/collection",
+  "/reports/custom",
+  "/leads/reports",
+  "/dashboard/overview",
+  "/dashboard/real-time",
+  "/dashboards/main",
+  "/dashboards/today",
+  "/dashboards/customer",
+  "/dashboards/expiring",
+  "/dashboards/finance",
+  "/dashboards/nas",
+  "/dashboards/billing",
+  "/dashboards/tickets",
+  "/dashboards/tasks",
+  "/dashboards/system-information",
+  "/customers/all",
+  "/customers/new",
+  "/finance/invoices",
+  "/finance/wallet/transactions",
+  "/services",
+  "/accounting",
+  "/inventory/usage-records",
+  "/inventory/lifecycle",
+  "/admin/audit-log",
 ]
 
 const REPORT_TYPES_CATALOG = [
@@ -253,6 +351,9 @@ export default function PlatformCustomizationPage() {
   const [selectedIspId, setSelectedIspId] = useState<string>("")
   const [isps, setIsps] = useState<IspRecord[]>([])
   const [services, setServices] = useState<ServiceRecord[]>([])
+  const [allPermissions, setAllPermissions] = useState<PermissionRecord[]>([])
+  const [reportColumnsCatalog, setReportColumnsCatalog] = useState<ReportColumnsCatalog>({})
+  const [pageSectionsCatalog, setPageSectionsCatalog] = useState<PageSectionsCatalog>({})
 
   const [config, setConfig] = useState<PlatformCustomizationConfig>({
     serviceNameOverride: null,
@@ -264,10 +365,14 @@ export default function PlatformCustomizationPage() {
     pageContentOverrides: {},
     serviceLabels: {},
     permittedPageItems: {},
+    disabledPermissions: [],
+    reportColumns: {},
   })
 
   const [newPagePath, setNewPagePath] = useState("")
   const [overrideRoute, setOverrideRoute] = useState("/reports")
+  const [permSearch, setPermSearch] = useState("")
+  const [selectedColumnReportKey, setSelectedColumnReportKey] = useState("invoices")
 
   const loadConfig = useCallback(async (ispIdOverride?: string) => {
     setLoading(true)
@@ -280,6 +385,9 @@ export default function PlatformCustomizationPage() {
           config: PlatformCustomizationConfig
           services: ServiceRecord[]
           isps: IspRecord[]
+          allPermissions?: PermissionRecord[]
+          reportColumnsCatalog?: ReportColumnsCatalog
+          pageSectionsCatalog?: PageSectionsCatalog
         }
       }>(`/platform-customization${qs}`)
 
@@ -295,9 +403,14 @@ export default function PlatformCustomizationPage() {
           pageContentOverrides: res.data.config.pageContentOverrides || {},
           serviceLabels: res.data.config.serviceLabels || {},
           permittedPageItems: res.data.config.permittedPageItems || {},
+          disabledPermissions: res.data.config.disabledPermissions || [],
+          reportColumns: res.data.config.reportColumns || {},
         })
         setServices(res.data.services || [])
         setIsps(res.data.isps || [])
+        setAllPermissions(res.data.allPermissions || [])
+        setReportColumnsCatalog(res.data.reportColumnsCatalog || {})
+        setPageSectionsCatalog(res.data.pageSectionsCatalog || {})
       }
     } catch (err: any) {
       toast.error(err?.message || "Failed to load Platform Setup")
@@ -325,7 +438,7 @@ export default function PlatformCustomizationPage() {
           config,
         }),
       })
-      toast.success("Platform Setup saved. All menus, pages, service names, and permitted items updated.")
+      toast.success("Platform Setup saved. All menus, pages, permissions, report columns & sections updated.")
       await refreshCustomization()
       window.dispatchEvent(new Event("platform-customization-updated"))
     } catch (err: any) {
@@ -335,7 +448,10 @@ export default function PlatformCustomizationPage() {
     }
   }
 
-  const toggleArrayValue = (key: "hiddenMenus" | "hiddenSubmenus" | "hiddenPages", val: string) => {
+  const toggleArrayValue = (
+    key: "hiddenMenus" | "hiddenSubmenus" | "hiddenPages" | "disabledPermissions",
+    val: string
+  ) => {
     setConfig((prev) => {
       const list = prev[key] || []
       const exists = list.includes(val)
@@ -346,25 +462,55 @@ export default function PlatformCustomizationPage() {
     })
   }
 
-  const toggleReportType = (reportKey: string) => {
+  const togglePermittedPageItem = (pageKey: string, itemKey: string, catalogKeys: string[]) => {
     setConfig((prev) => {
-      const current = prev.permittedPageItems?.reports
-      const activeList =
-        Array.isArray(current) && current.length > 0
-          ? current
-          : REPORT_TYPES_CATALOG.map((r) => r.key)
-      const next = activeList.includes(reportKey)
-        ? activeList.filter((k) => k !== reportKey)
-        : [...activeList, reportKey]
+      const current = prev.permittedPageItems?.[pageKey]
+      const activeList = Array.isArray(current) && current.length > 0 ? current : catalogKeys
+      const next = activeList.includes(itemKey)
+        ? activeList.filter((k) => k !== itemKey)
+        : [...activeList, itemKey]
       return {
         ...prev,
         permittedPageItems: {
           ...prev.permittedPageItems,
-          reports: next,
+          [pageKey]: next,
         },
       }
     })
   }
+
+  const toggleReportColumn = (reportKey: string, colKey: string) => {
+    const allCols = (reportColumnsCatalog[reportKey]?.columns || []).map((c) => c.key)
+    setConfig((prev) => {
+      const current = prev.reportColumns?.[reportKey]
+      const activeList = Array.isArray(current) && current.length > 0 ? current : allCols
+      const next = activeList.includes(colKey)
+        ? activeList.filter((c) => c !== colKey)
+        : [...activeList, colKey]
+      return {
+        ...prev,
+        reportColumns: {
+          ...prev.reportColumns,
+          [reportKey]: next,
+        },
+      }
+    })
+  }
+
+  const groupedPermissions = useMemo(() => {
+    const q = permSearch.trim().toLowerCase()
+    const map = new Map<string, PermissionRecord[]>()
+    for (const p of allPermissions) {
+      if (q) {
+        const hay = `${p.name} ${p.description || ""} ${p.menuName || ""}`.toLowerCase()
+        if (!hay.includes(q)) continue
+      }
+      const group = (p.menuName || "general").replace(/_/g, " ")
+      if (!map.has(group)) map.set(group, [])
+      map.get(group)!.push(p)
+    }
+    return Array.from(map.entries())
+  }, [allPermissions, permSearch])
 
   if (authLoading || loading) {
     return (
@@ -391,16 +537,17 @@ export default function PlatformCustomizationPage() {
     )
   }
 
-  const permittedReports = config.permittedPageItems?.reports
-  const allReportsPermitted = !Array.isArray(permittedReports) || permittedReports.length === 0
   const currentOverride = config.pageContentOverrides?.[overrideRoute] || {}
+  const activeColReport = reportColumnsCatalog[selectedColumnReportKey]
+  const activeReportColsConfig = config.reportColumns?.[selectedColumnReportKey]
+  const allColsEnabledForSelected = !Array.isArray(activeReportColsConfig) || activeReportColsConfig.length === 0
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
         <PageHeader
           title="Platform Setup (Software Team)"
-          description="Modify global service names, customize or rename menus & submenus, hide pages/URLs, override page contents, and control permitted report types."
+          description="Control global service names, menus & submenus, page visibility, in-page permissions across every module, allowed report columns, page sections, and dynamic custom reports."
           actions={[
             {
               label: saving ? "Saving..." : "Save All Changes",
@@ -410,8 +557,8 @@ export default function PlatformCustomizationPage() {
           ]}
         />
 
-        {/* ISP Selector */}
-        <CardContainer className="p-4">
+        {/* Quick Links to Super Admin Dedicated Tools + ISP Selector */}
+        <CardContainer className="p-4 space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
               <Crown className="h-5 w-5 text-amber-500" />
@@ -422,26 +569,38 @@ export default function PlatformCustomizationPage() {
                 </div>
               </div>
             </div>
-            {isps.length > 0 && (
-              <Select
-                value={selectedIspId}
-                onValueChange={(val) => {
-                  setSelectedIspId(val)
-                  loadConfig(val)
-                }}
-              >
-                <SelectTrigger className="w-[260px]">
-                  <SelectValue placeholder="Select ISP" />
-                </SelectTrigger>
-                <SelectContent>
-                  {isps.map((isp) => (
-                    <SelectItem key={isp.id} value={String(isp.id)}>
-                      {isp.companyName} (#{isp.id})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/super-admin/dynamic-reports">
+                <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                  <BarChart3 className="h-4 w-4" /> Dynamic Report Builder
+                </Button>
+              </Link>
+              <Link href="/super-admin/software-email">
+                <Button type="button" variant="outline" size="sm" className="gap-1.5">
+                  <Mail className="h-4 w-4" /> Support Email Setup
+                </Button>
+              </Link>
+              {isps.length > 0 && (
+                <Select
+                  value={selectedIspId}
+                  onValueChange={(val) => {
+                    setSelectedIspId(val)
+                    loadConfig(val)
+                  }}
+                >
+                  <SelectTrigger className="w-[240px]">
+                    <SelectValue placeholder="Select ISP" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {isps.map((isp) => (
+                      <SelectItem key={isp.id} value={String(isp.id)}>
+                        {isp.companyName} (#{isp.id})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
           </div>
         </CardContainer>
 
@@ -456,8 +615,11 @@ export default function PlatformCustomizationPage() {
             <TabsTrigger value="pages" className="gap-1.5">
               <EyeOff className="h-4 w-4" /> Pages &amp; Content Overrides
             </TabsTrigger>
+            <TabsTrigger value="permissions" className="gap-1.5">
+              <Lock className="h-4 w-4" /> In-Page Permissions ({allPermissions.length})
+            </TabsTrigger>
             <TabsTrigger value="permitted" className="gap-1.5">
-              <FileText className="h-4 w-4" /> Permitted Page Details (Reports)
+              <FileText className="h-4 w-4" /> Reports, Columns &amp; Sections
             </TabsTrigger>
           </TabsList>
 
@@ -518,9 +680,9 @@ export default function PlatformCustomizationPage() {
           <TabsContent value="menus" className="space-y-4">
             <CardContainer className="p-5 space-y-4">
               <div>
-                <h3 className="text-base font-semibold">Sidebar Menus &amp; Submenus</h3>
+                <h3 className="text-base font-semibold">Sidebar Menus &amp; Submenus (All Modules)</h3>
                 <p className="text-xs text-muted-foreground">
-                  Hide menus/submenus completely from Admin &amp; Staff users, or customize their display titles.
+                  Hide/show or rename every menu and submenu item across the application.
                 </p>
               </div>
 
@@ -528,7 +690,7 @@ export default function PlatformCustomizationPage() {
                 {SIDEBAR_MENUS_CATALOG.map((menu) => {
                   const isHidden = config.hiddenMenus.includes(menu.title)
                   return (
-                    <div key={menu.title} className="rounded-lg border p-4 space-y-3">
+                    <div key={menu.title} className="rounded-xl border p-4 space-y-3">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div className="flex items-center gap-3">
                           <Switch
@@ -536,41 +698,44 @@ export default function PlatformCustomizationPage() {
                             onCheckedChange={() => toggleArrayValue("hiddenMenus", menu.title)}
                           />
                           <div>
-                            <div className="font-semibold text-sm flex items-center gap-2">
-                              {menu.title}
-                              <Badge variant="outline" className="text-[10px]">{menu.category}</Badge>
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-sm">{menu.title}</span>
+                              <Badge variant="secondary" className="text-[10px]">{menu.category}</Badge>
                               {isHidden && <Badge variant="destructive" className="text-[10px]">Hidden</Badge>}
                             </div>
                           </div>
                         </div>
-
-                        <Input
-                          className="sm:w-72"
-                          value={config.renamedMenus?.[menu.title] || ""}
-                          onChange={(e) =>
-                            setConfig((prev) => ({
-                              ...prev,
-                              renamedMenus: { ...prev.renamedMenus, [menu.title]: e.target.value },
-                            }))
-                          }
-                          placeholder={`Rename "${menu.title}"`}
-                        />
+                        <div className="w-full sm:w-72">
+                          <Input
+                            value={config.renamedMenus?.[menu.title] || ""}
+                            onChange={(e) =>
+                              setConfig((prev) => ({
+                                ...prev,
+                                renamedMenus: { ...prev.renamedMenus, [menu.title]: e.target.value },
+                              }))
+                            }
+                            placeholder={`Rename "${menu.title}"`}
+                          />
+                        </div>
                       </div>
 
                       {menu.submenus && menu.submenus.length > 0 && (
-                        <div className="grid grid-cols-1 gap-2 border-t pt-3 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 border-t pt-3 md:grid-cols-2 lg:grid-cols-3">
                           {menu.submenus.map((sub) => {
-                            const subHidden = config.hiddenSubmenus.includes(sub.href) || config.hiddenPages.includes(sub.href)
+                            const subHidden = config.hiddenSubmenus.includes(sub.href)
                             return (
-                              <div key={sub.href} className="flex items-center gap-2 rounded-md border bg-muted/15 px-3 py-2">
+                              <div key={sub.href} className="flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2">
                                 <Switch
                                   checked={!subHidden}
                                   onCheckedChange={() => toggleArrayValue("hiddenSubmenus", sub.href)}
                                 />
                                 <div className="min-w-0 flex-1 space-y-1">
-                                  <div className="truncate text-xs font-mono text-muted-foreground">{sub.href}</div>
+                                  <div className="truncate text-xs font-medium">
+                                    {sub.title}{" "}
+                                    <span className="font-mono text-[10px] text-muted-foreground">({sub.href})</span>
+                                  </div>
                                   <Input
-                                    className="h-8 text-xs"
+                                    className="h-7 text-xs"
                                     value={config.renamedSubmenus?.[sub.href] || ""}
                                     onChange={(e) =>
                                       setConfig((prev) => ({
@@ -602,21 +767,12 @@ export default function PlatformCustomizationPage() {
               <div>
                 <h3 className="text-base font-semibold">Block / Hide Specific Pages (URL Route Guard)</h3>
                 <p className="text-xs text-muted-foreground">
-                  Hidden pages are removed from navigation AND blocked if anyone opens their URL directly (e.g. `/reports` removes the Report page entirely).
+                  Hidden pages are removed from navigation AND blocked if anyone opens their URL directly or calls their report API.
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
-                {[
-                  "/reports",
-                  "/reports/invoices",
-                  "/reports/collection",
-                  "/services",
-                  "/accounting",
-                  "/finance/invoices",
-                  "/inventory/lifecycle",
-                  "/admin/audit-log",
-                ].map((quickPath) => {
+                {QUICK_PAGE_PATHS.map((quickPath) => {
                   const active = config.hiddenPages.includes(quickPath)
                   return (
                     <Button
@@ -676,7 +832,7 @@ export default function PlatformCustomizationPage() {
               <div>
                 <h3 className="text-base font-semibold">Edit Page Content / Header Override</h3>
                 <p className="text-xs text-muted-foreground">
-                  Modify the page title, subtitle/description, or display a custom notice banner for any route.
+                  Modify the page title, subtitle/description, or notice banner for any route.
                 </p>
               </div>
 
@@ -725,12 +881,91 @@ export default function PlatformCustomizationPage() {
             </CardContainer>
           </TabsContent>
 
-          {/* 4. PERMITTED PAGE ITEMS (REPORTS) */}
-          <TabsContent value="permitted" className="space-y-4">
+          {/* 4. IN-PAGE PERMISSIONS & CONTROLS (EVERY PAGE & ACTION) */}
+          <TabsContent value="permissions" className="space-y-4">
+            <CardContainer className="p-5 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-base font-semibold">
+                    In-Page Permissions &amp; Feature Controls (Enforced Globally Across ISP)
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Switch OFF any permission here to hide its UI buttons/tabs/sections inside pages AND block its API even for ISP Administrators. Software Team Super Admin retains full access.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary">
+                    {config.disabledPermissions.length} disabled
+                  </Badge>
+                  {config.disabledPermissions.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setConfig((prev) => ({ ...prev, disabledPermissions: [] }))}
+                    >
+                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Re-Enable All
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="relative max-w-md">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={permSearch}
+                  onChange={(e) => setPermSearch(e.target.value)}
+                  placeholder="Search permissions (e.g. customer, report, finance, tab_, nav_)..."
+                  className="pl-9"
+                />
+              </div>
+
+              <div className="space-y-4">
+                {groupedPermissions.map(([groupName, perms]) => (
+                  <div key={groupName} className="rounded-xl border p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="text-sm font-semibold capitalize">{groupName}</div>
+                      <Badge variant="outline" className="text-[11px]">{perms.length} permissions</Badge>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {perms.map((perm) => {
+                        const isDisabled = config.disabledPermissions.includes(perm.name)
+                        return (
+                          <div
+                            key={perm.id}
+                            className={`flex items-center justify-between rounded-lg border px-3 py-2 ${
+                              isDisabled ? "border-destructive/40 bg-destructive/5" : ""
+                            }`}
+                          >
+                            <div className="min-w-0 pr-2">
+                              <div className="truncate font-mono text-xs font-medium">{perm.name}</div>
+                              {perm.description && (
+                                <div className="truncate text-[11px] text-muted-foreground">
+                                  {perm.description}
+                                </div>
+                              )}
+                            </div>
+                            <Switch
+                              checked={!isDisabled}
+                              onCheckedChange={() => toggleArrayValue("disabledPermissions", perm.name)}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContainer>
+          </TabsContent>
+
+          {/* 5. REPORTS, ALLOWED COLUMNS & IN-PAGE SECTIONS */}
+          <TabsContent value="permitted" className="space-y-6">
+            {/* 5A: Permitted Report Types inside /reports */}
             <CardContainer className="p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-semibold">Permitted Report Types Inside Report Page</h3>
+                  <h3 className="text-base font-semibold">Permitted Report Types Inside General Reports Hub (/reports)</h3>
                   <p className="text-xs text-muted-foreground">
                     Restrict which report types appear and can be downloaded inside `/reports` (enforced on both UI and Backend API).
                   </p>
@@ -752,14 +987,146 @@ export default function PlatformCustomizationPage() {
 
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {REPORT_TYPES_CATALOG.map((rep) => {
-                  const enabled = allReportsPermitted || (permittedReports || []).includes(rep.key)
+                  const list = config.permittedPageItems?.reports
+                  const enabled = !Array.isArray(list) || list.length === 0 || list.includes(rep.key)
                   return (
                     <div key={rep.key} className="flex items-center justify-between rounded-lg border px-3 py-2.5">
                       <div className="min-w-0 pr-2">
                         <div className="truncate text-sm font-medium">{rep.label}</div>
                         <div className="font-mono text-[11px] text-muted-foreground">{rep.key}</div>
                       </div>
-                      <Switch checked={enabled} onCheckedChange={() => toggleReportType(rep.key)} />
+                      <Switch
+                        checked={enabled}
+                        onCheckedChange={() =>
+                          togglePermittedPageItem(
+                            "reports",
+                            rep.key,
+                            REPORT_TYPES_CATALOG.map((r) => r.key)
+                          )
+                        }
+                      />
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContainer>
+
+            {/* 5B: Allowed Report Columns per Report Type */}
+            <CardContainer className="p-5 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <Columns className="h-4 w-4 text-primary" />
+                  <div>
+                    <h3 className="text-base font-semibold">Allowed Report Columns (Per Report Type)</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Control which columns users can view in tables or export in Excel/CSV/PDF (enforced across UI &amp; Backend API).
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select value={selectedColumnReportKey} onValueChange={setSelectedColumnReportKey}>
+                    <SelectTrigger className="w-[260px]">
+                      <SelectValue placeholder="Choose report type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(reportColumnsCatalog).map(([key, meta]) => (
+                        <SelectItem key={key} value={key}>
+                          {meta.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        reportColumns: { ...prev.reportColumns, [selectedColumnReportKey]: [] },
+                      }))
+                    }
+                  >
+                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Allow All Columns
+                  </Button>
+                </div>
+              </div>
+
+              {activeColReport && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+                  {activeColReport.columns.map((col) => {
+                    const enabled = allColsEnabledForSelected || activeReportColsConfig!.includes(col.key)
+                    return (
+                      <div key={col.key} className="flex items-center justify-between rounded-lg border px-3 py-2">
+                        <div className="min-w-0 pr-2">
+                          <div className="truncate text-sm font-medium">{col.label}</div>
+                          <div className="font-mono text-[11px] text-muted-foreground">{col.key}</div>
+                        </div>
+                        <Switch
+                          checked={enabled}
+                          onCheckedChange={() => toggleReportColumn(selectedColumnReportKey, col.key)}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContainer>
+
+            {/* 5C: Inside Dedicated Report Pages & Dashboard Widgets */}
+            <CardContainer className="p-5 space-y-5">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="h-4 w-4 text-primary" />
+                <div>
+                  <h3 className="text-base font-semibold">
+                    Inside Report Pages &amp; Dashboard Components Visibility
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Hide/show individual KPI summaries, breakdowns, action buttons, and widgets inside `/reports/invoices`, `/reports/collection`, `/leads/reports`, `/reports/custom`, and Dashboard pages.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {Object.entries(pageSectionsCatalog).map(([pageKey, group]) => {
+                  const currentList = config.permittedPageItems?.[pageKey]
+                  const allOn = !Array.isArray(currentList) || currentList.length === 0
+                  const allItemKeys = group.items.map((i) => i.key)
+                  return (
+                    <div key={pageKey} className="rounded-xl border p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-sm font-semibold">{group.label}</div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            setConfig((prev) => ({
+                              ...prev,
+                              permittedPageItems: { ...prev.permittedPageItems, [pageKey]: [] },
+                            }))
+                          }
+                        >
+                          <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Reset (Allow All)
+                        </Button>
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {group.items.map((item) => {
+                          const enabled = allOn || currentList!.includes(item.key)
+                          return (
+                            <div key={item.key} className="flex items-center justify-between rounded-lg bg-muted/30 border px-3 py-2">
+                              <div className="min-w-0 pr-2">
+                                <div className="truncate text-xs font-medium">{item.label}</div>
+                                <div className="font-mono text-[10px] text-muted-foreground">{item.key}</div>
+                              </div>
+                              <Switch
+                                checked={enabled}
+                                onCheckedChange={() => togglePermittedPageItem(pageKey, item.key, allItemKeys)}
+                              />
+                            </div>
+                          )
+                        })}
+                      </div>
                     </div>
                   )
                 })}

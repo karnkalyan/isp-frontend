@@ -61,6 +61,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [impersonating, setImpersonating] = useState(false);
   const [defaultReadPermissions, setDefaultReadPermissions] = useState(true);
+  const [platformDisabledPermissions, setPlatformDisabledPermissions] = useState<string[]>([]);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const custom = e as CustomEvent<string[]>;
+      setPlatformDisabledPermissions(Array.isArray(custom.detail) ? custom.detail : []);
+    };
+    window.addEventListener("platform-disabled-permissions", handler);
+    return () => window.removeEventListener("platform-disabled-permissions", handler);
+  }, []);
 
   const setUser = useCallback((u: AuthUser | null) => {
     setUserState(u);
@@ -108,6 +118,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         setUser(data.user);
         setImpersonating(Boolean(data.impersonating));
+        if (Array.isArray((data as any).platformDisabledPermissions)) {
+          setPlatformDisabledPermissions((data as any).platformDisabledPermissions);
+        } else if (Array.isArray((data.user as any).platformDisabledPermissions)) {
+          setPlatformDisabledPermissions((data.user as any).platformDisabledPermissions);
+        }
         if (data.defaultReadPermissions !== undefined) {
           setDefaultReadPermissions(Boolean(data.defaultReadPermissions));
         }
@@ -135,12 +150,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const hasPermission = useCallback(
     (permission: string) => {
       if (!permission) return true;
-      if (isPlatformSuperAdmin || isSystemAdmin) return true;
+      if (isPlatformSuperAdmin) return true;
+      const lower = permission.toLowerCase();
+      if (platformDisabledPermissions.some((p) => String(p).toLowerCase() === lower)) {
+        return false;
+      }
+      if (isSystemAdmin) return true;
       const permList = (user as any)?.effectivePermissions ?? user?.role?.permissions;
       if (!Array.isArray(permList)) return false;
       return permList.some((p: any) => p?.name === permission);
     },
-    [user, isPlatformSuperAdmin, isSystemAdmin]
+    [user, isPlatformSuperAdmin, isSystemAdmin, platformDisabledPermissions]
   );
 
   const logout = useCallback(async () => {

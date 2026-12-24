@@ -192,7 +192,7 @@ export default function CreateSoftwareIssuePage() {
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-5xl space-y-6">
+      <div className="w-full space-y-6">
         <PageHeader
           title="Create Software Support Issue"
           description="Provide clear details, steps, and optional screenshots so our software support team can diagnose and resolve the issue quickly."
