@@ -45,6 +45,7 @@ interface AuthContextType {
   impersonating: boolean;
   defaultReadPermissions: boolean;
   isSystemAdmin: boolean;
+  isPlatformSuperAdmin: boolean;
   setUser: (user: AuthUser | null) => void;
   refreshUser: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
@@ -121,7 +122,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [setUser]);
 
   const roleNameLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase();
+  const isPlatformSuperAdmin = Boolean(user?.isPlatformSuperAdmin);
   const isSystemAdmin =
+    isPlatformSuperAdmin ||
     roleNameLower === "administrator" ||
     roleNameLower === "admin" ||
     roleNameLower === "super admin" ||
@@ -132,12 +135,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const hasPermission = useCallback(
     (permission: string) => {
       if (!permission) return true;
-      if (isSystemAdmin) return true;
+      if (isPlatformSuperAdmin || isSystemAdmin) return true;
       const permList = (user as any)?.effectivePermissions ?? user?.role?.permissions;
       if (!Array.isArray(permList)) return false;
       return permList.some((p: any) => p?.name === permission);
     },
-    [user, isSystemAdmin]
+    [user, isPlatformSuperAdmin, isSystemAdmin]
   );
 
   const logout = useCallback(async () => {
@@ -216,7 +219,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, impersonating, defaultReadPermissions, isSystemAdmin, setUser, refreshUser, hasPermission, logout, switchUser, revertToAdmin }}
+      value={{ user, loading, impersonating, defaultReadPermissions, isSystemAdmin, isPlatformSuperAdmin, setUser, refreshUser, hasPermission, logout, switchUser, revertToAdmin }}
     >
       {children}
     </AuthContext.Provider>

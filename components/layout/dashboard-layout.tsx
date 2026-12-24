@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext";
 import { toast } from "react-hot-toast";
 import { resolveDefaultLandingPath } from "@/lib/default-route";
 
@@ -55,6 +56,7 @@ const pathPermissionMap: Record<string, string | string[]> = {
   "/finance/requests": ["nav_inventory_requisition", "nav_finance_requests", "billing_read"],
   "/tasks": ["tasks_read", "tasks_read_self"],
   "/tickets": ["tickets_read", "tickets_read_self"],
+  "/support/software-forum": ["nav_support_software_forum", "support_software_forum_create"],
   "/mail/templates": "settings_read",
   "/mail": "dashboard_view",
   "/nettv": "services_read",
@@ -91,7 +93,8 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
   
-  const { user, loading, hasPermission } = useAuth();
+  const { user, loading, hasPermission, isPlatformSuperAdmin } = useAuth();
+  const { customization, isPageHidden } = usePlatformCustomization();
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthorized, setIsAuthorized] = useState(true);
@@ -151,18 +154,19 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   useEffect(() => {
-    if (typeof document === "undefined" || !ispDisplayName) return;
+    const effectiveBrand = customization.serviceNameOverride || ispDisplayName;
+    if (typeof document === "undefined" || !effectiveBrand) return;
     const rawTitle = document.title || "";
     const cleanedBase = rawTitle
       .replace(/\s*\|\s*(KisanNET Dashboard|Simul ISP Dashboard|ISP Dashboard)$/i, "")
       .replace(/\s*-\s*(ISP Dashboard|ISP Management Dashboard)$/i, "")
       .trim();
     if (!cleanedBase || /^(ISP Management Dashboard|Radius Manager)$/i.test(cleanedBase)) {
-      document.title = `${ispDisplayName} - ISP Dashboard`;
-    } else if (!cleanedBase.toLowerCase().includes(ispDisplayName.toLowerCase())) {
-      document.title = `${cleanedBase} | ${ispDisplayName}`;
+      document.title = `${effectiveBrand} - ISP Dashboard`;
+    } else if (!cleanedBase.toLowerCase().includes(effectiveBrand.toLowerCase())) {
+      document.title = `${cleanedBase} | ${effectiveBrand}`;
     }
-  }, [pathname, ispDisplayName]);
+  }, [pathname, ispDisplayName, customization.serviceNameOverride]);
 
   useEffect(() => {
     const resize = () => {
@@ -188,6 +192,26 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading || !mounted) return;
 
+    if (pathname?.startsWith("/super-admin") && !isPlatformSuperAdmin) {
+      const fallbackPath = resolveDefaultLandingPath(hasPermission, normalizedRole);
+      setIsAuthorized(false);
+      toast.error("Access Denied: Platform Setup is restricted to Software Team Super Admin.");
+      if (fallbackPath && fallbackPath !== pathname) {
+        router.replace(fallbackPath);
+      }
+      return;
+    }
+
+    if (!isPlatformSuperAdmin && isPageHidden(pathname || "")) {
+      const fallbackPath = resolveDefaultLandingPath(hasPermission, normalizedRole);
+      setIsAuthorized(false);
+      toast.error("This page has been disabled in Platform Setup.");
+      if (fallbackPath && fallbackPath !== pathname) {
+        router.replace(fallbackPath);
+      }
+      return;
+    }
+
     // Guard matching paths
     const keys = Object.keys(pathPermissionMap).sort((a, b) => b.length - a.length);
     const matchedKey = keys.find(key => pathname === key || pathname.startsWith(key + "/"));
@@ -212,7 +236,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
       }
     }
     setIsAuthorized(true);
-  }, [pathname, user, loading, router, hasPermission, mounted]);
+  }, [pathname, user, loading, router, hasPermission, mounted, isPlatformSuperAdmin, isPageHidden, normalizedRole]);
 
   useEffect(() => {
     if (!mounted || loading || !user) return;

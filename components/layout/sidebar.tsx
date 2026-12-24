@@ -37,6 +37,7 @@ import Link from "next/link"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { apiRequest, buildApiAssetUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
+import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
 
 interface SidebarProps {
   open: boolean
@@ -401,10 +402,11 @@ const menuCategories: MenuCategory[] = [
       {
         title: "Support Tickets",
         icon: HelpCircle,
-        permission: ["tickets_manage", "nav_tickets_create"],
+        permission: ["tickets_manage", "nav_tickets_create", "nav_support_software_forum"],
         submenu: [
           { title: "Support Tickets", href: "/tickets", permission: "tickets_manage" },
           { title: "Create Ticket", href: "/tickets/create", permission: "nav_tickets_create" },
+          { title: "Software Support Forum", href: "/support/software-forum", permission: "nav_support_software_forum" },
         ],
       },
     ],
@@ -492,7 +494,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
   const [showTooltip, setShowTooltip] = useState(true)
   const [brand, setBrand] = useState<string>("ISP Manager")
   const [sidebarBranding, setSidebarBranding] = useState<SidebarBranding>({})
-  const { user, hasPermission } = useAuth()
+  const { user, hasPermission, isPlatformSuperAdmin } = useAuth()
+  const { customization, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel } = usePlatformCustomization()
 
   const filteredMenuCategories = useMemo(() => {
     if (!user) return []
@@ -547,30 +550,54 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
           }))
       : menuCategories;
 
-    return roleMenuCategories.map(category => ({
+    const baseFiltered = roleMenuCategories.map(category => ({
       ...category,
       items: (category.category === "Customer Portal" && !isCustomer ? [] : category.items).map(item => {
+        if (!isPlatformSuperAdmin && isMenuHidden(item.title)) return null
+        if (!isPlatformSuperAdmin && item.href && isSubmenuHidden(item.href)) return null
+
+        const resolvedTitle = getMenuLabel(item.title)
         if (item.submenu) {
-          const filteredSubmenu = item.submenu.filter(sub => {
-            const isCustomerView = sub.href.startsWith("/customer/")
-            if (isCustomerView && !isCustomer) return false;
-            if (!isCustomerView && isCustomer) return false;
-            if (sub.href === "/finance/wallet/company" && !isCompanyWalletAdmin) return false;
-            return canAccess(sub.permission)
-          })
+          const filteredSubmenu = item.submenu
+            .filter(sub => {
+              const isCustomerView = sub.href.startsWith("/customer/")
+              if (isCustomerView && !isCustomer) return false;
+              if (!isCustomerView && isCustomer) return false;
+              if (sub.href === "/finance/wallet/company" && !isCompanyWalletAdmin) return false;
+              if (!isPlatformSuperAdmin && isSubmenuHidden(sub.href)) return false;
+              return canAccess(sub.permission)
+            })
+            .map(sub => ({
+              ...sub,
+              title: getSubmenuLabel(sub.href, sub.title),
+            }))
           if (filteredSubmenu.length === 0) return null
 
-          return { ...item, submenu: filteredSubmenu }
+          return { ...item, title: resolvedTitle, submenu: filteredSubmenu }
         }
 
         const isCustomerPortalItem = item.href?.startsWith("/customer/")
         if (isCustomerPortalItem && !isCustomer) return null
         if (!isCustomerPortalItem && isCustomer) return null
         if (!canAccess(item.permission)) return null
-        return item
+        return { ...item, title: resolvedTitle }
       }).filter((item): item is MenuItem => item !== null)
     })).filter(category => category.items.length > 0)
-  }, [user, hasPermission])
+
+    if (isPlatformSuperAdmin) {
+      baseFiltered.push({
+        category: "Software Team",
+        items: [
+          {
+            title: "Platform Setup",
+            icon: Crown,
+            href: "/super-admin/customization",
+          },
+        ],
+      })
+    }
+    return baseFiltered
+  }, [user, hasPermission, isPlatformSuperAdmin, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel])
 
   // Check for dark mode
   useEffect(() => {
@@ -638,7 +665,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
   };
 
 
-  const brandInitials = useMemo(() => getBrandInitials(brand), [brand]);
+  const displayBrand = customization.serviceNameOverride || brand
+  const brandInitials = useMemo(() => getBrandInitials(displayBrand), [displayBrand]);
   const activeLogoUrl = useMemo(() => {
     const logoPath = open
       ? isDarkMode
@@ -787,14 +815,14 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
             {activeLogoUrl ? (
               <img
                 src={activeLogoUrl}
-                alt={brand}
+                alt={displayBrand}
                 className={cn(
                   "block object-contain",
                   open ? "h-9 max-w-[168px]" : "h-9 w-9"
                 )}
               />
             ) : open ? (
-              <span className="truncate text-xl font-bold gradient-text">{brand}</span>
+              <span className="truncate text-xl font-bold gradient-text">{displayBrand}</span>
             ) : (
               <span className="text-xl font-bold gradient-text">{brandInitials}</span>
             )}

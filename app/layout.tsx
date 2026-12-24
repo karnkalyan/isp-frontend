@@ -7,6 +7,7 @@ import { Toaster } from "react-hot-toast";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { BranchProvider } from "@/contexts/BranchContext";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { PlatformCustomizationProvider } from "@/contexts/PlatformCustomizationContext";
 import { LicenseExpiredModal } from "@/components/license-expired-modal";
 import { RootDashboardShell } from "@/components/layout/root-dashboard-shell";
 
@@ -82,6 +83,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           disableTransitionOnChange
         >
           <AuthProvider>
+            <PlatformCustomizationProvider>
             <WebSocketProvider>
               <BranchProvider>
                 <RootDashboardShell>{children}</RootDashboardShell>
@@ -110,6 +112,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 }}
               />
             </WebSocketProvider>
+            </PlatformCustomizationProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

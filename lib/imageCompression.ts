@@ -79,3 +79,80 @@ export async function compressImageFile(
     return { file, originalSize, compressedSize: originalSize };
   }
 }
+
+/**
+ * Compresses an uploaded screenshot using Canvas and converts it to WebP.
+ * Large images are proportionally resized and compressed across quality steps.
+ */
+export async function compressImageToWebp(
+  file: File,
+  options: { maxDimension?: number; targetBytes?: number } = {}
+): Promise<File> {
+  const maxDimension = options.maxDimension ?? 1600;
+  const targetBytes = options.targetBytes ?? 450 * 1024;
+
+  if (typeof window === "undefined" || !file.type.startsWith("image/")) {
+    return file;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = async () => {
+      try {
+        URL.revokeObjectURL(objectUrl);
+        let { width, height } = img;
+        if (width > maxDimension || height > maxDimension) {
+          const ratio = Math.min(maxDimension / width, maxDimension / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const toWebpBlob = (quality: number) =>
+          new Promise<Blob | null>((res) => canvas.toBlob((b) => res(b), "image/webp", quality));
+
+        const qualities = [0.84, 0.72, 0.6, 0.48];
+        let bestBlob: Blob | null = null;
+
+        for (const q of qualities) {
+          const blob = await toWebpBlob(q);
+          if (!blob) continue;
+          bestBlob = blob;
+          if (blob.size <= targetBytes) break;
+        }
+
+        if (!bestBlob) {
+          resolve(file);
+          return;
+        }
+
+        const baseName = file.name.replace(/\.[^/.]+$/, "") || `screenshot-${Date.now()}`;
+        const webpFile = new File([bestBlob], `${baseName}.webp`, {
+          type: "image/webp",
+          lastModified: Date.now(),
+        });
+        resolve(webpFile);
+      } catch {
+        resolve(file);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(file);
+    };
+
+    img.src = objectUrl;
+  });
+}

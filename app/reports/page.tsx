@@ -13,6 +13,7 @@ import { toast } from "react-hot-toast"
 import { FileSpreadsheet, FileText, Loader2, BarChart3, Users, UserPlus, Package, Ticket, ListChecks } from "lucide-react"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
+import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
 
 type Branch = {
   id: number
@@ -49,6 +50,9 @@ const REPORT_TYPES = [
 
 export default function ReportsPage() {
   const { hasPermission, isSystemAdmin } = useAuth()
+  const { isPageItemPermitted, getPageOverride, isSubmenuHidden } = usePlatformCustomization()
+  const permittedReportTypes = REPORT_TYPES.filter((r) => isPageItemPermitted("reports", r.value))
+  const reportPageOverride = getPageOverride("/reports")
   const canExportData = isSystemAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))
   const [branches, setBranches] = useState<Branch[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
@@ -58,6 +62,12 @@ export default function ReportsPage() {
 
   // Single selection state
   const [selectedReport, setSelectedReport] = useState("leads")
+
+  useEffect(() => {
+    if (permittedReportTypes.length > 0 && !permittedReportTypes.some((r) => r.value === selectedReport)) {
+      setSelectedReport(permittedReportTypes[0].value)
+    }
+  }, [permittedReportTypes, selectedReport])
 
   // Unified Filters State
   const [filters, setFilters] = useState({
@@ -215,20 +225,20 @@ export default function ReportsPage() {
     <DashboardLayout>
       <div className="w-full px-4 py-6 space-y-6">
         <PageHeader
-          title="Reporting & Exports Hub"
-          description={`${overview?.isp?.companyName || overview?.isp?.name || "ISP"} reporting, audits, performance logs, and inventory exports`}
+          title={reportPageOverride?.title || "Reporting & Exports Hub"}
+          description={reportPageOverride?.description || `${overview?.isp?.companyName || overview?.isp?.name || "ISP"} reporting, audits, performance logs, and inventory exports`}
           actions={[
-            {
+            ...(!isSubmenuHidden("/reports/invoices") ? [{
               label: "Open Billing Invoices Report",
               href: "/reports/invoices",
               icon: <FileText className="h-4 w-4" />,
-            },
-            {
+            }] : []),
+            ...(!isSubmenuHidden("/reports/collection") ? [{
               label: "Open Collection & Recharge Report",
               href: "/reports/collection",
               icon: <BarChart3 className="h-4 w-4" />,
-              variant: "outline",
-            },
+              variant: "outline" as const,
+            }] : []),
           ]}
         />
 
@@ -262,7 +272,7 @@ export default function ReportsPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-popover border-border">
-                  {REPORT_TYPES.map((report) => (
+                  {permittedReportTypes.map((report) => (
                     <SelectItem key={report.value} value={report.value}>
                       {report.label}
                     </SelectItem>
@@ -270,7 +280,7 @@ export default function ReportsPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground mt-1.5">
-                {REPORT_TYPES.find(r => r.value === selectedReport)?.description}
+                {permittedReportTypes.find(r => r.value === selectedReport)?.description}
               </p>
             </div>
 
