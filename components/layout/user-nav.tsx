@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { LogOut, Users, RotateCcw, Search, X, User as UserIcon } from "lucide-react"
+import { useState, useEffect, useCallback } from "react"
+import { LogOut, Users, RotateCcw, Search, X, User as UserIcon, Wallet, Building2, Check, ArrowRightLeft } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { toast } from "react-hot-toast"
@@ -26,19 +26,40 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useAuth } from "@/contexts/AuthContext"
+import { useBranch } from "@/contexts/BranchContext"
 import { Badge } from "@/components/ui/badge"
 
 export function UserNav() {
   const router = useRouter()
-  const { user, impersonating, logout, switchUser, revertToAdmin } = useAuth()
+  const { user, impersonating, logout, switchUser, revertToAdmin, hasPermission } = useAuth()
+  const { branches, selectedBranchId, setSelectedBranchId } = useBranch()
   const [switchOpen, setSwitchOpen] = useState(false)
   const [usersList, setUsersList] = useState<any[]>([])
   const [userSearch, setUserSearch] = useState("")
   const [loadingUsers, setLoadingUsers] = useState(false)
   const [switching, setSwitching] = useState(false)
+  const [walletSummary, setWalletSummary] = useState<any>(null)
 
-  const roleLower = String(user?.role?.name || "").toLowerCase()
-  const isAdmin = ["admin", "isp_admin", "administrator", "super_admin", "global admin", "global_admin"].includes(roleLower)
+  const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role?.name || "")).toLowerCase()
+  const isAdmin = ["admin", "isp_admin", "administrator", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower)
+  const isCustomer = roleLower === "customer"
+  const isGlobalRole = isAdmin || roleLower === "global manager" || roleLower.startsWith("global ")
+  const canShowWallet = Boolean(!isCustomer && hasPermission("finance_show_balance_header"))
+  const canSwitchBranch = Boolean(!isCustomer && !isGlobalRole && branches.length > 1)
+
+  const refreshWalletSummary = useCallback(async () => {
+    if (!canShowWallet) return
+    try {
+      const res = await apiRequest<{ success: boolean; data: any }>("/wallet/my-balance", { method: "GET", suppressToast: true })
+      setWalletSummary(res?.data ?? null)
+    } catch {
+      // silent
+    }
+  }, [canShowWallet])
+
+  useEffect(() => {
+    refreshWalletSummary()
+  }, [refreshWalletSummary, selectedBranchId])
 
   const openSwitchModal = async () => {
     setSwitchOpen(true)
@@ -84,12 +105,25 @@ export function UserNav() {
 
   if (!user) return null
 
-  const roleName = user.role?.name || "User"
-  const branchName = user.branch?.name || null
+  const roleName = (typeof user.role === "string" ? user.role : user.role?.name) || "User"
+  const currentBranchObj = branches.find((b: any) => Number(b.id) === Number(selectedBranchId))
+  const branchName = currentBranchObj?.name || user.branch?.name || null
+  const primaryWalletBalance = walletSummary
+    ? (walletSummary.scope === "GLOBAL"
+        ? Number(walletSummary.totalOrganizationBalance ?? 0)
+        : walletSummary.scope === "ORGANIZATION"
+          ? Number(walletSummary.organization?.walletBalance ?? 0)
+          : Number(walletSummary.branch?.walletBalance ?? 0))
+    : null
+  const subBranchWalletBalance = walletSummary
+    ? (walletSummary.scope === "GLOBAL" || walletSummary.scope === "ORGANIZATION"
+        ? Number(walletSummary.totalSubBranchBalance ?? 0)
+        : null)
+    : null
 
   return (
     <>
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => { if (open) refreshWalletSummary() }}>
       <DropdownMenuTrigger asChild>
         <button className="relative h-8 w-8 rounded-full focus:outline-none" aria-label="User menu">
           <Avatar className="h-8 w-8 border border-border/50 hover:border-primary/50 transition-colors">
@@ -117,6 +151,66 @@ export function UserNav() {
             </div>
           </div>
         </DropdownMenuLabel>
+        {canShowWallet && (
+          <>
+            <DropdownMenuSeparator />
+            <div className="px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => router.push("/finance/wallet/branches")}
+                className="w-full rounded-md border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5 text-left transition-colors hover:bg-emerald-500/15"
+              >
+                <div className="flex items-center justify-between text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Wallet className="h-3.5 w-3.5" />
+                    Wallet Balance
+                  </span>
+                  <span className="font-mono font-bold">
+                    {primaryWalletBalance === null ? "..." : `NPR ${primaryWalletBalance.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`}
+                  </span>
+                </div>
+                {subBranchWalletBalance !== null && (
+                  <div className="mt-0.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                    <span>Sub-Branches</span>
+                    <span className="font-mono font-medium">
+                      NPR {subBranchWalletBalance.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                )}
+              </button>
+            </div>
+          </>
+        )}
+        {canSwitchBranch && (
+          <>
+            <DropdownMenuSeparator />
+            <div className="px-2 py-1.5 space-y-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground px-1">
+                <ArrowRightLeft className="h-3 w-3" />
+                Switch Branch
+              </div>
+              <div className="max-h-36 overflow-y-auto space-y-0.5 pr-0.5">
+                {branches.map((branch: any) => {
+                  const isActiveBranch = Number(branch.id) === Number(selectedBranchId)
+                  return (
+                    <button
+                      key={branch.id}
+                      type="button"
+                      onClick={() => setSelectedBranchId(Number(branch.id))}
+                      className={`w-full flex items-center justify-between rounded px-2 py-1 text-xs transition-colors ${isActiveBranch ? "bg-primary/15 text-primary font-semibold" : "hover:bg-accent text-foreground"}`}
+                    >
+                      <span className="inline-flex items-center gap-1.5 truncate">
+                        <Building2 className="h-3 w-3 shrink-0 opacity-70" />
+                        <span className="truncate">{branch.name}</span>
+                      </span>
+                      {isActiveBranch && <Check className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => router.push("/profile")} className="cursor-pointer">
           <UserIcon className="mr-2 h-4 w-4" aria-hidden="true" />

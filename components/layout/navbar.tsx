@@ -20,6 +20,7 @@ import { NavbarSmsCreditBadge } from "@/components/layout/navbar-sms-credit-badg
 import { NavbarLicenseBadge } from "@/components/layout/navbar-license-badge";
 import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBranch } from "@/contexts/BranchContext";
 import { apiRequest } from "@/lib/api";
 import { getDefaultVoipProvider } from "@/lib/voip";
 import { useWebSocket } from "@/contexts/WebSocketContext";
@@ -37,6 +38,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [inquiryDialogOpen, setInquiryDialogOpen] = useState(false);
   const [walletQrOpen, setWalletQrOpen] = useState(false);
   const { user } = useAuth();
+  const { branches } = useBranch();
   const nepalPayStatus = useNepalPayStatus(user?.branchId ?? null);
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
@@ -46,7 +48,17 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
   const normalizedRole = String(roleName || "").toLowerCase();
   const isCustomer = normalizedRole === "customer";
-  const isGlobalRole = normalizedRole === "administrator" || normalizedRole.startsWith("global ");
+  const isGlobalRole = [
+    "administrator",
+    "admin",
+    "super admin",
+    "superadmin",
+    "isp_admin",
+    "isp admin",
+    "global manager",
+    "global admin",
+  ].includes(normalizedRole) || normalizedRole.startsWith("global ");
+  const showMobileBranchSwitcher = Boolean(!isCustomer && !isGlobalRole && branches.length > 1);
   const assignedExtension = String(user?.yeastarExt || user?.extId || "").trim();
 
   useEffect(() => {
@@ -237,15 +249,15 @@ export function Navbar({ onMenuClick }: NavbarProps) {
         style={headerStyle}
         suppressHydrationWarning
       >
-        <div className="flex h-14 items-center px-4">
-          <div className="flex items-center gap-2 md:gap-4">
+        <div className="flex h-14 items-center px-2.5 sm:px-4 gap-1.5">
+          <div className="flex items-center gap-1.5 md:gap-4 shrink-0">
             <Button variant="ghost" size="icon" onClick={onMenuClick} aria-label="Toggle menu" className={isCustomer ? "hidden md:inline-flex" : ""}>
               <Menu className="h-5 w-5" />
             </Button>
           </div>
 
           {/* Search */}
-          <div className={`${showSearch ? "flex" : "hidden md:flex"} flex-1 items-center px-2 md:px-4 max-w-md ml-4`}>
+          <div className={`${showSearch ? "flex" : "hidden md:flex"} flex-1 items-center px-1.5 md:px-4 max-w-md ml-1 md:ml-4`}>
             <div className="relative w-full group">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors duration-200" />
               <Input
@@ -273,8 +285,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 ml-auto">
-            {!isCustomer && <NavbarLicenseBadge />}
+          <div className="flex items-center gap-1 sm:gap-2 ml-auto min-w-0">
+            {!isCustomer && <span className="hidden sm:inline-flex"><NavbarLicenseBadge /></span>}
             {!isCustomer && <NavbarWalletBadge />}
             {!isCustomer && nepalPayStatus.enabled && nepalPayStatus.configured && nepalPayStatus.showInBranch && (
               <>
@@ -348,6 +360,12 @@ export function Navbar({ onMenuClick }: NavbarProps) {
             <UserNav />
           </div>
         </div>
+        {showMobileBranchSwitcher && (
+          <div className="flex lg:hidden items-center justify-between gap-2 px-3 py-1.5 border-t border-border/40 bg-background/50">
+            <span className="text-[11px] font-medium text-muted-foreground shrink-0">Branch:</span>
+            <BranchSwitcher className="flex-1 min-w-0" triggerClassName="w-full h-8 text-xs" />
+          </div>
+        )}
       </header>
 
       <SearchModal open={searchModalOpen} onOpenChange={handleOpenChange} initialQuery={searchQuery} />

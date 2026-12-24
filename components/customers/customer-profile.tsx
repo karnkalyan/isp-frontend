@@ -1823,6 +1823,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const [cancelAdjustNextDates, setCancelAdjustNextDates] = useState(true)
   const [cancelNextStartDate, setCancelNextStartDate] = useState("")
   const [cancelNextEndDate, setCancelNextEndDate] = useState("")
+  const [cancelRestoreOrderId, setCancelRestoreOrderId] = useState<string>("")
   const [adjustDatesOrderTarget, setAdjustDatesOrderTarget] = useState<any | null>(null)
   const [adjustStartDate, setAdjustStartDate] = useState("")
   const [adjustEndDate, setAdjustEndDate] = useState("")
@@ -1862,6 +1863,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
       setCancelAdjustNextDates(true)
       setCancelNextStartDate("")
       setCancelNextEndDate("")
+      setCancelRestoreOrderId("")
       return
     }
     let alive = true
@@ -1870,6 +1872,13 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
         if (!alive) return
         setCancelPreview(res)
         setCancelDeductionAmount(String(res?.suggestedDeduction ?? 0))
+        if (res?.defaultPreviousOrderId) {
+          setCancelRestoreOrderId(String(res.defaultPreviousOrderId))
+        } else if (Array.isArray(res?.previousActiveOrders) && res.previousActiveOrders.length > 0) {
+          setCancelRestoreOrderId(String(res.previousActiveOrders[0].id))
+        } else {
+          setCancelRestoreOrderId("NONE")
+        }
         if (res?.nextActiveOrder) {
           setCancelAdjustNextDates(true)
           setCancelNextStartDate(toNepalDateInput(res.nextActiveOrder.suggestedStart || res.nextActiveOrder.currentPackageStart))
@@ -1885,6 +1894,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
         setCancelDeductionAmount("0")
         setCancelNextStartDate("")
         setCancelNextEndDate("")
+        setCancelRestoreOrderId("")
       })
     return () => { alive = false }
   }, [cancelOrderTarget?.id])
@@ -6035,11 +6045,48 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
               </div>
             )}
 
+            {!cancelPreview?.nextActiveOrder && Array.isArray(cancelPreview?.previousActiveOrders) && cancelPreview.previousActiveOrders.length > 0 && (() => {
+              const selectedPrev = cancelPreview.previousActiveOrders.find((o: any) => String(o.id) === String(cancelRestoreOrderId)) || null
+              return (
+                <div className="rounded-lg border border-indigo-200 bg-indigo-50/60 dark:border-indigo-800/60 dark:bg-indigo-950/25 p-3 space-y-2 text-sm">
+                  <Label htmlFor="profile-cancel-prev-order" className="text-xs font-semibold text-indigo-900 dark:text-indigo-200">
+                    Restore Expiry Date From Previous Active Invoice
+                  </Label>
+                  <Select
+                    value={cancelRestoreOrderId || String(cancelPreview.defaultPreviousOrderId || cancelPreview.previousActiveOrders[0].id)}
+                    onValueChange={(val) => setCancelRestoreOrderId(val)}
+                    disabled={cancelSubmitting}
+                  >
+                    <SelectTrigger id="profile-cancel-prev-order" className="w-full bg-background text-xs h-9">
+                      <SelectValue placeholder="Select previous active invoice..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {cancelPreview.previousActiveOrders.map((prev: any) => (
+                        <SelectItem key={prev.id} value={String(prev.id)} className="text-xs">
+                          Order #{prev.id}{prev.invoiceId ? ` (Inv #${prev.invoiceId})` : ""} • {prev.packageName || "Package"} • Exp: {toNepalDateInput(prev.packageEnd) || "—"}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value="NONE" className="text-xs text-muted-foreground">
+                        Auto-subtract duration (do not restore from older invoice)
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {selectedPrev && (
+                    <p className="text-[11px] text-indigo-800 dark:text-indigo-300">
+                      Customer expiry date will revert to{" "}
+                      <span className="font-mono font-semibold">{toNepalDateInput(selectedPrev.packageEnd) || "—"}</span>{" "}
+                      (from Order #{selectedPrev.id} • {toNepalDateInput(selectedPrev.packageStart) || "—"} to {toNepalDateInput(selectedPrev.packageEnd) || "—"}).
+                    </p>
+                  )}
+                </div>
+              )
+            })()}
+
             <div className="space-y-1.5">
-              <Label htmlFor="profile-cancel-reason">Cancellation Reason</Label>
+              <Label htmlFor="profile-cancel-reason">Cancellation Comment / Reason <span className="text-red-500">*</span></Label>
               <Input
                 id="profile-cancel-reason"
-                placeholder="e.g. Wrong package selected / duplicate recharge"
+                placeholder="e.g. Wrong package selected / duplicate recharge (required)"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 disabled={cancelSubmitting}
@@ -6049,7 +6096,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
             <div className="rounded-md bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 p-2.5 text-xs text-red-700 dark:text-red-300">
               {cancelPreview?.nextActiveOrder
                 ? "Remaining active invoice dates and customer RADIUS expiration will be synced safely without wiping newer paid periods."
-                : "Customer's subscription expiration date will be reversed back to its previous expiry date and synced to RADIUS."}
+                : "Customer's subscription expiration date will be restored to the selected previous active invoice's expiry date and synced to RADIUS."}
             </div>
           </div>
           <DialogFooter className="gap-2">
@@ -6064,17 +6111,23 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
             <Button
               type="button"
               variant="destructive"
-              disabled={cancelSubmitting}
+              disabled={cancelSubmitting || !cancelReason.trim()}
               onClick={async () => {
                 if (!cancelOrderTarget) return
+                const cleanReason = cancelReason.trim()
+                if (!cleanReason) {
+                  toast.error("Please enter a cancellation comment/reason")
+                  return
+                }
                 try {
                   setCancelSubmitting(true)
                   const res = await apiRequest<any>(`/billing/orders/${cancelOrderTarget.id}/cancel`, {
                     method: "POST",
                     body: JSON.stringify({
-                      reason: cancelReason.trim() || "Cancelled by administrator",
+                      reason: cleanReason,
                       releaseInvoiceNumber: cancelReleaseInvoiceNo,
                       deductionAmount: Math.max(0, Number(cancelDeductionAmount || 0) || 0),
+                      ...(cancelRestoreOrderId ? { restoreFromOrderId: cancelRestoreOrderId } : {}),
                       ...(cancelPreview?.nextActiveOrder ? {
                         adjustNextInvoiceDates: cancelAdjustNextDates,
                         nextOrderId: cancelPreview.nextActiveOrder.id,
@@ -7844,9 +7897,9 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                             <div className="text-sm text-muted-foreground mt-1">
                               Order Date: {formatDate(order.orderDate)} | Package: {order.packageStart} to {order.packageEnd}
                             </div>
-                            {isCancelledOrder && order.cancelNote && (
-                              <div className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">
-                                {order.cancelNote}
+                            {isCancelledOrder && (
+                              <div className="mt-2 rounded-md border border-red-200 dark:border-red-800/70 bg-red-50/80 dark:bg-red-950/35 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-300">
+                                {order.cancelNote || "CANCELLED (No cancellation reason recorded)"}
                               </div>
                             )}
                           </div>

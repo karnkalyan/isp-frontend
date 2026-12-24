@@ -13,12 +13,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Building2, Store, Landmark } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function BranchSwitcher({ className }: { className?: string }) {
+export function BranchSwitcher({ className, triggerClassName }: { className?: string; triggerClassName?: string }) {
   const { branches, selectedBranchId, setSelectedBranchId, loading } = useBranch();
   const { user } = useAuth();
 
   // Admin / Global roles see ALL data — no branch switching needed
-  const roleName = (user?.role?.name || '').toLowerCase();
+  const roleName = (typeof user?.role === 'string' ? user.role : (user?.role?.name || '')).toLowerCase();
   const isGlobalRole = roleName === 'administrator' ||
                        roleName === 'admin' ||
                        roleName === 'super admin' ||
@@ -51,7 +51,7 @@ export function BranchSwitcher({ className }: { className?: string }) {
         value={selectedBranchId?.toString()} 
         onValueChange={(val) => setSelectedBranchId(parseInt(val))}
       >
-        <SelectTrigger className="h-9 w-[180px] bg-background/50 border-border/50 backdrop-blur-sm hover:border-primary/50 transition-all">
+        <SelectTrigger className={cn("h-9 w-[180px] bg-background/50 border-border/50 backdrop-blur-sm hover:border-primary/50 transition-all", triggerClassName)}>
           <div className="flex items-center gap-2 overflow-hidden">
             {currentBranch?.type === 'MAIN' ? (
               <Landmark className="h-4 w-4 text-primary shrink-0" />
