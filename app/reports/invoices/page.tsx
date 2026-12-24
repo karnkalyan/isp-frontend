@@ -159,8 +159,16 @@ function formatNPR(value: number | null | undefined): string {
 }
 
 export default function BillingInvoicesReportPage() {
-  const { isPlatformSuperAdmin, hasPermission } = useAuth()
-  const { isPageItemPermitted, getPageOverride, isReportColumnAllowed } = usePlatformCustomization()
+  const { user, isPlatformSuperAdmin, isSystemAdmin, hasPermission } = useAuth()
+  const { isPageItemPermitted, getPageOverride, isReportColumnAllowed, isPermissionDisabled } = usePlatformCustomization()
+  const roleLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase()
+  const isAdminOrGlobal =
+    isSystemAdmin ||
+    roleLower === "global manager" ||
+    roleLower === "global support" ||
+    roleLower === "global_support" ||
+    roleLower.startsWith("global ") ||
+    roleLower.startsWith("global_")
   const pageOverride = getPageOverride("/reports/invoices")
   const showSummary = isPageItemPermitted("reports_invoices", "summary")
   const showByOrgBranch = isPageItemPermitted("reports_invoices", "byOrgBranch")
@@ -172,7 +180,10 @@ export default function BillingInvoicesReportPage() {
   const canExport =
     (isPlatformSuperAdmin || (hasPermission("export_data") && !hasPermission("customer_disable_excel_export_report"))) &&
     isPageItemPermitted("reports_invoices", "export")
-  const canViewAccountingUrl = isPlatformSuperAdmin || hasPermission("billing_view_accounting_url")
+  const canViewAccountingUrl =
+    isPlatformSuperAdmin ||
+    (!isPermissionDisabled("billing_view_accounting_url") &&
+      (isAdminOrGlobal || hasPermission("billing_view_accounting_url")))
   const showColInv = isReportColumnAllowed("invoices", "invoiceNumber") || isReportColumnAllowed("invoices", "orderId")
   const showColDate = isReportColumnAllowed("invoices", "billingDate") || isReportColumnAllowed("invoices", "dueDate")
   const showColCust = isReportColumnAllowed("invoices", "customerName") || isReportColumnAllowed("invoices", "username") || isReportColumnAllowed("invoices", "customerCode") || isReportColumnAllowed("invoices", "phone")

@@ -136,7 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [setUser]);
 
-  const roleNameLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").toLowerCase();
+  const roleNameLower = String(typeof user?.role === "string" ? user.role : user?.role?.name || "").trim().toLowerCase();
   const isPlatformSuperAdmin = Boolean(user?.isPlatformSuperAdmin);
   const isSystemAdmin =
     isPlatformSuperAdmin ||
@@ -145,13 +145,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     roleNameLower === "super admin" ||
     roleNameLower === "superadmin" ||
     roleNameLower === "isp_admin" ||
-    roleNameLower === "isp admin";
+    roleNameLower === "isp admin" ||
+    roleNameLower === "global admin" ||
+    roleNameLower === "global_admin";
 
   const hasPermission = useCallback(
     (permission: string) => {
       if (!permission) return true;
-      if (isPlatformSuperAdmin) return true;
       const lower = permission.toLowerCase();
+      const isNegativeRestrictionFlag =
+        lower.includes("_disable_") ||
+        lower.startsWith("disable_") ||
+        lower.endsWith("_readonly") ||
+        lower === "sub_readonly";
+
+      if (isNegativeRestrictionFlag) {
+        if (isPlatformSuperAdmin || isSystemAdmin) return false;
+        const permList = (user as any)?.effectivePermissions ?? user?.role?.permissions;
+        if (!Array.isArray(permList)) return false;
+        return permList.some((p: any) => p?.name === permission);
+      }
+
+      if (isPlatformSuperAdmin) return true;
       if (platformDisabledPermissions.some((p) => String(p).toLowerCase() === lower)) {
         return false;
       }
