@@ -539,9 +539,9 @@ export function ExtraChargesSettings() {
                 <Plus className="mr-2 h-4 w-4" /> Add New Item
               </Button>
             ) : (
-              <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                Nepurix Pull Only — Local creation disabled in Master Settings
-              </span>
+                <span className="inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                  Accounting Sync Only — Local item creation disabled
+                </span>
             )}
 
             <Button

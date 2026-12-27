@@ -236,7 +236,7 @@ export function AddInventoryItem() {
         <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200 space-y-2">
           <div className="font-semibold">Local Inventory Item Creation Is Disabled</div>
           <p className="text-xs">
-            Master Settings is currently set to pull inventory items and batches strictly from Nepurix. Please go to the Inventory List and click <strong>Sync Accounting Items</strong>, or enable <em>Allow Local Inventory Item Creation (CMS)</em> in Master Settings.
+            Items can only be pulled from the connected Accounting Service. Local item creation is disabled in System Settings — please go to the Inventory List and click <strong>Sync Accounting Items</strong>.
           </p>
           <Button type="button" size="sm" variant="outline" onClick={() => router.push("/inventory")}>
             Go to Inventory List

@@ -1667,11 +1667,11 @@ export function SystemSettings() {
                 <div className="flex items-center gap-2">
                   <Label className="text-sm font-semibold text-amber-900 dark:text-amber-300">Allow Local Inventory Item Creation (CMS)</Label>
                   <span className="text-[10px] font-semibold bg-amber-200/80 text-amber-900 dark:bg-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded">
-                    {String(settings.allowLocalInventoryItemCreation) === "true" ? "Allowed" : "Nepurix Pull Only (Default)"}
+                    {String(settings.allowLocalInventoryItemCreation) === "true" ? "Allowed" : "Accounting Pull Only (Default)"}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Disabled by default. When Off, users cannot create local inventory items or manually enter uncataloged device serials — items &amp; batches must be pulled from Nepurix. Assigning existing items to branches/users remains enabled.
+                  Disabled by default. When Off, users cannot create local inventory items or manually enter uncataloged device serials — items &amp; batches must be pulled from Accounting Service. Assigning existing items to branches/users remains enabled.
                 </p>
               </div>
               <Switch
@@ -1685,11 +1685,11 @@ export function SystemSettings() {
                 <div className="flex items-center gap-2">
                   <Label className="text-sm font-semibold text-rose-900 dark:text-rose-300">Allow Local Add-On / One-Time Charge Creation</Label>
                   <span className="text-[10px] font-semibold bg-rose-200/80 text-rose-900 dark:bg-rose-900 dark:text-rose-200 px-1.5 py-0.5 rounded">
-                    {String(settings.allowLocalOneTimeChargeCreation) === "true" ? "Allowed" : "Nepurix Pull Only (Default)"}
+                    {String(settings.allowLocalOneTimeChargeCreation) === "true" ? "Allowed" : "Accounting Pull Only (Default)"}
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Disabled by default. When Off, new add-on / one-time charges cannot be added locally and must be pulled from Nepurix via Sync.
+                  Disabled by default. When Off, new add-on / one-time charges cannot be added locally and must be pulled from Accounting Service via Sync.
                 </p>
               </div>
               <Switch

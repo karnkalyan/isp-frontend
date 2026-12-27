@@ -110,7 +110,7 @@ export function ItemBatchesDialog({
         setBatches(Array.isArray(res?.data) ? res.data : [])
         if (res?.syncWarning) setSyncWarning(res.syncWarning)
         if (forceRefresh) {
-          toast.success(`Synced ${Array.isArray(res?.data) ? res.data.length : 0} batch record(s) from Nepurix`)
+          toast.success(`Synced ${Array.isArray(res?.data) ? res.data.length : 0} batch record(s) from Accounting Service`)
           onBatchUpdated?.()
         }
       } catch (err: any) {
@@ -163,7 +163,7 @@ export function ItemBatchesDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Layers className="h-5 w-5 text-primary" />
-            <span>Nepurix Batch Details — {item?.name || "Inventory Item"}</span>
+            <span>Item Batch Details — {item?.name || "Inventory Item"}</span>
             {item?.accountingItemId && (
               <Badge variant="outline" className="font-mono text-xs">
                 Item ID: {item.accountingItemId}
@@ -171,7 +171,7 @@ export function ItemBatchesDialog({
             )}
           </DialogTitle>
           <DialogDescription>
-            View serialized MAC (BatchNo), SNO, PON SNO, and Stock Qty synced from Nepurix.
+            View serialized MAC (BatchNo), SNO, PON SNO, and Stock Qty synced from Accounting Service.
           </DialogDescription>
         </DialogHeader>
 
@@ -285,7 +285,7 @@ export function ItemBatchesDialog({
                 <TableRow>
                   <TableCell colSpan={7} className="h-32 text-center">
                     <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" /> Loading Nepurix item batches...
+                      <Loader2 className="h-4 w-4 animate-spin" /> Loading item batches...
                     </div>
                   </TableCell>
                 </TableRow>
@@ -293,8 +293,8 @@ export function ItemBatchesDialog({
                 <TableRow>
                   <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
                     {item?.accountingItemId
-                      ? "No batches found for this item in Nepurix."
-                      : "This item does not have a Nepurix Item ID. Sync Accounting Items first."}
+                      ? "No batches found for this item in Accounting Service."
+                      : "This item does not have an Accounting Item ID. Sync Accounting Items first."}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -314,10 +314,10 @@ export function ItemBatchesDialog({
                       ) : (
                         <span
                           className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400"
-                          title="Ask Nepurix user to update PON SNO for this batch"
+                          title="Ask Accounting user to update PON SNO for this batch"
                         >
                           <AlertTriangle className="h-3.5 w-3.5" />
-                          Missing (Update in Nepurix)
+                          Missing (Update in Accounting)
                         </span>
                       )}
                     </TableCell>

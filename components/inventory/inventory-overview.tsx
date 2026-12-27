@@ -999,7 +999,7 @@ export function InventoryOverview() {
                                                     variant="ghost"
                                                     size="icon"
                                                     className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/40"
-                                                    title="View Nepurix Batch Details (MAC / SNO / PON SNO)"
+                                                    title="View Batch Details (MAC / SNO / PON SNO)"
                                                     onClick={() => setBatchModalItem(item)}
                                                 >
                                                     <Eye className="h-4 w-4" />

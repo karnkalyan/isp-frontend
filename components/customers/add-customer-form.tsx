@@ -768,7 +768,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
       }
     } else {
       if (itemBatches.length > 0 && !selectedBatchId) {
-        toast.error("Please select a device batch (MAC / SNO / PON SNO) from the Nepurix batch list")
+        toast.error("Please select a device batch (MAC / SNO / PON SNO) from the batch list")
         return
       }
       if (!formData.brand || !formData.model || !formData.serialNumber) {
@@ -832,12 +832,12 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
                 }))}
                 value={selectedBatchId}
                 onValueChange={handleBatchSelect}
-                placeholder={loadingBatches ? "Loading Nepurix batches..." : `Select from ${itemBatches.length} available batch unit(s)`}
+                placeholder={loadingBatches ? "Loading item batches..." : `Select from ${itemBatches.length} available batch unit(s)`}
                 disabled={loadingBatches}
               />
               {batchPonMissing && (
                 <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                  <strong>PON SNO missing in Nepurix:</strong> Please ask a Nepurix user to update PON SNO for this batch{allowLocalDeviceEdit ? " (or enter it below since local override is enabled in Master Settings)." : "."}
+                  <strong>PON SNO missing in Accounting:</strong> Please ask an Accounting user to update PON SNO for this batch{allowLocalDeviceEdit ? " (or enter it below since local override is enabled in Master Settings)." : "."}
                 </div>
               )}
             </div>
