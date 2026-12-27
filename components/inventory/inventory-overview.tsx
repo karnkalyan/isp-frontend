@@ -1380,11 +1380,10 @@ export function InventoryOverview() {
                                 <TableHeader>
                                     <TableRow className="bg-slate-50/70 dark:bg-slate-900/70">
                                         <TableHead className="w-[90px]">Batch ID</TableHead>
-                                        <TableHead>BatchNo (MAC)</TableHead>
+                                        <TableHead>Batch No</TableHead>
                                         <TableHead>Parent Item</TableHead>
-                                        <TableHead>SNO (Serial)</TableHead>
-                                        <TableHead>PON SNO</TableHead>
-                                        <TableHead className="w-[80px] text-right">Qty</TableHead>
+                                        <TableHead>Batch Attributes</TableHead>
+                                        <TableHead className="w-[85px] text-right">Qty</TableHead>
                                         <TableHead>Status / Location</TableHead>
                                         <TableHead className="w-[90px] text-right">Action</TableHead>
                                     </TableRow>
@@ -1392,7 +1391,7 @@ export function InventoryOverview() {
                                 <TableBody>
                                     {loadingAllBatches ? (
                                         <TableRow>
-                                            <TableCell colSpan={8} className="h-32 text-center">
+                                            <TableCell colSpan={7} className="h-32 text-center">
                                                 <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                                                     <Loader2 className="h-4 w-4 animate-spin" /> Loading batch items...
                                                 </div>
@@ -1400,18 +1399,39 @@ export function InventoryOverview() {
                                         </TableRow>
                                     ) : allBatches.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={8} className="h-32 text-center text-sm text-muted-foreground">
+                                            <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
                                                 No batch items found matching your search.
                                             </TableCell>
                                         </TableRow>
                                     ) : (
-                                        allBatches.map((b) => (
+                                        allBatches.map((b) => {
+                                            const isOntOrRouter = ["ONT", "ROUTE", "ROUTER"].includes(String(b.parentItem?.type || "").trim().toUpperCase())
+                                            let parsedAttrs: Array<{ attribute: string; value: string }> = []
+                                            if (b.rawAttributesJson) {
+                                                try {
+                                                    const rawArr = JSON.parse(b.rawAttributesJson)
+                                                    if (Array.isArray(rawArr)) {
+                                                        parsedAttrs = rawArr
+                                                            .map((e: any) => ({
+                                                                attribute: String(e?.Attribute ?? e?.attribute ?? e?.Name ?? e?.name ?? "").trim(),
+                                                                value: String(e?.Value ?? e?.value ?? "").trim(),
+                                                            }))
+                                                            .filter((x) => x.attribute || x.value)
+                                                    }
+                                                } catch {}
+                                            }
+                                            return (
                                             <TableRow key={b.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
                                                 <TableCell className="font-mono text-xs font-semibold">
                                                     #{b.accountingBatchId}
                                                 </TableCell>
                                                 <TableCell className="font-mono text-xs">
-                                                    {b.batchNo || "—"}
+                                                    <div className="flex flex-col">
+                                                        <span>{b.batchNo || "—"}</span>
+                                                        {isOntOrRouter && b.batchNo && (
+                                                            <span className="text-[10px] text-muted-foreground">MAC</span>
+                                                        )}
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell>
                                                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1433,20 +1453,32 @@ export function InventoryOverview() {
                                                         )}
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="font-mono text-xs">
-                                                    {b.serialNumber || "—"}
-                                                </TableCell>
-                                                <TableCell className="font-mono text-xs">
-                                                    {b.ponSerialNumber ? (
-                                                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                                                            <CheckCircle2 className="h-3.5 w-3.5" />
-                                                            {b.ponSerialNumber}
-                                                        </span>
+                                                <TableCell className="text-xs">
+                                                    {isOntOrRouter ? (
+                                                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                                                            <Badge variant="secondary" className="font-normal">
+                                                                SNO: {b.serialNumber || "—"}
+                                                            </Badge>
+                                                            {b.ponSerialNumber ? (
+                                                                <Badge variant="outline" className="border-emerald-300 text-emerald-700 dark:text-emerald-400 font-normal">
+                                                                    PON: {b.ponSerialNumber}
+                                                                </Badge>
+                                                            ) : (
+                                                                <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 font-normal">
+                                                                    PON: Missing
+                                                                </Badge>
+                                                            )}
+                                                        </div>
+                                                    ) : parsedAttrs.length > 0 ? (
+                                                        <div className="flex flex-wrap gap-1">
+                                                            {parsedAttrs.map((a, idx) => (
+                                                                <Badge key={idx} variant="secondary" className="font-mono text-[11px] font-normal">
+                                                                    {a.attribute ? `${a.attribute}: ` : ""}{a.value || "—"}
+                                                                </Badge>
+                                                            ))}
+                                                        </div>
                                                     ) : (
-                                                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                                                            <AlertCircle className="h-3.5 w-3.5" />
-                                                            Missing
-                                                        </span>
+                                                        <span className="text-muted-foreground">—</span>
                                                     )}
                                                 </TableCell>
                                                 <TableCell className="text-right font-mono text-xs">
@@ -1487,7 +1519,8 @@ export function InventoryOverview() {
                                                     )}
                                                 </TableCell>
                                             </TableRow>
-                                        ))
+                                            )
+                                        })
                                     )}
                                 </TableBody>
                             </Table>

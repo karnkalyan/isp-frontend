@@ -47,6 +47,7 @@ interface BatchRow {
   batchNo?: string | null
   serialNumber?: string | null
   ponSerialNumber?: string | null
+  rawAttributesJson?: string | null
   stockQty: number
   status: string
   hasPonSerial?: boolean
@@ -59,12 +60,29 @@ interface BatchRow {
   customer?: { id: number; customerUniqueId?: string | null } | null
 }
 
+function parseBatchAttributes(raw?: string | null): Array<{ attribute: string; value: string }> {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed
+      .map((entry: any) => ({
+        attribute: String(entry?.Attribute ?? entry?.attribute ?? entry?.Name ?? entry?.name ?? "").trim(),
+        value: String(entry?.Value ?? entry?.value ?? "").trim(),
+      }))
+      .filter((e) => e.attribute || e.value)
+  } catch {
+    return []
+  }
+}
+
 interface ItemBatchesDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   item: {
     id: number
     name?: string | null
+    type?: string | null
     itemCode?: string | null
     itemGroup?: string | null
     accountingItemId?: string | null
@@ -154,8 +172,10 @@ export function ItemBatchesDialog({
     }
   }
 
-  const missingPonCount = batches.filter((b) => !b.hasPonSerial).length
+  const isOntOrRouter = ["ONT", "ROUTE", "ROUTER"].includes(String(item?.type || "").trim().toUpperCase())
+  const missingPonCount = isOntOrRouter ? batches.filter((b) => !b.hasPonSerial).length : 0
   const availableCount = batches.filter((b) => !b.customerId && Number(b.stockQty || 0) > 0).length
+  const colSpanCount = isOntOrRouter ? 7 : 6
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -171,7 +191,9 @@ export function ItemBatchesDialog({
             )}
           </DialogTitle>
           <DialogDescription>
-            View serialized MAC (BatchNo), SNO, PON SNO, and Stock Qty synced from Accounting Service.
+            {isOntOrRouter
+              ? "View BatchNo (MAC), SNO, PON SNO, and Stock Qty synced from Accounting Service."
+              : "View Batch No, Batch Attributes, and Stock Qty synced from Accounting Service."}
           </DialogDescription>
         </DialogHeader>
 
@@ -181,7 +203,7 @@ export function ItemBatchesDialog({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by MAC (BatchNo), SNO, or PON SNO..."
+              placeholder={isOntOrRouter ? "Search by BatchNo (MAC), SNO, or PON SNO..." : "Search by Batch No or Batch Attributes..."}
               className="pl-8 h-9"
             />
           </div>
@@ -193,7 +215,7 @@ export function ItemBatchesDialog({
             <Badge variant="outline" className="text-xs border-emerald-300 text-emerald-700 dark:text-emerald-300">
               Available: {availableCount}
             </Badge>
-            {missingPonCount > 0 && (
+            {isOntOrRouter && missingPonCount > 0 && (
               <Badge variant="outline" className="text-xs border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
                 Missing PON SNO: {missingPonCount}
               </Badge>
@@ -272,9 +294,15 @@ export function ItemBatchesDialog({
             <TableHeader>
               <TableRow>
                 <TableHead className="w-[90px]">Batch ID</TableHead>
-                <TableHead>BatchNo (MAC)</TableHead>
-                <TableHead>SNO (Serial)</TableHead>
-                <TableHead>PON SNO</TableHead>
+                <TableHead>{isOntOrRouter ? "BatchNo (MAC)" : "Batch No"}</TableHead>
+                {isOntOrRouter ? (
+                  <>
+                    <TableHead>SNO (Serial)</TableHead>
+                    <TableHead>PON SNO</TableHead>
+                  </>
+                ) : (
+                  <TableHead>Batch Attributes</TableHead>
+                )}
                 <TableHead className="w-[75px] text-right">Qty</TableHead>
                 <TableHead>Status / Location</TableHead>
                 <TableHead className="w-[95px] text-right">Action</TableHead>
@@ -283,7 +311,7 @@ export function ItemBatchesDialog({
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center">
+                  <TableCell colSpan={colSpanCount} className="h-32 text-center">
                     <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
                       <Loader2 className="h-4 w-4 animate-spin" /> Loading item batches...
                     </div>
@@ -291,33 +319,53 @@ export function ItemBatchesDialog({
                 </TableRow>
               ) : batches.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
+                  <TableCell colSpan={colSpanCount} className="h-32 text-center text-sm text-muted-foreground">
                     {item?.accountingItemId
                       ? "No batches found for this item in Accounting Service."
                       : "This item does not have an Accounting Item ID. Sync Accounting Items first."}
                   </TableCell>
                 </TableRow>
               ) : (
-                batches.map((b) => (
+                batches.map((b) => {
+                  const attrs = parseBatchAttributes(b.rawAttributesJson)
+                  return (
                   <TableRow key={b.id}>
                     <TableCell className="font-mono text-xs font-semibold">
                       #{b.accountingBatchId}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{b.batchNo || "—"}</TableCell>
-                    <TableCell className="font-mono text-xs">{b.serialNumber || "—"}</TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {b.ponSerialNumber ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          {b.ponSerialNumber}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          Missing
-                        </span>
-                      )}
-                    </TableCell>
+                    {isOntOrRouter ? (
+                      <>
+                        <TableCell className="font-mono text-xs">{b.serialNumber || "—"}</TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {b.ponSerialNumber ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {b.ponSerialNumber}
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                              <AlertTriangle className="h-3.5 w-3.5" />
+                              Missing
+                            </span>
+                          )}
+                        </TableCell>
+                      </>
+                    ) : (
+                      <TableCell className="text-xs">
+                        {attrs.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {attrs.map((a, idx) => (
+                              <Badge key={idx} variant="secondary" className="font-mono text-[11px] font-normal">
+                                {a.attribute ? `${a.attribute}: ` : ""}{a.value || "—"}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell className="text-right font-mono text-xs">{b.stockQty}</TableCell>
                     <TableCell className="text-xs">
                       <div className="flex flex-wrap items-center gap-1">
@@ -358,7 +406,8 @@ export function ItemBatchesDialog({
                       )}
                     </TableCell>
                   </TableRow>
-                ))
+                  )
+                })
               )}
             </TableBody>
           </Table>
