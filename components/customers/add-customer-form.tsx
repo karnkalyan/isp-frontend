@@ -827,10 +827,13 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
             <div className="space-y-2 p-3 bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800 rounded-lg">
               <Label>Select Device Batch (MAC / SNO / PON SNO) *</Label>
               <SearchableSelect
-                options={itemBatches.map((b) => ({
-                  value: String(b.accountingBatchId),
-                  label: `${b.batchNo || "No MAC"} | SNO: ${b.serialNumber || "—"} | PON: ${b.ponSerialNumber || "Missing PON"} (#${b.accountingBatchId})`,
-                }))}
+                options={itemBatches.map((b) => {
+                  const macDisplay = b.formattedMac || (b.batchNo ? formatMacAddress(b.batchNo) : "No MAC")
+                  return {
+                    value: String(b.accountingBatchId),
+                    label: `${macDisplay} | SNO: ${b.serialNumber || "—"} | PON: ${b.ponSerialNumber || "Missing PON"} (#${b.accountingBatchId})`,
+                  }
+                })}
                 value={selectedBatchId}
                 onValueChange={handleBatchSelect}
                 placeholder={loadingBatches ? "Loading item batches..." : `Select from ${itemBatches.length} available batch unit(s)`}
@@ -838,7 +841,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
               />
               {batchPonMissing && (
                 <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                  <strong>PON SNO missing in Accounting:</strong> Please ask an Accounting user to update PON SNO for this batch{allowLocalDeviceEdit ? " (or enter it below since local override is enabled in Master Settings)." : "."}
+                  <strong>PON SNO missing:</strong> Please update PON SNO for this batch in <strong>Inventory → Batch Details</strong>{allowLocalDeviceEdit ? " (or enter it below)." : "."}
                 </div>
               )}
             </div>
@@ -881,6 +884,19 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
               />
             </div>
           </div>
+          {(formData.deviceType === "ONT" || formData.deviceType === "Router") && (
+            <div className="flex items-center justify-between rounded-md border p-3">
+              <div>
+                <Label htmlFor="add-ponVendorIdIncluded">PON serial includes vendor ID</Label>
+                <p className="text-xs text-muted-foreground">Convert the first four characters (for example ALCL) to ASCII hex for Huawei OLT registration.</p>
+              </div>
+              <Switch
+                id="add-ponVendorIdIncluded"
+                checked={formData.ponVendorIdIncluded !== false}
+                onCheckedChange={(checked) => setFormData((prev) => ({ ...prev, ponVendorIdIncluded: checked }))}
+              />
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="serialNumber">Serial Number *</Label>
@@ -891,6 +907,17 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
                 placeholder="SN123456"
                 disabled={!allowLocalDeviceEdit}
               />
+              {formData.ponSerial && (formData.deviceType === "ONT" || formData.deviceType === "Router") && (
+                <p className="text-xs text-muted-foreground">
+                  OLT serial: <span className="font-mono">{formData.ponVendorIdIncluded === false ? formData.ponSerial.toUpperCase() : (() => {
+                    const vendor = formData.ponSerial!.slice(0, 4)
+                    const rest = formData.ponSerial!.slice(4)
+                    return /^[0-9A-Fa-f]{16}$/.test(formData.ponSerial!)
+                      ? formData.ponSerial!.toUpperCase()
+                      : vendor.split("").map(ch => ch.charCodeAt(0).toString(16).padStart(2, "0")).join("").toUpperCase() + rest.toUpperCase()
+                  })()}</span>
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="macAddress">MAC Address</Label>
