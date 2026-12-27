@@ -75,6 +75,7 @@ type InventoryGroup = {
     rootSerial: string
     totalQty: number
     availableQty: number
+    usedQty: number
     lastUpdated: string
 }
 
@@ -474,15 +475,27 @@ export function InventoryOverview() {
                 return new Date(record.updatedAt).getTime() > new Date(latest).getTime() ? record.updatedAt : latest
             }, sortedRecords[0]?.updatedAt)
 
+            const hasBatchTracked = Number(primary?.batchCount || 0) > 0 && Number(primary?.batchTotalQty || 0) > 0
+            const totalQty = hasBatchTracked
+                ? Number(primary.batchTotalQty)
+                : sortedRecords.reduce((sum, record) => sum + Number(record.qty || 1), 0)
+            const availableQty = hasBatchTracked
+                ? Number(primary.batchRemainingQty ?? 0)
+                : sortedRecords
+                    .filter(record => record.status === "IN_STOCK" || record.status === "ASSIGNED_TO_BRANCH")
+                    .reduce((sum, record) => sum + Number(record.availableQty || 0), 0)
+            const usedQty = hasBatchTracked
+                ? Number(primary.batchUsedQty ?? Math.max(0, totalQty - availableQty))
+                : Math.max(0, totalQty - availableQty)
+
             return {
                 key,
                 primary,
                 records: sortedRecords,
                 rootSerial: getRootSerial(primary.serialNumber),
-                totalQty: sortedRecords.reduce((sum, record) => sum + Number(record.qty || 1), 0),
-                availableQty: sortedRecords
-                    .filter(record => record.status === "IN_STOCK" || record.status === "ASSIGNED_TO_BRANCH")
-                    .reduce((sum, record) => sum + Number(record.availableQty || 0), 0),
+                totalQty,
+                availableQty,
+                usedQty,
                 lastUpdated
             }
         }).sort((a, b) => new Date(b.lastUpdated).getTime() - new Date(a.lastUpdated).getTime())
@@ -952,6 +965,11 @@ export function InventoryOverview() {
                                                 {item.macAddress && <div className="text-xs font-mono text-muted-foreground">MAC: {item.macAddress}</div>}
                                                 <div className="text-xs text-muted-foreground">
                                                     Remaining Qty <span className="font-bold text-foreground">{group.availableQty}</span>/{group.totalQty}{(item.unitSymbol || item.unit) ? ` ${item.unitSymbol || item.unit}` : ""}
+                                                    {group.usedQty > 0 && (
+                                                        <span className="ml-1.5 text-amber-600 dark:text-amber-400 font-medium">
+                                                            ({group.usedQty} used)
+                                                        </span>
+                                                    )}
                                                 </div>
                                             </div>
                                         </TableCell>
@@ -1652,7 +1670,12 @@ export function InventoryOverview() {
                                 </div>
                                 <div className="rounded-lg border p-3">
                                     <div className="text-xs text-muted-foreground">Quantity</div>
-                                    <div className="font-semibold"><span className="font-bold text-foreground">{detailsGroup.availableQty}</span>/{detailsGroup.totalQty} remaining</div>
+                                    <div className="font-semibold">
+                                        <span className="font-bold text-foreground">{detailsGroup.availableQty}</span>/{detailsGroup.totalQty} remaining
+                                        {detailsGroup.usedQty > 0 && (
+                                            <span className="ml-1.5 text-xs text-amber-600 dark:text-amber-400">({detailsGroup.usedQty} used)</span>
+                                        )}
+                                    </div>
                                 </div>
                                 <div className="rounded-lg border p-3">
                                     <div className="text-xs text-muted-foreground">Records</div>
