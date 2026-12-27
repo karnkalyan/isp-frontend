@@ -648,7 +648,8 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         .then(([data, extraCharges]) => {
           const available = (Array.isArray(data) ? data : []).filter((item: any) => !item.customerId)
           if (!isDropWireType) {
-            setInventoryItems(available)
+            const batchOnly = available.filter((item: any) => Number(item.batchCount || 0) > 0 || Boolean(item.accountingBatchId))
+            setInventoryItems(batchOnly)
             return
           }
           const existingNames = new Set(available.map((it: any) => String(it?.name || "").trim().toLowerCase()))
@@ -811,8 +812,8 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
               options={inventoryItems.map(i => ({
                 value: i.serialNumber || String(i.id),
                 label: i.serialNumber
-                  ? `${i.name} (${i.serialNumber})`
-                  : `${i.name}${i.itemCode ? ` (${i.itemCode})` : ""}${i.itemGroup ? ` - ${i.itemGroup}` : ""}`
+                  ? `${i.name} (${i.serialNumber})${Number(i.batchCount || 0) > 0 ? ` — ${i.batchCount} batches` : ""}`
+                  : `${i.name}${i.itemCode ? ` (${i.itemCode})` : ""}${Number(i.batchCount || 0) > 0 ? ` — ${i.batchCount} batches` : (i.accountingBatchId ? ` — Batch #${i.accountingBatchId}` : "")}`
               }))}
               value={formData.serialNumber || (formData.inventoryItemId ? String(formData.inventoryItemId) : "")}
               onValueChange={handleInventorySelect}

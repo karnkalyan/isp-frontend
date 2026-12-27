@@ -613,6 +613,9 @@ export function InvoicesList({
     setPage(1)
   }, [externalFilters?.startDate, externalFilters?.endDate])
   const [totalPages, setTotalPages] = useState(1)
+  const [totalItems, setTotalItems] = useState(0)
+  const [pageSize, setPageSize] = useState(20)
+  const [jumpPageInput, setJumpPageInput] = useState("1")
   const [selectedInvoice, setSelectedInvoice] = useState<any>(null)
   const [paymentInvoice, setPaymentInvoice] = useState<any>(null)
   const [paymentInvoiceNumber, setPaymentInvoiceNumber] = useState("")
@@ -646,7 +649,7 @@ export function InvoicesList({
   const fetchInvoices = useCallback(async () => {
     setLoading(true)
     try {
-      let url = `/billing/invoices?page=${page}&limit=10`
+      let url = `/billing/invoices?page=${page}&limit=${pageSize}`
       if (debouncedSearch.trim()) url += `&search=${encodeURIComponent(debouncedSearch.trim())}`
       if (status !== "all") url += `&status=${status}`
       if (accountingStatus !== "all") url += `&accountingStatus=${encodeURIComponent(accountingStatus)}`
@@ -656,7 +659,11 @@ export function InvoicesList({
       const res = await apiRequest(url)
       if (res.success) {
         setInvoices(res.invoices)
-        setTotalPages(res.pagination.totalPages || 1)
+        const nextTotalPages = Math.max(1, Number(res.pagination?.totalPages || 1))
+        const nextTotalItems = Number(res.pagination?.total ?? (Array.isArray(res.invoices) ? res.invoices.length : 0))
+        setTotalPages(nextTotalPages)
+        setTotalItems(nextTotalItems)
+        setJumpPageInput(String(page))
       }
     } catch (err) {
       console.error("Failed to fetch invoices:", err)
@@ -664,7 +671,7 @@ export function InvoicesList({
     } finally {
       setLoading(false)
     }
-  }, [page, debouncedSearch, status, accountingStatus, externalFilters?.startDate, externalFilters?.endDate])
+  }, [page, pageSize, debouncedSearch, status, accountingStatus, externalFilters?.startDate, externalFilters?.endDate])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebouncedSearch(search), 350)
@@ -1346,25 +1353,113 @@ export function InvoicesList({
         )}
       </div>
 
-      {totalPages > 1 && (
-        <div className="p-4 flex justify-between items-center border-t border-border mt-4">
-          <Button
-            variant="outline"
-            disabled={page === 1}
-            onClick={() => setPage(p => Math.max(1, p - 1))}
-            className="text-foreground"
-          >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">Page {page} of {totalPages}</span>
-          <Button
-            variant="outline"
-            disabled={page === totalPages}
-            onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-            className="text-foreground"
-          >
-            Next
-          </Button>
+      {totalItems > 0 && (
+        <div className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-t border-border mt-4">
+          <div className="text-xs text-muted-foreground">
+            Showing{" "}
+            <span className="font-medium text-foreground">
+              {Math.min(totalItems, (page - 1) * pageSize + 1)}
+            </span>{" "}
+            to{" "}
+            <span className="font-medium text-foreground">
+              {Math.min(totalItems, page * pageSize)}
+            </span>{" "}
+            of <span className="font-medium text-foreground">{totalItems.toLocaleString()}</span> invoices
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Per page:</span>
+              <Select
+                value={String(pageSize)}
+                onValueChange={(val) => {
+                  const nextSize = Number(val) || 20
+                  setPageSize(nextSize)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger className="h-8 w-[76px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="10">10</SelectItem>
+                  <SelectItem value="20">20</SelectItem>
+                  <SelectItem value="25">25</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                  <SelectItem value="100">100</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const parsed = parseInt(jumpPageInput, 10)
+                if (!Number.isNaN(parsed)) {
+                  const target = Math.min(totalPages, Math.max(1, parsed))
+                  setPage(target)
+                  setJumpPageInput(String(target))
+                }
+              }}
+              className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            >
+              <span>Go to:</span>
+              <Input
+                type="number"
+                min={1}
+                max={totalPages}
+                value={jumpPageInput}
+                onChange={(e) => setJumpPageInput(e.target.value)}
+                className="h-8 w-[74px] text-xs px-2"
+                aria-label="Jump to page number"
+              />
+              <Button type="submit" size="sm" variant="outline" className="h-8 px-2.5 text-xs">
+                Go
+              </Button>
+            </form>
+
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage(1)}
+                className="h-8 px-2 text-xs text-foreground"
+              >
+                First
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage(p => Math.max(1, p - 1))}
+                className="h-8 px-2.5 text-xs text-foreground"
+              >
+                Prev
+              </Button>
+              <span className="px-2 text-xs font-medium text-foreground whitespace-nowrap">
+                Page {page} of {totalPages}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                className="h-8 px-2.5 text-xs text-foreground"
+              >
+                Next
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage(totalPages)}
+                className="h-8 px-2 text-xs text-foreground"
+              >
+                Last
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 
