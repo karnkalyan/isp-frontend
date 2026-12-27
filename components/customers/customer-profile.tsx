@@ -1418,7 +1418,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
               />
               {batchPonMissing && (
                 <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                  <strong>PON SNO missing:</strong> Please update PON SNO for this batch in <strong>Inventory → Batch Details</strong>{allowLocalDeviceEdit ? " (or enter it below)." : "."}
+                  <strong>PON SNO missing:</strong> Please update PON SNO for this batch in your <strong>Accounting Service</strong> and re-sync{allowLocalDeviceEdit ? " (or enter it below)." : "."}
                 </div>
               )}
             </div>

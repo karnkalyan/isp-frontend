@@ -34,12 +34,9 @@ import {
   CheckCircle2,
   Layers,
   Loader2,
-  Pencil,
   RefreshCw,
-  Save,
   Search,
   UserCheck,
-  X,
 } from "lucide-react"
 
 function formatStandardMac(raw?: string | null): string {
@@ -103,9 +100,6 @@ export function ItemBatchesDialog({
   const [assignBranchId, setAssignBranchId] = useState<string>("none")
   const [assignUserId, setAssignUserId] = useState<string>("none")
   const [savingAssign, setSavingAssign] = useState(false)
-  const [editingPonBatchId, setEditingPonBatchId] = useState<number | null>(null)
-  const [editingPonValue, setEditingPonValue] = useState<string>("")
-  const [savingPon, setSavingPon] = useState(false)
 
   const fetchBatches = useCallback(
     async (forceRefresh = false) => {
@@ -166,25 +160,6 @@ export function ItemBatchesDialog({
       toast.error(err?.message || "Failed to assign batch")
     } finally {
       setSavingAssign(false)
-    }
-  }
-
-  const handleSavePon = async (batch: BatchRow) => {
-    setSavingPon(true)
-    try {
-      await apiRequest(`/inventory/batches/${batch.id}`, {
-        method: "PUT",
-        body: JSON.stringify({ ponSerialNumber: editingPonValue.trim() }),
-      })
-      toast.success(`Updated PON SNO for Batch #${batch.accountingBatchId}`)
-      setEditingPonBatchId(null)
-      setEditingPonValue("")
-      await fetchBatches(false)
-      onBatchUpdated?.()
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to update PON SNO")
-    } finally {
-      setSavingPon(false)
     }
   }
 
@@ -340,76 +315,16 @@ export function ItemBatchesDialog({
                     <TableCell className="font-mono text-xs">{formatStandardMac(b.batchNo)}</TableCell>
                     <TableCell className="font-mono text-xs">{b.serialNumber || "—"}</TableCell>
                     <TableCell className="font-mono text-xs">
-                      {editingPonBatchId === b.id ? (
-                        <div className="flex items-center gap-1">
-                          <Input
-                            value={editingPonValue}
-                            onChange={(e) => setEditingPonValue(e.target.value)}
-                            placeholder="Enter PON SNO"
-                            className="h-7 w-[150px] font-mono text-xs px-2"
-                            autoFocus
-                          />
-                          <Button
-                            size="icon"
-                            variant="default"
-                            className="h-7 w-7"
-                            disabled={savingPon}
-                            onClick={() => handleSavePon(b)}
-                            title="Save PON SNO"
-                          >
-                            {savingPon ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7"
-                            onClick={() => {
-                              setEditingPonBatchId(null)
-                              setEditingPonValue("")
-                            }}
-                            title="Cancel"
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      ) : b.ponSerialNumber ? (
-                        <div className="inline-flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {b.ponSerialNumber}
-                          </span>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                            title="Edit PON SNO in Inventory"
-                            onClick={() => {
-                              setEditingPonBatchId(b.id)
-                              setEditingPonValue(b.ponSerialNumber || "")
-                            }}
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </Button>
-                        </div>
+                      {b.ponSerialNumber ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {b.ponSerialNumber}
+                        </span>
                       ) : (
-                        <div className="inline-flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                            <AlertTriangle className="h-3.5 w-3.5" />
-                            Missing
-                          </span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-6 px-2 text-[11px]"
-                            onClick={() => {
-                              setEditingPonBatchId(b.id)
-                              setEditingPonValue("")
-                            }}
-                          >
-                            <Pencil className="mr-1 h-3 w-3" />
-                            Update PON
-                          </Button>
-                        </div>
+                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          Missing
+                        </span>
                       )}
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs">{b.stockQty}</TableCell>
