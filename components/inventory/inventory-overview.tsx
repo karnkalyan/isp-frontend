@@ -216,6 +216,74 @@ export function InventoryOverview() {
     const [serverBreakdown, setServerBreakdown] = useState<any[] | null>(null)
     const [serverItemGroups, setServerItemGroups] = useState<Array<{ name: string; count: number }>>([])
 
+    // All Batch Items tab state
+    const [allBatches, setAllBatches] = useState<any[]>([])
+    const [loadingAllBatches, setLoadingAllBatches] = useState(false)
+    const [batchSearch, setBatchSearch] = useState("")
+    const [batchStatusFilter, setBatchStatusFilter] = useState("ALL")
+    const [batchPage, setBatchPage] = useState(1)
+    const [batchLimit, setBatchLimit] = useState(25)
+    const [batchPagination, setBatchPagination] = useState<{ page: number; limit: number; total: number; totalPages: number }>({
+        page: 1,
+        limit: 25,
+        total: 0,
+        totalPages: 1,
+    })
+    const [allBatchesStats, setAllBatchesStats] = useState<{ total: number; available: number; used: number; missingPon: number } | null>(null)
+    const [assigningBatchRow, setAssigningBatchRow] = useState<any>(null)
+    const [assignBatchBranchId, setAssignBatchBranchId] = useState("none")
+    const [assignBatchUserId, setAssignBatchUserId] = useState("none")
+    const [savingBatchAssign, setSavingBatchAssign] = useState(false)
+
+    const fetchAllBatches = async (opts?: { page?: number; limit?: number; search?: string; status?: string }) => {
+        setLoadingAllBatches(true)
+        try {
+            const p = opts?.page ?? batchPage
+            const l = opts?.limit ?? batchLimit
+            const q = opts?.search ?? batchSearch
+            const st = opts?.status ?? batchStatusFilter
+            const params = new URLSearchParams({ page: String(p), limit: String(l) })
+            if (q && q.trim()) params.set("search", q.trim())
+            if (st && st !== "ALL") params.set("status", st)
+            const res: any = await apiRequest(`/inventory/batches?${params.toString()}`)
+            setAllBatches(Array.isArray(res?.data) ? res.data : [])
+            if (res?.pagination) setBatchPagination(res.pagination)
+            if (res?.stats) setAllBatchesStats(res.stats)
+        } catch (error: any) {
+            toast({ title: "Error", description: error?.message || "Failed to fetch batch items", variant: "destructive" })
+        } finally {
+            setLoadingAllBatches(false)
+        }
+    }
+
+    const handleSaveBatchRowAssign = async () => {
+        if (!assigningBatchRow) return
+        setSavingBatchAssign(true)
+        try {
+            await apiRequest(`/inventory/batches/${assigningBatchRow.id}/assign`, {
+                method: "PUT",
+                body: JSON.stringify({
+                    branchId: assignBatchBranchId === "none" ? null : Number(assignBatchBranchId),
+                    userId: assignBatchUserId === "none" ? null : Number(assignBatchUserId),
+                }),
+            })
+            toast({ title: "Success", description: `Batch #${assigningBatchRow.accountingBatchId} assignment updated` })
+            setAssigningBatchRow(null)
+            await fetchAllBatches()
+        } catch (err: any) {
+            toast({ title: "Error", description: err?.message || "Failed to assign batch", variant: "destructive" })
+        } finally {
+            setSavingBatchAssign(false)
+        }
+    }
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchAllBatches()
+        }, batchSearch ? 250 : 0)
+        return () => clearTimeout(timer)
+    }, [batchPage, batchLimit, batchSearch, batchStatusFilter])
+
     const fetchInventory = async (opts?: { page?: number; limit?: number; search?: string; type?: string; itemGroup?: string; status?: string }) => {
         setLoading(true)
         try {
@@ -613,9 +681,10 @@ export function InventoryOverview() {
     }, [items, branches, serverBreakdown])
 
     const filteredGroupedItems = groupedItems.filter(group => {
-        const search = searchTerm.toLowerCase()
-        const matchesSearch = group.records.some(item =>
+        const search = searchTerm.trim().toLowerCase()
+        const matchesSearch = Boolean(serverPagination) || !search || group.records.some(item =>
             item.name?.toLowerCase().includes(search) ||
+            item.itemCode?.toLowerCase().includes(search) ||
             item.serialNumber?.toLowerCase().includes(search) ||
             item.macAddress?.toLowerCase().includes(search) ||
             item.customer?.customerUniqueId?.toLowerCase().includes(search) ||
@@ -702,6 +771,10 @@ export function InventoryOverview() {
                             <Package className="h-4 w-4" />
                             Stock Items ({filteredGroupedItems.length})
                         </TabsTrigger>
+                        <TabsTrigger value="batches" className="gap-2 px-4">
+                            <HardDrive className="h-4 w-4" />
+                            Batch Items ({allBatchesStats?.total ?? allBatches.length})
+                        </TabsTrigger>
                         <TabsTrigger value="breakdown" className="gap-2 px-4">
                             <Layers className="h-4 w-4" />
                             Hardware Breakdown ({typeBreakdowns.length})
@@ -763,7 +836,7 @@ export function InventoryOverview() {
                     <div className="relative flex-1">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input 
-                            placeholder="Search by name, serial, or MAC..." 
+                            placeholder="Search by item name, code, serial, batch MAC (BatchNo), SNO, or PON SNO..." 
                             className="pl-10"
                             value={searchTerm}
                             onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
@@ -1211,7 +1284,285 @@ export function InventoryOverview() {
             </CardContainer>
                 </TabsContent>
 
-                {/* TAB 2: Hardware Inventory Breakdown */}
+                {/* TAB 2: All Batch Items */}
+                <TabsContent value="batches" className="m-0 space-y-4">
+                    <CardContainer title="All Batch Items">
+                        <div className="flex flex-col md:flex-row gap-3 mb-4">
+                            <div className="relative flex-1">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Search by BatchNo (MAC), SNO, PON SNO, Batch ID, parent item name/code, or customer..."
+                                    className="pl-10"
+                                    value={batchSearch}
+                                    onChange={(e) => { setBatchSearch(e.target.value); setBatchPage(1); }}
+                                />
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                                {[
+                                    { key: "ALL", label: `All (${allBatchesStats?.total ?? 0})` },
+                                    { key: "IN_STOCK", label: `Available (${allBatchesStats?.available ?? 0})` },
+                                    { key: "ASSIGNED_TO_USER", label: "User Assigned" },
+                                    { key: "ASSIGNED_TO_CUSTOMER", label: `Used (${allBatchesStats?.used ?? 0})` },
+                                ].map((st) => (
+                                    <Button
+                                        key={st.key}
+                                        size="sm"
+                                        variant={batchStatusFilter === st.key ? "default" : "outline"}
+                                        onClick={() => { setBatchStatusFilter(st.key); setBatchPage(1); }}
+                                        className="h-8 text-xs"
+                                    >
+                                        {st.label}
+                                    </Button>
+                                ))}
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => fetchAllBatches()}
+                                    disabled={loadingAllBatches}
+                                    className="h-8 text-xs"
+                                >
+                                    <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loadingAllBatches ? "animate-spin" : ""}`} />
+                                    Refresh
+                                </Button>
+                            </div>
+                        </div>
+
+                        {assigningBatchRow && (
+                            <div className="mb-4 rounded-lg border bg-muted/30 p-3 space-y-2.5">
+                                <div className="flex items-center justify-between text-xs font-semibold">
+                                    <span>
+                                        Assign Batch #{assigningBatchRow.accountingBatchId} ({assigningBatchRow.batchNo || assigningBatchRow.serialNumber || "Unit"})
+                                        {assigningBatchRow.parentItem?.name ? ` — ${assigningBatchRow.parentItem.name}` : ""}
+                                    </span>
+                                    <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setAssigningBatchRow(null)}>
+                                        Cancel
+                                    </Button>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    <Select value={assignBatchBranchId} onValueChange={setAssignBatchBranchId}>
+                                        <SelectTrigger className="h-8 text-xs">
+                                            <SelectValue placeholder="Assign to Branch" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="none">Head Office / Unassigned</SelectItem>
+                                            {branches.map((b) => (
+                                                <SelectItem key={b.id} value={String(b.id)}>
+                                                    {b.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+
+                                    <Select value={assignBatchUserId} onValueChange={setAssignBatchUserId}>
+                                        <SelectTrigger className="h-8 text-xs">
+                                            <SelectValue placeholder="Assign to Staff User" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="none">No Specific User</SelectItem>
+                                            {users.map((u) => (
+                                                <SelectItem key={u.id} value={String(u.id)}>
+                                                    {u.name || u.email}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+
+                                    <Button size="sm" className="h-8 text-xs" disabled={savingBatchAssign} onClick={handleSaveBatchRowAssign}>
+                                        {savingBatchAssign ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <UserCheck className="mr-1.5 h-3.5 w-3.5" />}
+                                        Save Assignment
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="rounded-lg border overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="bg-slate-50/70 dark:bg-slate-900/70">
+                                        <TableHead className="w-[90px]">Batch ID</TableHead>
+                                        <TableHead>BatchNo (MAC)</TableHead>
+                                        <TableHead>Parent Item</TableHead>
+                                        <TableHead>SNO (Serial)</TableHead>
+                                        <TableHead>PON SNO</TableHead>
+                                        <TableHead className="w-[80px] text-right">Qty</TableHead>
+                                        <TableHead>Status / Location</TableHead>
+                                        <TableHead className="w-[90px] text-right">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {loadingAllBatches ? (
+                                        <TableRow>
+                                            <TableCell colSpan={8} className="h-32 text-center">
+                                                <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                                                    <Loader2 className="h-4 w-4 animate-spin" /> Loading batch items...
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : allBatches.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={8} className="h-32 text-center text-sm text-muted-foreground">
+                                                No batch items found matching your search.
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        allBatches.map((b) => (
+                                            <TableRow key={b.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
+                                                <TableCell className="font-mono text-xs font-semibold">
+                                                    #{b.accountingBatchId}
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs">
+                                                    {b.batchNo || "—"}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="text-[11px] font-medium cursor-pointer border-sky-300 bg-sky-50 text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
+                                                            onClick={() => {
+                                                                if (b.parentItem) {
+                                                                    setBatchModalItem(b.parentItem)
+                                                                }
+                                                            }}
+                                                        >
+                                                            {b.parentItem?.name || b.itemName || `Item #${b.accountingItemId}`}
+                                                        </Badge>
+                                                        {b.parentItem?.itemCode && (
+                                                            <span className="text-[10px] font-mono text-muted-foreground">
+                                                                {b.parentItem.itemCode}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs">
+                                                    {b.serialNumber || "—"}
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs">
+                                                    {b.ponSerialNumber ? (
+                                                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                                            <CheckCircle2 className="h-3.5 w-3.5" />
+                                                            {b.ponSerialNumber}
+                                                        </span>
+                                                    ) : (
+                                                        <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
+                                                            <AlertCircle className="h-3.5 w-3.5" />
+                                                            Missing
+                                                        </span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-right font-mono text-xs">
+                                                    {b.stockQty}{b.parentItem?.unitSymbol || b.parentItem?.unit ? ` ${b.parentItem.unitSymbol || b.parentItem.unit}` : ""}
+                                                </TableCell>
+                                                <TableCell className="text-xs">
+                                                    <div className="flex flex-wrap items-center gap-1">
+                                                        <Badge variant="outline" className="text-[10px]">
+                                                            {b.status}
+                                                        </Badge>
+                                                        {b.branch?.name && (
+                                                            <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground">
+                                                                <Building2 className="h-3 w-3" /> {b.branch.name}
+                                                            </span>
+                                                        )}
+                                                        {b.user?.name && (
+                                                            <span className="text-[11px] text-muted-foreground">• {b.user.name}</span>
+                                                        )}
+                                                        {b.customer?.customerUniqueId && (
+                                                            <span className="text-[11px] font-medium text-primary">• {b.customer.customerUniqueId}</span>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {!b.customerId && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-7 px-2 text-xs"
+                                                            onClick={() => {
+                                                                setAssigningBatchRow(b)
+                                                                setAssignBatchBranchId(b.branchId ? String(b.branchId) : "none")
+                                                                setAssignBatchUserId(b.userId ? String(b.userId) : "none")
+                                                            }}
+                                                        >
+                                                            Assign
+                                                        </Button>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+
+                        {batchPagination.total > 0 && (
+                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t mt-4">
+                                <div className="text-sm text-muted-foreground">
+                                    Showing{" "}
+                                    <span className="font-medium text-foreground">
+                                        {Math.min(batchPagination.total, (batchPage - 1) * batchLimit + 1)}
+                                    </span>{" "}
+                                    to{" "}
+                                    <span className="font-medium text-foreground">
+                                        {Math.min(batchPagination.total, batchPage * batchLimit)}
+                                    </span>{" "}
+                                    of <span className="font-medium text-foreground">{batchPagination.total.toLocaleString()}</span> batch items
+                                </div>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className="flex items-center space-x-2">
+                                        <span className="text-sm text-muted-foreground">Rows per page:</span>
+                                        <select
+                                            className="h-8 rounded-md border border-input bg-background px-2 py-1 text-sm"
+                                            value={batchLimit}
+                                            onChange={(e) => {
+                                                setBatchLimit(Number(e.target.value) || 25)
+                                                setBatchPage(1)
+                                            }}
+                                        >
+                                            {[10, 25, 50, 100].map((lim) => (
+                                                <option key={lim} value={lim}>{lim}</option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="flex items-center space-x-1">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setBatchPage((p) => Math.max(1, p - 1))}
+                                            disabled={batchPage <= 1}
+                                        >
+                                            Previous
+                                        </Button>
+                                        {Array.from({ length: batchPagination.totalPages }, (_, i) => i + 1)
+                                            .filter((p) => Math.abs(p - batchPage) <= 2 || p === 1 || p === batchPagination.totalPages)
+                                            .map((p, idx, arr) => (
+                                                <React.Fragment key={p}>
+                                                    {idx > 0 && arr[idx - 1] !== p - 1 && (
+                                                        <span className="px-2 text-muted-foreground">…</span>
+                                                    )}
+                                                    <Button
+                                                        variant={batchPage === p ? "default" : "outline"}
+                                                        size="sm"
+                                                        onClick={() => setBatchPage(p)}
+                                                    >
+                                                        {p}
+                                                    </Button>
+                                                </React.Fragment>
+                                            ))}
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setBatchPage((p) => Math.min(batchPagination.totalPages, p + 1))}
+                                            disabled={batchPage >= batchPagination.totalPages}
+                                        >
+                                            Next
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </CardContainer>
+                </TabsContent>
+
+                {/* TAB 3: Hardware Inventory Breakdown */}
                 <TabsContent value="breakdown" className="m-0 space-y-4">
                     <div className="space-y-3">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

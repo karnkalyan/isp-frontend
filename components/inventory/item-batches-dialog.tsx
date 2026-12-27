@@ -39,15 +39,6 @@ import {
   UserCheck,
 } from "lucide-react"
 
-function formatStandardMac(raw?: string | null): string {
-  if (!raw) return "—"
-  const hex = String(raw).replace(/[^a-fA-F0-9]/g, "")
-  if (hex.length === 12) {
-    return hex.toLowerCase().match(/.{1,4}/g)?.join(".") || raw
-  }
-  return raw
-}
-
 interface BatchRow {
   id: number
   accountingBatchId: number
@@ -312,7 +303,7 @@ export function ItemBatchesDialog({
                     <TableCell className="font-mono text-xs font-semibold">
                       #{b.accountingBatchId}
                     </TableCell>
-                    <TableCell className="font-mono text-xs">{formatStandardMac(b.batchNo)}</TableCell>
+                    <TableCell className="font-mono text-xs">{b.batchNo || "—"}</TableCell>
                     <TableCell className="font-mono text-xs">{b.serialNumber || "—"}</TableCell>
                     <TableCell className="font-mono text-xs">
                       {b.ponSerialNumber ? (
