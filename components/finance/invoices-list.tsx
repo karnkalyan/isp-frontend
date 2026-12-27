@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import React, { useEffect, useState, useCallback } from "react"
 import { CardContainer } from "@/components/ui/card-container"
 import { StatusBadge } from "@/components/ui/status-badge"
 import { MoreHorizontal, FileText, Loader2, Printer, Search, Trash, Plus, ExternalLink, AlertTriangle, Percent, Tag, SlidersHorizontal, CheckCircle2, MinusCircle, Sparkles, Pencil, Check, X } from "lucide-react"
@@ -1355,7 +1355,7 @@ export function InvoicesList({
 
       {totalItems > 0 && (
         <div className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-t border-border mt-4">
-          <div className="text-xs text-muted-foreground">
+          <div className="text-sm text-muted-foreground">
             Showing{" "}
             <span className="font-medium text-foreground">
               {Math.min(totalItems, (page - 1) * pageSize + 1)}
@@ -1368,27 +1368,60 @@ export function InvoicesList({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Per page:</span>
-              <Select
-                value={String(pageSize)}
-                onValueChange={(val) => {
-                  const nextSize = Number(val) || 20
+            <div className="flex items-center space-x-2">
+              <span className="text-sm text-muted-foreground">Rows per page:</span>
+              <select
+                className="h-8 rounded-md border border-input bg-background px-2 py-1 text-sm"
+                value={pageSize}
+                onChange={(e) => {
+                  const nextSize = Number(e.target.value) || 20
                   setPageSize(nextSize)
                   setPage(1)
                 }}
               >
-                <SelectTrigger className="h-8 w-[76px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="10">10</SelectItem>
-                  <SelectItem value="20">20</SelectItem>
-                  <SelectItem value="25">25</SelectItem>
-                  <SelectItem value="50">50</SelectItem>
-                  <SelectItem value="100">100</SelectItem>
-                </SelectContent>
-              </Select>
+                {[10, 20, 25, 50, 100].map((limit) => (
+                  <option key={limit} value={limit}>
+                    {limit}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center space-x-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+              >
+                Previous
+              </Button>
+              <div className="flex items-center space-x-1">
+                {Array.from({ length: totalPages }, (_, i) => i + 1)
+                  .filter((p) => Math.abs(p - page) <= 2 || p === 1 || p === totalPages)
+                  .map((p, idx, arr) => (
+                    <React.Fragment key={p}>
+                      {idx > 0 && arr[idx - 1] !== p - 1 && (
+                        <span className="px-2 text-muted-foreground">…</span>
+                      )}
+                      <Button
+                        variant={page === p ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setPage(p)}
+                      >
+                        {p}
+                      </Button>
+                    </React.Fragment>
+                  ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+              >
+                Next
+              </Button>
             </div>
 
             <form
@@ -1410,55 +1443,13 @@ export function InvoicesList({
                 max={totalPages}
                 value={jumpPageInput}
                 onChange={(e) => setJumpPageInput(e.target.value)}
-                className="h-8 w-[74px] text-xs px-2"
+                className="h-8 w-[68px] text-xs px-2"
                 aria-label="Jump to page number"
               />
               <Button type="submit" size="sm" variant="outline" className="h-8 px-2.5 text-xs">
                 Go
               </Button>
             </form>
-
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage(1)}
-                className="h-8 px-2 text-xs text-foreground"
-              >
-                First
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                className="h-8 px-2.5 text-xs text-foreground"
-              >
-                Prev
-              </Button>
-              <span className="px-2 text-xs font-medium text-foreground whitespace-nowrap">
-                Page {page} of {totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                className="h-8 px-2.5 text-xs text-foreground"
-              >
-                Next
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage(totalPages)}
-                className="h-8 px-2 text-xs text-foreground"
-              >
-                Last
-              </Button>
-            </div>
           </div>
         </div>
       )}
