@@ -30,7 +30,8 @@ import {
     Layers,
     UserCheck,
     RefreshCw,
-    ShieldCheck
+    ShieldCheck,
+    Eye
 } from "lucide-react"
 import { apiRequest } from "@/lib/api"
 import { toast } from "@/hooks/use-toast"
@@ -38,6 +39,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { AssignDeviceDialog } from "@/components/inventory/assign-device-dialog"
+import { ItemBatchesDialog } from "@/components/inventory/item-batches-dialog"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
@@ -144,6 +146,7 @@ export function InventoryOverview() {
     const [historyLogs, setHistoryLogs] = useState<any[]>([])
     const [loadingLogs, setLoadingLogs] = useState(false)
     const [detailsGroup, setDetailsGroup] = useState<InventoryGroup | null>(null)
+    const [batchModalItem, setBatchModalItem] = useState<any>(null)
     const [editingItem, setEditingItem] = useState<any>(null)
     const [editForm, setEditForm] = useState({
         type: "ONT",
@@ -914,6 +917,15 @@ export function InventoryOverview() {
                                                 <div>
                                                     <div className="font-bold text-sm flex items-center gap-1.5 flex-wrap">
                                                         <span>{item.name}</span>
+                                                        {Number(item.batchCount || 0) > 0 && (
+                                                            <Badge
+                                                                variant="outline"
+                                                                className="text-[10px] cursor-pointer border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
+                                                                onClick={() => setBatchModalItem(item)}
+                                                            >
+                                                                {item.batchCount} {Number(item.batchCount) === 1 ? "batch" : "batches"}
+                                                            </Badge>
+                                                        )}
                                                         {item.isUsedInAccounting && (
                                                             <Badge variant="secondary" className="text-[10px] bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
                                                                 Used in Accounting
@@ -982,20 +994,36 @@ export function InventoryOverview() {
                                             </div>
                                         </TableCell>
                                         <TableCell>
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                                                        <MoreVertical className="h-4 w-4" />
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent align="end">
-                                                    <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                    <DropdownMenuItem
-                                                        className="gap-2 cursor-pointer"
-                                                        onClick={() => setDetailsGroup(group)}
-                                                    >
-                                                        <HardDrive className="h-4 w-4" /> View Details
-                                                    </DropdownMenuItem>
+                                            <div className="flex items-center justify-end gap-1">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    className="h-8 w-8 text-sky-600 hover:text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/40"
+                                                    title="View Nepurix Batch Details (MAC / SNO / PON SNO)"
+                                                    onClick={() => setBatchModalItem(item)}
+                                                >
+                                                    <Eye className="h-4 w-4" />
+                                                </Button>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                                                            <MoreVertical className="h-4 w-4" />
+                                                        </Button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end">
+                                                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                                                        <DropdownMenuItem
+                                                            className="gap-2 cursor-pointer"
+                                                            onClick={() => setBatchModalItem(item)}
+                                                        >
+                                                            <Eye className="h-4 w-4" /> View Batch Details
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            className="gap-2 cursor-pointer"
+                                                            onClick={() => setDetailsGroup(group)}
+                                                        >
+                                                            <HardDrive className="h-4 w-4" /> View Details
+                                                        </DropdownMenuItem>
                                                     <DropdownMenuItem
                                                         className="gap-2 cursor-pointer"
                                                         onClick={() => openEditDialog(item)}
@@ -1085,6 +1113,7 @@ export function InventoryOverview() {
                                                     </DropdownMenuItem>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
+                                            </div>
                                         </TableCell>
                                     </TableRow>
                                     )
@@ -1870,6 +1899,16 @@ export function InventoryOverview() {
                     )}
                 </SheetContent>
             </Sheet>
+            <ItemBatchesDialog
+                open={Boolean(batchModalItem)}
+                onOpenChange={(open) => {
+                    if (!open) setBatchModalItem(null)
+                }}
+                item={batchModalItem}
+                branches={branches}
+                users={users}
+                onBatchUpdated={fetchInventory}
+            />
         </div>
     )
 }

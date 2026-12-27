@@ -586,6 +586,23 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
 
   const [inventoryItems, setInventoryItems] = useState<any[]>([])
   const [loadingInventory, setLoadingInventory] = useState(false)
+  const [itemBatches, setItemBatches] = useState<any[]>([])
+  const [loadingBatches, setLoadingBatches] = useState(false)
+  const [selectedBatchId, setSelectedBatchId] = useState<string>("")
+  const [batchPonMissing, setBatchPonMissing] = useState<boolean>(false)
+  const [allowLocalDeviceEdit, setAllowLocalDeviceEdit] = useState<boolean>(false)
+
+  useEffect(() => {
+    if (open) {
+      apiRequest<any>("/settings", { suppressToast: true })
+        .then((cfg) => setAllowLocalDeviceEdit(String(cfg?.allowLocalInventoryItemCreation || "false").toLowerCase() === "true"))
+        .catch(() => setAllowLocalDeviceEdit(false))
+    } else {
+      setItemBatches([])
+      setSelectedBatchId("")
+      setBatchPonMissing(false)
+    }
+  }, [open])
 
   useEffect(() => {
     if (device) {
@@ -680,19 +697,58 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
           })()
         : null
       const numericInvId = item._isCatalogOnly ? undefined : (Number.isFinite(Number(item.id)) ? Number(item.id) : undefined)
+      setSelectedBatchId("")
+      setBatchPonMissing(false)
+      setItemBatches([])
       setFormData(prev => ({
         ...prev,
-        serialNumber: isDw ? (item.serialNumber || "") : (item.serialNumber || prev.serialNumber),
-        macAddress: item.macAddress || prev.macAddress,
-        ponSerial: isDw ? "" : (item.ponSerialNumber || item.serialNumber || prev.ponSerial),
+        serialNumber: isDw ? (item.serialNumber || "") : (item.serialNumber || ""),
+        macAddress: item.macAddress || "",
+        ponSerial: isDw ? "" : (item.ponSerialNumber || item.serialNumber || ""),
         ponVendorIdIncluded: item.ponVendorIdIncluded !== false,
         brand: isDw ? (item.itemGroup || "Drop Wire") : (item.name || prev.brand),
         model: isDw ? (item.name || "Drop Wire") : (item.model || item.type || prev.model),
         inventoryItemId: numericInvId,
         inventoryItemCode: item.itemCode || item.code || null,
+        accountingItemId: item.accountingItemId ? String(item.accountingItemId) : undefined,
+        accountingBatchId: item.accountingBatchId ? Number(item.accountingBatchId) : undefined,
         assignedToName: item.assignedTo?.name || item.branch?.name || null,
         accountingItemName: item.name || (prev as any).accountingItemName,
         ...(isDw && parsedMetersFromName && parsedMetersFromName > 0 ? { quantity: parsedMetersFromName } : {}),
+      }))
+
+      // Fetch Nepurix batches for this selected inventory item
+      if (numericInvId && !isDw) {
+        setLoadingBatches(true)
+        const selectedBranch = customerBranchId
+          ? String(customerBranchId)
+          : (typeof window !== "undefined" ? localStorage.getItem("selected-branch-id") : null)
+        const branchQuery = selectedBranch && selectedBranch !== "all" ? `&branchId=${encodeURIComponent(selectedBranch)}` : ""
+        apiRequest<{ success: boolean; data: any[] }>(`/inventory/${numericInvId}/batches?forProvisioning=true${branchQuery}`, { suppressToast: true })
+          .then((res) => {
+            const list = Array.isArray(res?.data) ? res.data : []
+            setItemBatches(list)
+          })
+          .catch(() => setItemBatches([]))
+          .finally(() => setLoadingBatches(false))
+      }
+    }
+  }
+
+  const handleBatchSelect = (val: string | string[]) => {
+    const pickedId = Array.isArray(val) ? val[0] : val
+    setSelectedBatchId(pickedId)
+    const batch = itemBatches.find((b) => String(b.accountingBatchId) === String(pickedId) || String(b.id) === String(pickedId))
+    if (batch) {
+      const hasPon = Boolean(batch.ponSerialNumber && String(batch.ponSerialNumber).trim())
+      setBatchPonMissing(!hasPon)
+      setFormData((prev) => ({
+        ...prev,
+        serialNumber: batch.serialNumber || batch.batchNo || prev.serialNumber,
+        macAddress: batch.batchNo ? formatMacAddress(batch.batchNo) : prev.macAddress,
+        ponSerial: batch.ponSerialNumber || "",
+        accountingBatchId: Number(batch.accountingBatchId),
+        accountingItemId: batch.accountingItemId ? String(batch.accountingItemId) : (prev as any).accountingItemId,
       }))
     }
   }
@@ -710,9 +766,15 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         toast.error("Please select a Drop Wire item from stock")
         return
       }
-    } else if (!formData.brand || !formData.model || !formData.serialNumber) {
-      toast.error("Please fill all required fields")
-      return
+    } else {
+      if (itemBatches.length > 0 && !selectedBatchId) {
+        toast.error("Please select a device batch (MAC / SNO / PON SNO) from the Nepurix batch list")
+        return
+      }
+      if (!formData.brand || !formData.model || !formData.serialNumber) {
+        toast.error("Please select a device / batch from stock")
+        return
+      }
     }
     onSave(formData as CustomerDevice)
     onOpenChange(false)
@@ -757,8 +819,29 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
               placeholder={loadingInventory ? "Loading inventory..." : "Select from branch stock"}
               disabled={loadingInventory}
             />
-            <p className="text-[10px] text-muted-foreground">Showing devices assigned to your user (Admin &amp; Global roles can also access branch and staff stock).</p>
+            <p className="text-[10px] text-muted-foreground">Showing devices assigned to your user (Global Admin, Support, Inventory &amp; Accounts roles can see all stock).</p>
           </div>
+
+          {formData.deviceType !== "DROPWIRE" && (loadingBatches || itemBatches.length > 0) && (
+            <div className="space-y-2 p-3 bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+              <Label>Select Device Batch (MAC / SNO / PON SNO) *</Label>
+              <SearchableSelect
+                options={itemBatches.map((b) => ({
+                  value: String(b.accountingBatchId),
+                  label: `${b.batchNo || "No MAC"} | SNO: ${b.serialNumber || "—"} | PON: ${b.ponSerialNumber || "Missing PON"} (#${b.accountingBatchId})`,
+                }))}
+                value={selectedBatchId}
+                onValueChange={handleBatchSelect}
+                placeholder={loadingBatches ? "Loading Nepurix batches..." : `Select from ${itemBatches.length} available batch unit(s)`}
+                disabled={loadingBatches}
+              />
+              {batchPonMissing && (
+                <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                  <strong>PON SNO missing in Nepurix:</strong> Please ask a Nepurix user to update PON SNO for this batch{allowLocalDeviceEdit ? " (or enter it below since local override is enabled in Master Settings)." : "."}
+                </div>
+              )}
+            </div>
+          )}
 
           {formData.deviceType === "DROPWIRE" && (
             <div className="space-y-2">
@@ -805,7 +888,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
                 value={formData.serialNumber}
                 onChange={(e) => handleChange("serialNumber", e.target.value)}
                 placeholder="SN123456"
-                disabled
+                disabled={!allowLocalDeviceEdit}
               />
             </div>
             <div className="space-y-2">
@@ -816,7 +899,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
                 onChange={(e) => handleChange("macAddress", e.target.value)}
                 onBlur={handleMacBlur}
                 placeholder="xxxx.xxxx.xxxx"
-                disabled
+                disabled={!allowLocalDeviceEdit}
               />
             </div>
           </div>
@@ -828,7 +911,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
                 value={formData.ponSerial}
                 onChange={(e) => handleChange("ponSerial", e.target.value)}
                 placeholder="e.g., ALCLF12345678"
-                disabled
+                disabled={!allowLocalDeviceEdit}
               />
             </div>
           </div>

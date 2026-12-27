@@ -142,6 +142,8 @@ export function SystemSettings() {
     isVpsVersion: true,
     syncFirstInvoiceToAccounting: "true",
     inventoryCatalogAccountingOnly: "true",
+    allowLocalInventoryItemCreation: "false",
+    allowLocalOneTimeChargeCreation: "false",
     oltSnmpAutoSyncEnabled: "true",
     oltSnmpAutoSyncIntervalMinutes: "60",
     discountAllocationMode: "PROPORTIONAL_AMOUNT",
@@ -380,6 +382,8 @@ export function SystemSettings() {
             isVpsVersion: data.isVpsVersion !== 'false',
             syncFirstInvoiceToAccounting: data.syncFirstInvoiceToAccounting !== undefined ? String(data.syncFirstInvoiceToAccounting) : 'true',
             inventoryCatalogAccountingOnly: data.inventoryCatalogAccountingOnly !== undefined ? String(data.inventoryCatalogAccountingOnly) : 'true',
+            allowLocalInventoryItemCreation: data.allowLocalInventoryItemCreation !== undefined ? String(data.allowLocalInventoryItemCreation) : 'false',
+            allowLocalOneTimeChargeCreation: data.allowLocalOneTimeChargeCreation !== undefined ? String(data.allowLocalOneTimeChargeCreation) : 'false',
             oltSnmpAutoSyncEnabled: data.oltSnmpAutoSyncEnabled !== undefined ? String(data.oltSnmpAutoSyncEnabled) : 'true',
             oltSnmpAutoSyncIntervalMinutes: data.oltSnmpAutoSyncIntervalMinutes !== undefined ? String(data.oltSnmpAutoSyncIntervalMinutes) : '60',
             discountAllocationMode: data.discountAllocationMode ? String(data.discountAllocationMode) : 'PROPORTIONAL_AMOUNT',
@@ -1655,6 +1659,42 @@ export function SystemSettings() {
               <Switch
                 checked={String(settings.inventoryCatalogAccountingOnly) !== "false"}
                 onCheckedChange={(checked) => updateSetting("inventoryCatalogAccountingOnly", checked.toString())}
+              />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/60 dark:border-amber-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-amber-900 dark:text-amber-300">Allow Local Inventory Item Creation (CMS)</Label>
+                  <span className="text-[10px] font-semibold bg-amber-200/80 text-amber-900 dark:bg-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded">
+                    {String(settings.allowLocalInventoryItemCreation) === "true" ? "Allowed" : "Nepurix Pull Only (Default)"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Disabled by default. When Off, users cannot create local inventory items or manually enter uncataloged device serials — items &amp; batches must be pulled from Nepurix. Assigning existing items to branches/users remains enabled.
+                </p>
+              </div>
+              <Switch
+                checked={String(settings.allowLocalInventoryItemCreation) === "true"}
+                onCheckedChange={(checked) => updateSetting("allowLocalInventoryItemCreation", checked.toString())}
+              />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-rose-50/50 dark:bg-rose-950/20 border-rose-200/60 dark:border-rose-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-rose-900 dark:text-rose-300">Allow Local Add-On / One-Time Charge Creation</Label>
+                  <span className="text-[10px] font-semibold bg-rose-200/80 text-rose-900 dark:bg-rose-900 dark:text-rose-200 px-1.5 py-0.5 rounded">
+                    {String(settings.allowLocalOneTimeChargeCreation) === "true" ? "Allowed" : "Nepurix Pull Only (Default)"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Disabled by default. When Off, new add-on / one-time charges cannot be added locally and must be pulled from Nepurix via Sync.
+                </p>
+              </div>
+              <Switch
+                checked={String(settings.allowLocalOneTimeChargeCreation) === "true"}
+                onCheckedChange={(checked) => updateSetting("allowLocalOneTimeChargeCreation", checked.toString())}
               />
             </div>
 
