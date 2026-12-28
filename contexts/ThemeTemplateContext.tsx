@@ -3,14 +3,19 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
 import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import {
+  DEFAULT_UI_LAYOUT_CONFIG,
   DEFAULT_UI_THEME_TEMPLATE_ID,
   getUiThemeTemplate,
+  hexToHslTokens,
+  normalizeUiLayoutConfig,
   normalizeUiThemeTemplateId,
+  type UiLayoutConfig,
   type UiThemeTemplateConfig,
   type UiThemeTemplateId,
 } from "@/lib/ui-theme-templates"
 
-const STORAGE_KEY = "ui-theme-template"
+const STORAGE_TEMPLATE_KEY = "ui-theme-template"
+const STORAGE_CONFIG_KEY = "ui-theme-config"
 
 const INLINE_THEME_VARS = [
   "--theme-bg",
@@ -22,13 +27,34 @@ const INLINE_THEME_VARS = [
   "--theme-muted-foreground",
 ]
 
-function applyTemplateToDom(templateId: UiThemeTemplateId) {
+function applyTemplateAndLayoutToDom(templateId: UiThemeTemplateId, config: UiLayoutConfig) {
   if (typeof document === "undefined") return
   const root = document.documentElement
   root.dataset.uiTemplate = templateId
+  root.dataset.uiLayout = config.layoutMode
+  root.dataset.uiWidth = config.contentWidth
+  root.dataset.uiFontSize = config.fontSize
+  root.dataset.uiDensity = config.density
+
+  if (config.radiusScale && config.radiusScale !== "template") {
+    root.dataset.uiRadius = config.radiusScale
+  } else {
+    delete root.dataset.uiRadius
+  }
+
+  if (config.sidebarTone && config.sidebarTone !== "template") {
+    root.dataset.uiSidebarTone = config.sidebarTone
+  } else {
+    delete root.dataset.uiSidebarTone
+  }
+
+  if (config.cardStyle && config.cardStyle !== "template") {
+    root.dataset.uiCardStyle = config.cardStyle
+  } else {
+    delete root.dataset.uiCardStyle
+  }
 
   if (templateId === DEFAULT_UI_THEME_TEMPLATE_ID) {
-    // Restore default Simul OSS BSS inline theme variables based on current light/dark class
     const isDark = root.classList.contains("dark")
     if (isDark) {
       root.style.setProperty("--theme-bg", "#0b1120")
@@ -52,12 +78,35 @@ function applyTemplateToDom(templateId: UiThemeTemplateId) {
       document.body.style.color = "#111827"
     }
   } else {
-    // Clear inline overrides so [data-ui-template="..."] CSS variables take full control
     for (const key of INLINE_THEME_VARS) {
       root.style.removeProperty(key)
     }
     document.body.style.backgroundColor = ""
     document.body.style.color = ""
+  }
+
+  // Optional custom Primary & Accent color overrides
+  const primaryHsl = config.primaryColor ? hexToHslTokens(config.primaryColor) : null
+  if (primaryHsl) {
+    root.style.setProperty("--primary", primaryHsl)
+    root.style.setProperty("--ring", primaryHsl)
+  } else {
+    root.style.removeProperty("--primary")
+    root.style.removeProperty("--ring")
+  }
+
+  const accentHsl = config.accentColor ? hexToHslTokens(config.accentColor) : null
+  if (accentHsl) {
+    root.style.setProperty("--secondary", accentHsl)
+  } else {
+    root.style.removeProperty("--secondary")
+  }
+
+  // Optional custom Font Family override
+  if (config.fontFamily && config.fontFamily !== "template") {
+    document.body.style.setProperty("font-family", `"${config.fontFamily}", "Inter", sans-serif`, "important")
+  } else {
+    document.body.style.removeProperty("font-family")
   }
 }
 
@@ -65,12 +114,17 @@ interface ThemeTemplateContextValue {
   templateId: UiThemeTemplateId
   savedTemplateId: UiThemeTemplateId
   template: UiThemeTemplateConfig
+  layoutConfig: UiLayoutConfig
+  savedLayoutConfig: UiLayoutConfig
+  effectiveSidebarTone: "light" | "dark" | "brand"
   isPreviewing: boolean
   loading: boolean
   saving: boolean
   previewTemplate: (id: UiThemeTemplateId) => void
+  previewLayoutConfig: (patch: Partial<UiLayoutConfig>) => void
+  resetLayoutOverrides: () => void
   cancelPreview: () => void
-  saveTemplate: (id: UiThemeTemplateId) => Promise<void>
+  saveTemplate: (id?: UiThemeTemplateId, configOverride?: UiLayoutConfig) => Promise<void>
   refreshTemplate: () => Promise<void>
 }
 
@@ -78,10 +132,15 @@ const ThemeTemplateContext = createContext<ThemeTemplateContextValue>({
   templateId: DEFAULT_UI_THEME_TEMPLATE_ID,
   savedTemplateId: DEFAULT_UI_THEME_TEMPLATE_ID,
   template: getUiThemeTemplate(DEFAULT_UI_THEME_TEMPLATE_ID),
+  layoutConfig: DEFAULT_UI_LAYOUT_CONFIG,
+  savedLayoutConfig: DEFAULT_UI_LAYOUT_CONFIG,
+  effectiveSidebarTone: "light",
   isPreviewing: false,
   loading: false,
   saving: false,
   previewTemplate: () => {},
+  previewLayoutConfig: () => {},
+  resetLayoutOverrides: () => {},
   cancelPreview: () => {},
   saveTemplate: async () => {},
   refreshTemplate: async () => {},
@@ -89,19 +148,32 @@ const ThemeTemplateContext = createContext<ThemeTemplateContextValue>({
 
 export function ThemeTemplateProvider({ children }: { children: React.ReactNode }) {
   const [savedTemplateId, setSavedTemplateId] = useState<UiThemeTemplateId>(DEFAULT_UI_THEME_TEMPLATE_ID)
+  const [savedLayoutConfig, setSavedLayoutConfig] = useState<UiLayoutConfig>(DEFAULT_UI_LAYOUT_CONFIG)
   const [previewTemplateId, setPreviewTemplateId] = useState<UiThemeTemplateId | null>(null)
+  const [previewConfig, setPreviewConfig] = useState<UiLayoutConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
 
   const activeTemplateId = previewTemplateId ?? savedTemplateId
+  const activeLayoutConfig = previewConfig ?? savedLayoutConfig
+  const activeTemplate = useMemo(() => getUiThemeTemplate(activeTemplateId), [activeTemplateId])
+
+  const effectiveSidebarTone: "light" | "dark" | "brand" =
+    activeLayoutConfig.sidebarTone !== "template"
+      ? activeLayoutConfig.sidebarTone
+      : activeTemplate.sidebarTone
 
   const refreshTemplate = useCallback(async () => {
     try {
       const domain = typeof window !== "undefined" ? window.location.hostname : ""
       const qs = domain ? `?domain=${encodeURIComponent(domain)}` : ""
       const base = getDynamicBaseUrl().replace(/\/+$/, "")
-      const urls = [`${base}/secure-settings/theme-template/public${qs}`, `/api/secure-settings/theme-template/public${qs}`]
-      let resolved: UiThemeTemplateId | null = null
+      const urls = [
+        `${base}/secure-settings/theme-template/public${qs}`,
+        `/api/secure-settings/theme-template/public${qs}`,
+      ]
+      let resolvedId: UiThemeTemplateId | null = null
+      let resolvedCfg: UiLayoutConfig | null = null
 
       for (const url of urls) {
         try {
@@ -109,7 +181,8 @@ export function ThemeTemplateProvider({ children }: { children: React.ReactNode 
           if (res.ok) {
             const json = await res.json()
             if (json?.templateId) {
-              resolved = normalizeUiThemeTemplateId(json.templateId)
+              resolvedId = normalizeUiThemeTemplateId(json.templateId)
+              resolvedCfg = normalizeUiLayoutConfig(json.layoutConfig)
               break
             }
           }
@@ -118,10 +191,13 @@ export function ThemeTemplateProvider({ children }: { children: React.ReactNode 
         }
       }
 
-      if (resolved) {
-        setSavedTemplateId(resolved)
+      if (resolvedId) {
+        setSavedTemplateId(resolvedId)
+        const cfg = resolvedCfg || DEFAULT_UI_LAYOUT_CONFIG
+        setSavedLayoutConfig(cfg)
         if (typeof window !== "undefined") {
-          localStorage.setItem(STORAGE_KEY, resolved)
+          localStorage.setItem(STORAGE_TEMPLATE_KEY, resolvedId)
+          localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(cfg))
         }
       }
     } finally {
@@ -129,29 +205,42 @@ export function ThemeTemplateProvider({ children }: { children: React.ReactNode 
     }
   }, [])
 
-  // Hydrate from localStorage immediately on mount, then fetch authoritative DB setting
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const cached = localStorage.getItem(STORAGE_KEY)
-      if (cached) {
-        const normalized = normalizeUiThemeTemplateId(cached)
-        setSavedTemplateId(normalized)
-        applyTemplateToDom(normalized)
+      const cachedTpl = localStorage.getItem(STORAGE_TEMPLATE_KEY)
+      const cachedCfgRaw = localStorage.getItem(STORAGE_CONFIG_KEY)
+      const normalizedTpl = cachedTpl ? normalizeUiThemeTemplateId(cachedTpl) : DEFAULT_UI_THEME_TEMPLATE_ID
+      let normalizedCfg = DEFAULT_UI_LAYOUT_CONFIG
+      if (cachedCfgRaw) {
+        try {
+          normalizedCfg = normalizeUiLayoutConfig(JSON.parse(cachedCfgRaw))
+        } catch {
+          // ignore
+        }
       }
+      setSavedTemplateId(normalizedTpl)
+      setSavedLayoutConfig(normalizedCfg)
+      applyTemplateAndLayoutToDom(normalizedTpl, normalizedCfg)
     }
     refreshTemplate()
   }, [refreshTemplate])
 
-  // Apply active template to DOM whenever it changes or light/dark mode toggles
   useEffect(() => {
-    applyTemplateToDom(activeTemplateId)
+    applyTemplateAndLayoutToDom(activeTemplateId, activeLayoutConfig)
 
-    const onThemeChange = () => applyTemplateToDom(activeTemplateId)
+    const onThemeChange = () => applyTemplateAndLayoutToDom(activeTemplateId, activeLayoutConfig)
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        const next = normalizeUiThemeTemplateId(e.newValue)
-        setSavedTemplateId(next)
+      if (e.key === STORAGE_TEMPLATE_KEY && e.newValue) {
+        setSavedTemplateId(normalizeUiThemeTemplateId(e.newValue))
         setPreviewTemplateId(null)
+      }
+      if (e.key === STORAGE_CONFIG_KEY && e.newValue) {
+        try {
+          setSavedLayoutConfig(normalizeUiLayoutConfig(JSON.parse(e.newValue)))
+          setPreviewConfig(null)
+        } catch {
+          // ignore
+        }
       }
     }
 
@@ -161,50 +250,95 @@ export function ThemeTemplateProvider({ children }: { children: React.ReactNode 
       window.removeEventListener("themechange", onThemeChange)
       window.removeEventListener("storage", onStorage)
     }
-  }, [activeTemplateId])
+  }, [activeTemplateId, activeLayoutConfig])
 
   const previewTemplate = useCallback((id: UiThemeTemplateId) => {
-    const normalized = normalizeUiThemeTemplateId(id)
-    setPreviewTemplateId(normalized)
+    setPreviewTemplateId(normalizeUiThemeTemplateId(id))
+  }, [])
+
+  const previewLayoutConfig = useCallback(
+    (patch: Partial<UiLayoutConfig>) => {
+      setPreviewConfig((prev) => normalizeUiLayoutConfig({ ...(prev ?? savedLayoutConfig), ...patch }))
+    },
+    [savedLayoutConfig]
+  )
+
+  const resetLayoutOverrides = useCallback(() => {
+    setPreviewConfig({ ...DEFAULT_UI_LAYOUT_CONFIG })
   }, [])
 
   const cancelPreview = useCallback(() => {
     setPreviewTemplateId(null)
+    setPreviewConfig(null)
   }, [])
 
-  const saveTemplate = useCallback(async (id: UiThemeTemplateId) => {
-    const normalized = normalizeUiThemeTemplateId(id)
-    setSaving(true)
-    try {
-      await apiRequest("/secure-settings/theme-template", {
-        method: "PUT",
-        body: JSON.stringify({ templateId: normalized }),
-      })
-      setSavedTemplateId(normalized)
-      setPreviewTemplateId(null)
-      if (typeof window !== "undefined") {
-        localStorage.setItem(STORAGE_KEY, normalized)
+  const saveTemplate = useCallback(
+    async (id?: UiThemeTemplateId, configOverride?: UiLayoutConfig) => {
+      const targetId = normalizeUiThemeTemplateId(id ?? activeTemplateId)
+      const targetConfig = normalizeUiLayoutConfig(configOverride ?? activeLayoutConfig)
+      setSaving(true)
+      try {
+        await apiRequest("/secure-settings/theme-template", {
+          method: "PUT",
+          body: JSON.stringify({ templateId: targetId, layoutConfig: targetConfig }),
+        })
+        setSavedTemplateId(targetId)
+        setSavedLayoutConfig(targetConfig)
+        setPreviewTemplateId(null)
+        setPreviewConfig(null)
+        if (typeof window !== "undefined") {
+          localStorage.setItem(STORAGE_TEMPLATE_KEY, targetId)
+          localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(targetConfig))
+        }
+        applyTemplateAndLayoutToDom(targetId, targetConfig)
+      } finally {
+        setSaving(false)
       }
-      applyTemplateToDom(normalized)
-    } finally {
-      setSaving(false)
-    }
-  }, [])
+    },
+    [activeTemplateId, activeLayoutConfig]
+  )
+
+  const isPreviewing = useMemo(() => {
+    if (previewTemplateId !== null && previewTemplateId !== savedTemplateId) return true
+    if (previewConfig !== null && JSON.stringify(previewConfig) !== JSON.stringify(savedLayoutConfig)) return true
+    return false
+  }, [previewTemplateId, savedTemplateId, previewConfig, savedLayoutConfig])
 
   const value = useMemo<ThemeTemplateContextValue>(
     () => ({
       templateId: activeTemplateId,
       savedTemplateId,
-      template: getUiThemeTemplate(activeTemplateId),
-      isPreviewing: previewTemplateId !== null && previewTemplateId !== savedTemplateId,
+      template: activeTemplate,
+      layoutConfig: activeLayoutConfig,
+      savedLayoutConfig,
+      effectiveSidebarTone,
+      isPreviewing,
       loading,
       saving,
       previewTemplate,
+      previewLayoutConfig,
+      resetLayoutOverrides,
       cancelPreview,
       saveTemplate,
       refreshTemplate,
     }),
-    [activeTemplateId, savedTemplateId, previewTemplateId, loading, saving, previewTemplate, cancelPreview, saveTemplate, refreshTemplate]
+    [
+      activeTemplateId,
+      savedTemplateId,
+      activeTemplate,
+      activeLayoutConfig,
+      savedLayoutConfig,
+      effectiveSidebarTone,
+      isPreviewing,
+      loading,
+      saving,
+      previewTemplate,
+      previewLayoutConfig,
+      resetLayoutOverrides,
+      cancelPreview,
+      saveTemplate,
+      refreshTemplate,
+    ]
   )
 
   return <ThemeTemplateContext.Provider value={value}>{children}</ThemeTemplateContext.Provider>

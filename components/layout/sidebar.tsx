@@ -498,8 +498,9 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
   const [sidebarBranding, setSidebarBranding] = useState<SidebarBranding>({})
   const { user, hasPermission, isPlatformSuperAdmin } = useAuth()
   const { customization, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel } = usePlatformCustomization()
-  const { template, templateId } = useThemeTemplate()
+  const { template, templateId, effectiveSidebarTone } = useThemeTemplate()
   const isDefaultTemplate = templateId === "simul-oss-bss"
+  const isDarkSidebar = isDarkMode || effectiveSidebarTone === "dark" || effectiveSidebarTone === "brand"
 
   const filteredMenuCategories = useMemo(() => {
     if (!user) return []
@@ -560,10 +561,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
         if (!isPlatformSuperAdmin && isMenuHidden(item.title)) return null
         if (!isPlatformSuperAdmin && item.href && isSubmenuHidden(item.href)) return null
 
-        const customMenuLabel = getMenuLabel(item.title)
-        const resolvedTitle = customMenuLabel !== item.title
-          ? customMenuLabel
-          : (template.menuLabels[item.title] || item.title)
+        // Keep original sidebar item names intact across all UI themes (only Super Admin customization can rename)
+        const resolvedTitle = getMenuLabel(item.title)
         if (item.submenu) {
           const filteredSubmenu = item.submenu
             .filter(sub => {
@@ -574,15 +573,10 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
               if (!isPlatformSuperAdmin && isSubmenuHidden(sub.href)) return false;
               return canAccess(sub.permission)
             })
-            .map(sub => {
-              const customSubLabel = getSubmenuLabel(sub.href, sub.title)
-              return {
-                ...sub,
-                title: customSubLabel !== sub.title
-                  ? customSubLabel
-                  : (template.submenuLabels[sub.href] || sub.title),
-              }
-            })
+            .map(sub => ({
+              ...sub,
+              title: getSubmenuLabel(sub.href, sub.title),
+            }))
           if (filteredSubmenu.length === 0) return null
 
           return { ...item, title: resolvedTitle, submenu: filteredSubmenu }
@@ -596,25 +590,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
       }).filter((item): item is MenuItem => item !== null)
     })).filter(category => category.items.length > 0)
 
-    // Reorder categories and relabel category headers according to active UI theme template
-    const orderedCategories =
-      template.categoryOrder.length > 0
-        ? [...baseFiltered].sort((a, b) => {
-            const idxA = template.categoryOrder.indexOf(a.category)
-            const idxB = template.categoryOrder.indexOf(b.category)
-            const rankA = idxA === -1 ? 999 : idxA
-            const rankB = idxB === -1 ? 999 : idxB
-            return rankA - rankB
-          })
-        : baseFiltered
-
-    const labeledCategories = orderedCategories.map((cat) => ({
-      ...cat,
-      category: template.categoryLabels[cat.category] || cat.category,
-    }))
-
     if (isPlatformSuperAdmin) {
-      labeledCategories.push({
+      baseFiltered.push({
         category: "Software Team",
         items: [
           {
@@ -645,8 +622,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
         ],
       })
     }
-    return labeledCategories
-  }, [user, hasPermission, isPlatformSuperAdmin, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel, template])
+    return baseFiltered
+  }, [user, hasPermission, isPlatformSuperAdmin, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel])
 
   // Check for dark mode
   useEffect(() => {
@@ -716,17 +693,30 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
 
   const displayBrand = customization.serviceNameOverride || brand
   const brandInitials = useMemo(() => getBrandInitials(displayBrand), [displayBrand]);
-  const activeLogoUrl = useMemo(() => {
-    const logoPath = open
-      ? isDarkMode
-        ? sidebarBranding.sidebarLogoExpandedDarkUrl
-        : sidebarBranding.sidebarLogoExpandedLightUrl
-      : isDarkMode
-        ? sidebarBranding.sidebarLogoCollapsedDarkUrl
-        : sidebarBranding.sidebarLogoCollapsedLightUrl;
+  const activeLogoMeta = useMemo(() => {
+    const preferredDark = open
+      ? sidebarBranding.sidebarLogoExpandedDarkUrl
+      : sidebarBranding.sidebarLogoCollapsedDarkUrl
+    const preferredLight = open
+      ? sidebarBranding.sidebarLogoExpandedLightUrl
+      : sidebarBranding.sidebarLogoCollapsedLightUrl
 
-    return buildApiAssetUrl(logoPath);
-  }, [isDarkMode, open, sidebarBranding]);
+    // When the sidebar surface itself is dark (either dark mode OR dark/brand sidebar theme like Skote/OneUI/Velzon),
+    // always pick the dark-background (light-colored) logo. If only a light-mode logo exists, invert it cleanly so it stays crisp!
+    if (isDarkSidebar) {
+      if (preferredDark) {
+        return { url: buildApiAssetUrl(preferredDark), needsInvert: false }
+      }
+      if (preferredLight) {
+        return { url: buildApiAssetUrl(preferredLight), needsInvert: true }
+      }
+      return { url: "", needsInvert: false }
+    }
+
+    const fallbackPath = preferredLight || preferredDark
+    return { url: buildApiAssetUrl(fallbackPath), needsInvert: false }
+  }, [isDarkSidebar, open, sidebarBranding]);
+  const activeLogoUrl = activeLogoMeta.url;
 
 
   // Add keyboard shortcut (Cmd/Ctrl + B)
@@ -874,8 +864,9 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
                 src={activeLogoUrl}
                 alt={displayBrand}
                 className={cn(
-                  "block object-contain",
-                  open ? "h-9 max-w-[168px]" : "h-9 w-9"
+                  "block object-contain transition-all",
+                  open ? "h-9 max-w-[168px]" : "h-9 w-9",
+                  activeLogoMeta.needsInvert && "brightness-0 invert opacity-95"
                 )}
               />
             ) : open ? (

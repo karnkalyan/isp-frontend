@@ -2,12 +2,14 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Navbar } from "@/components/layout/navbar";
+import { HorizontalNavBar } from "@/components/layout/horizontal-nav";
 import { FooterLicenseTicker } from "@/components/layout/footer-license-ticker";
 import { Sidebar } from "@/components/layout/sidebar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext";
+import { useThemeTemplate } from "@/contexts/ThemeTemplateContext";
 import { toast } from "react-hot-toast";
 import { resolveDefaultLandingPath } from "@/lib/default-route";
 
@@ -96,6 +98,8 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   
   const { user, loading, hasPermission, isPlatformSuperAdmin } = useAuth();
   const { customization, isPageHidden } = usePlatformCustomization();
+  const { layoutConfig } = useThemeTemplate();
+  const isHorizontalLayout = layoutConfig.layoutMode === "horizontal";
   const router = useRouter();
   const pathname = usePathname();
   const [isAuthorized, setIsAuthorized] = useState(true);
@@ -107,19 +111,26 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   const useMobilePortalLayout = isMobile && (isCustomer || isFieldStaff);
 
   useEffect(() => {
-    // Read the real theme only after hydration — this is the correct moment.
+    const syncBodyDefaultColors = (dark: boolean) => {
+      const activeTpl = document.documentElement.dataset.uiTemplate || "simul-oss-bss";
+      if (activeTpl === "simul-oss-bss") {
+        document.body.style.backgroundColor = dark ? "#0b1120" : "#f9fafb";
+        document.body.style.color = dark ? "#f9fafb" : "#111827";
+      } else {
+        document.body.style.backgroundColor = "";
+        document.body.style.color = "";
+      }
+    };
+
     const dark = document.documentElement.classList.contains("dark");
     setIsDarkMode(dark);
     setMounted(true);
-
-    document.body.style.backgroundColor = dark ? "#0b1120" : "#f9fafb";
-    document.body.style.color = dark ? "#f9fafb" : "#111827";
+    syncBodyDefaultColors(dark);
 
     const obs = new MutationObserver(() => {
       const isDark = document.documentElement.classList.contains("dark");
       setIsDarkMode(isDark);
-      document.body.style.backgroundColor = isDark ? "#0b1120" : "#f9fafb";
-      document.body.style.color = isDark ? "#f9fafb" : "#111827";
+      syncBodyDefaultColors(isDark);
     });
     obs.observe(document.documentElement, {
       attributes: true,
@@ -181,9 +192,13 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!mounted) return;
-    const saved = localStorage.getItem("sidebar-state");
-    if (saved) setSidebarOpen(saved === "open");
-  }, [mounted]);
+    if (layoutConfig.layoutMode === "compact") {
+      setSidebarOpen(false);
+    } else if (layoutConfig.layoutMode === "vertical" || layoutConfig.layoutMode === "detached") {
+      const saved = localStorage.getItem("sidebar-state");
+      setSidebarOpen(saved ? saved === "open" : window.innerWidth >= 1024);
+    }
+  }, [mounted, layoutConfig.layoutMode]);
 
   useEffect(() => {
     if (!mounted) return;
@@ -297,9 +312,12 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
         data-dashboard-shell="shared"
         suppressHydrationWarning
       >
-        {!useMobilePortalLayout && <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />}
+        {!useMobilePortalLayout && (!isHorizontalLayout || isMobile) && (
+          <Sidebar open={sidebarOpen} setOpen={setSidebarOpen} />
+        )}
         <div className="flex flex-1 flex-col overflow-hidden">
           {!useMobilePortalLayout && <Navbar onMenuClick={() => setSidebarOpen((o) => !o)} />}
+          {!useMobilePortalLayout && isHorizontalLayout && <HorizontalNavBar />}
           <main
             className={`flex-1 overflow-auto p-3 pb-24 sm:p-4 md:p-6 md:pb-6 ${!canCopyData ? "select-none" : ""}`}
             onCopy={(e) => {
@@ -317,7 +335,9 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
               }
             }}
           >
-            {isAuthorized ? children : <div className="flex items-center justify-center h-full">Redirecting...</div>}
+            <div className="app-main-inner w-full">
+              {isAuthorized ? children : <div className="flex items-center justify-center h-full">Redirecting...</div>}
+            </div>
           </main>
           <FooterLicenseTicker />
           {isMobile && <BottomNav />}

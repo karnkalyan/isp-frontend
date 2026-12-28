@@ -1,38 +1,88 @@
 /* ============================================================================
-   SIMUL OSS BSS — MULTI-TEMPLATE COMPLETE UI ARCHITECTURE SYSTEM
-   8 Distinct Design Systems:
-     1. simul-oss-bss (Default — leaves base globals.css untouched)
-     2. skote         (Dark #2a3042 Navy Sidebar, #f8f8fb Canvas, #556ee6 Cobalt)
-     3. oneui         (Slate #1f2937 Sidebar, #ebeef2 Canvas, #0665d0 Blue, 4px)
-     4. isomorphic    (Pure White Sidebar/Canvas, Monochrome #111111, Hairline)
-     5. materialize   (Material Design 3 #666cff Indigo, Elevated Cards, Pill Nav)
-     6. velzon        (Royal Navy #405189 Sidebar, #f3f3f9 Canvas, #0ab39c Teal)
-     7. vuexy         (Floating White Sidebar, #7367f0 Gradient Glow Nav, Soft SaaS)
-     8. metronic      (Tailwind Pro Demo 1 #fefefe, #1b84ff Electric Blue, Crisp)
+   SIMUL OSS BSS — COMPLETE DEEP UI ARCHITECTURE & LAYOUT ENGINE
+   Transforms:
+     • Canvas, Cards, Card Headers, Shadows, Borders, Radius
+     • Inputs, Textareas, Selects, Checkboxes, Switches, Focus Rings
+     • Buttons (shape, elevation, typography, uppercase/glow)
+     • Tables (header bar, borders, striping, row padding, hover tints)
+     • Charts (Recharts tooltip, axis labels, gridlines, palette variables)
+     • Sidebar Icons (completely strips Simul gradient squares/shadows on other themes!)
+     • Sidebar & Navbar Geometry (Vertical, Horizontal, Compact Rail, Detached Floating)
+     • Layout Editor Overrides (Font Size, Font Family, Width, Density, Radius, Sidebar Tone, Card Style)
    ============================================================================ */
 
-/* Shared typography imports for authentic template typography */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend+Deca:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Lexend+Deca:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Poppins:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap');
 
-/* Hide default emerald radial glow for non-default templates so each template owns its canvas */
+/* ============================================================================
+   GLOBAL RESET FOR ALL NON-DEFAULT TEMPLATES
+   1) Strip Simul's emerald page glow & CardContainer neon circles
+   2) Strip Simul's colored gradient squares & drop-shadows on .sidebar-icon
+   ============================================================================ */
 html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .page-background {
   background-image: none !important;
   background-color: var(--theme-bg) !important;
 }
 
-/* Remove decorative neon radial corners inside CardContainer on crisp templates */
 html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .card-container-glow {
   display: none !important;
 }
 
-/* Base structured table styling for all non-default templates */
-html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main table {
-  border-collapse: separate;
-  border-spacing: 0;
+/* Completely eliminate Simul's gradient square badges & shadows on sidebar icons */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-dashboard,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-management,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-services,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-finance,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-support,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-analytics,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-infrastructure,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-resources,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-marketing,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-voip,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-communication,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-operations,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-registration,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-system,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon-active {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  width: 1.25rem !important;
+  height: 1.25rem !important;
+}
+
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-sidebar .sidebar-icon svg {
+  color: currentColor !important;
+  filter: none !important;
+  width: 1.05rem !important;
+  height: 1.05rem !important;
+  stroke-width: 1.75 !important;
+}
+
+/* Recharts / Chart global visual polish per template */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-default-tooltip {
+  background-color: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: var(--radius) !important;
+  color: var(--theme-text) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-cartesian-axis-tick-value {
+  fill: var(--theme-muted-foreground) !important;
+  font-size: 11px !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-cartesian-grid line {
+  stroke: var(--theme-border) !important;
+  stroke-opacity: 0.7 !important;
 }
 
 /* ============================================================================
    TEMPLATE 1: SKOTE (https://skote-v-light.react.themesbrand.com/dashboard)
+   Signature: #2a3042 Navy Sidebar, #f8f8fb Canvas, Borderless Diffused-Shadow 4px Cards,
+   Classic Bootstrap 5 Inputs (#ced4da), Cobalt #556ee6 Primary, Soft Light Table Headers
    ============================================================================ */
 html[data-ui-template="skote"] {
   --background: 240 25% 98%;
@@ -54,8 +104,12 @@ html[data-ui-template="skote"] {
   --border: 220 23% 92%;
   --input: 210 14% 83%;
   --ring: 229 74% 62%;
-  --radius: 0.375rem;
+  --radius: 0.25rem;
   --primary-rgb: 85, 110, 230;
+  --chart-1: 229 74% 62%;
+  --chart-2: 158 58% 48%;
+  --chart-3: 38 85% 62%;
+  --chart-4: 207 85% 63%;
   --theme-bg: #f8f8fb;
   --theme-text: #495057;
   --theme-card: #ffffff;
@@ -64,7 +118,6 @@ html[data-ui-template="skote"] {
   --theme-muted: #eff2f7;
   --theme-muted-foreground: #74788d;
 }
-
 html.dark[data-ui-template="skote"] {
   --background: 225 23% 17%;
   --foreground: 210 17% 92%;
@@ -81,7 +134,7 @@ html.dark[data-ui-template="skote"] {
   --accent: 225 22% 27%;
   --accent-foreground: 0 0% 100%;
   --border: 225 20% 28%;
-  --input: 225 20% 28%;
+  --input: 225 20% 32%;
   --ring: 229 74% 64%;
   --theme-bg: #222736;
   --theme-text: #e9ecef;
@@ -100,12 +153,13 @@ html[data-ui-template="skote"] body {
 html[data-ui-template="skote"] .app-sidebar {
   background: #2a3042 !important;
   color: #a6b0cf !important;
-  border-right: 1px solid #32394e !important;
-  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.12) !important;
+  border-right: none !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.14) !important;
   backdrop-filter: none !important;
 }
 html[data-ui-template="skote"] .app-sidebar-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  height: 70px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
   color: #ffffff !important;
 }
 html[data-ui-template="skote"] .app-sidebar-header span,
@@ -116,66 +170,78 @@ html[data-ui-template="skote"] .app-sidebar-header button {
 html[data-ui-template="skote"] .app-sidebar-category {
   color: #6a7187 !important;
   font-size: 11px !important;
-  letter-spacing: 0.08em !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
 }
 html[data-ui-template="skote"] .app-sidebar a,
 html[data-ui-template="skote"] .app-sidebar nav button {
   color: #a6b0cf !important;
   border-radius: 4px !important;
+  font-size: 13px !important;
+  padding-top: 0.55rem !important;
+  padding-bottom: 0.55rem !important;
 }
 html[data-ui-template="skote"] .app-sidebar a:hover,
 html[data-ui-template="skote"] .app-sidebar nav button:hover {
-  background: rgba(255, 255, 255, 0.06) !important;
   color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.05) !important;
 }
 html[data-ui-template="skote"] .app-sidebar [aria-current="page"],
 html[data-ui-template="skote"] .app-sidebar .app-sidebar-item-active {
-  background: rgba(85, 110, 230, 0.22) !important;
   color: #ffffff !important;
-  font-weight: 600 !important;
-}
-html[data-ui-template="skote"] .app-sidebar .sidebar-icon {
-  color: #a6b0cf !important;
-  background: transparent !important;
-}
-html[data-ui-template="skote"] .app-sidebar [aria-current="page"] .sidebar-icon,
-html[data-ui-template="skote"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
-  color: #ffffff !important;
+  background: rgba(85, 110, 230, 0.18) !important;
+  font-weight: 500 !important;
 }
 html[data-ui-template="skote"] .app-sidebar-footer {
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.06) !important;
   color: #79829c !important;
 }
 html[data-ui-template="skote"] .app-navbar {
   background: #ffffff !important;
-  border-bottom: 1px solid #eff2f7 !important;
-  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.03) !important;
+  border-bottom: none !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.04) !important;
   backdrop-filter: none !important;
 }
 html.dark[data-ui-template="skote"] .app-navbar {
   background: #262b3c !important;
-  border-bottom: 1px solid #32394e !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.25) !important;
 }
+html[data-ui-template="skote"] .app-navbar > div {
+  height: 66px !important;
+}
+/* Skote Cards: borderless with soft diffuse shadow */
 html[data-ui-template="skote"] [data-ui="card"],
 html[data-ui-template="skote"] .card-container,
 html[data-ui-template="skote"] .glass-card {
   background: var(--theme-card) !important;
-  border: 1px solid var(--theme-border) !important;
-  border-radius: 0.375rem !important;
-  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.04) !important;
+  border: none !important;
+  border-radius: 0.25rem !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.05) !important;
   backdrop-filter: none !important;
 }
+html[data-ui-template="skote"] [data-ui="card-title"] {
+  font-size: 0.975rem !important;
+  font-weight: 600 !important;
+}
+/* Skote Inputs: classic Bootstrap 5 crisp 4px box */
 html[data-ui-template="skote"] [data-ui="input"],
 html[data-ui-template="skote"] textarea,
 html[data-ui-template="skote"] select,
 html[data-ui-template="skote"] [role="combobox"] {
   border-radius: 0.25rem !important;
-  border-color: hsl(var(--input)) !important;
+  border: 1px solid hsl(var(--input)) !important;
   background-color: var(--theme-card) !important;
-  font-size: 0.875rem !important;
+  font-size: 0.8125rem !important;
+  box-shadow: none !important;
+}
+html[data-ui-template="skote"] [data-ui="input"]:focus,
+html[data-ui-template="skote"] textarea:focus {
+  border-color: #556ee6 !important;
+  box-shadow: 0 0 0 0.15rem rgba(85, 110, 230, 0.18) !important;
 }
 html[data-ui-template="skote"] [data-ui="button"] {
   border-radius: 0.25rem !important;
+  font-size: 0.8125rem !important;
   font-weight: 500 !important;
 }
 html[data-ui-template="skote"] [data-ui="tabs-list"],
@@ -184,28 +250,45 @@ html[data-ui-template="skote"] [role="tablist"] {
   border-bottom: 1px solid var(--theme-border) !important;
   border-radius: 0 !important;
   padding: 0 !important;
-  gap: 0.25rem;
+  gap: 0.5rem;
+}
+html[data-ui-template="skote"] [data-ui="tabs-trigger"],
+html[data-ui-template="skote"] [role="tab"] {
+  border-radius: 0 !important;
+  font-size: 0.8125rem !important;
 }
 html[data-ui-template="skote"] [data-ui="tabs-trigger"][data-state="active"],
 html[data-ui-template="skote"] [role="tab"][data-state="active"] {
   background: transparent !important;
   color: #556ee6 !important;
   border-bottom: 2px solid #556ee6 !important;
-  border-radius: 0 !important;
   box-shadow: none !important;
 }
 html[data-ui-template="skote"] main thead th {
   background: var(--theme-muted) !important;
-  font-size: 12px !important;
-  font-weight: 600 !important;
   color: var(--theme-text) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  padding: 0.75rem 0.85rem !important;
+}
+html[data-ui-template="skote"] main tbody td {
+  border-bottom: 1px solid var(--theme-border) !important;
+  padding: 0.7rem 0.85rem !important;
+  font-size: 13px !important;
+}
+html[data-ui-template="skote"] main tbody tr:hover {
+  background: rgba(85, 110, 230, 0.04) !important;
 }
 html[data-ui-template="skote"] [data-ui="badge"] {
   border-radius: 0.25rem !important;
+  font-weight: 500 !important;
 }
 
 /* ============================================================================
    TEMPLATE 2: ONEUI (https://demo.pixelcave.com/oneui/be_pages_dashboard.html)
+   Signature: #1f2937 Slate Sidebar w/ Blue Left Bar, #ebeef2 Canvas,
+   Tinted Block-Header Cards, Utility-Filled Inputs, Zebra-Striped Tables
    ============================================================================ */
 html[data-ui-template="oneui"] {
   --background: 214 20% 94%;
@@ -229,6 +312,10 @@ html[data-ui-template="oneui"] {
   --ring: 212 94% 42%;
   --radius: 0.25rem;
   --primary-rgb: 6, 101, 208;
+  --chart-1: 212 94% 42%;
+  --chart-2: 215 16% 47%;
+  --chart-3: 158 64% 40%;
+  --chart-4: 18 82% 49%;
   --theme-bg: #ebeef2;
   --theme-text: #1f2937;
   --theme-card: #ffffff;
@@ -237,7 +324,6 @@ html[data-ui-template="oneui"] {
   --theme-muted: #f6f7f9;
   --theme-muted-foreground: #64748b;
 }
-
 html.dark[data-ui-template="oneui"] {
   --background: 218 27% 13%;
   --foreground: 214 32% 91%;
@@ -254,7 +340,7 @@ html.dark[data-ui-template="oneui"] {
   --accent: 218 25% 24%;
   --accent-foreground: 217 91% 72%;
   --border: 218 24% 26%;
-  --input: 218 24% 26%;
+  --input: 218 24% 28%;
   --ring: 217 91% 60%;
   --theme-bg: #181e29;
   --theme-text: #e2e8f0;
@@ -278,7 +364,7 @@ html[data-ui-template="oneui"] .app-sidebar {
   backdrop-filter: none !important;
 }
 html[data-ui-template="oneui"] .app-sidebar-header {
-  background: #1b2431 !important;
+  background: #171f2b !important;
   border-bottom: 1px solid #2b3749 !important;
   color: #ffffff !important;
 }
@@ -291,12 +377,13 @@ html[data-ui-template="oneui"] .app-sidebar-category {
   color: #6b7280 !important;
   font-size: 11px !important;
   font-weight: 700 !important;
-  letter-spacing: 0.08em !important;
+  letter-spacing: 0.09em !important;
 }
 html[data-ui-template="oneui"] .app-sidebar a,
 html[data-ui-template="oneui"] .app-sidebar nav button {
   color: #cbd5e1 !important;
   border-radius: 3px !important;
+  font-size: 13px !important;
 }
 html[data-ui-template="oneui"] .app-sidebar a:hover,
 html[data-ui-template="oneui"] .app-sidebar nav button:hover {
@@ -310,10 +397,6 @@ html[data-ui-template="oneui"] .app-sidebar .app-sidebar-item-active {
   border-left: 3px solid #0665d0 !important;
   font-weight: 600 !important;
 }
-html[data-ui-template="oneui"] .app-sidebar .sidebar-icon {
-  color: #94a3b8 !important;
-  background: transparent !important;
-}
 html[data-ui-template="oneui"] .app-sidebar [aria-current="page"] .sidebar-icon,
 html[data-ui-template="oneui"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
   color: #60a5fa !important;
@@ -325,34 +408,51 @@ html[data-ui-template="oneui"] .app-sidebar-footer {
 html[data-ui-template="oneui"] .app-navbar {
   background: var(--theme-card) !important;
   border-bottom: 1px solid var(--theme-border) !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06) !important;
   backdrop-filter: none !important;
 }
+/* OneUI Signature: Structured Block Cards with Tinted Header Band */
 html[data-ui-template="oneui"] [data-ui="card"],
 html[data-ui-template="oneui"] .card-container,
 html[data-ui-template="oneui"] .glass-card {
   background: var(--theme-card) !important;
   border: 1px solid var(--theme-border) !important;
   border-radius: 0.25rem !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
   backdrop-filter: none !important;
+  overflow: hidden;
 }
+html[data-ui-template="oneui"] [data-ui="card-header"] {
+  background: var(--theme-muted) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  padding: 0.85rem 1.25rem !important;
+  margin-bottom: 0.75rem;
+}
+html[data-ui-template="oneui"] [data-ui="card-title"] {
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+}
+/* OneUI Signature: Soft Tinted Alt-Inputs turning white on focus */
 html[data-ui-template="oneui"] [data-ui="input"],
 html[data-ui-template="oneui"] textarea,
 html[data-ui-template="oneui"] select,
 html[data-ui-template="oneui"] [role="combobox"] {
   border-radius: 0.25rem !important;
-  border-width: 1px !important;
+  border: 1px solid var(--theme-border) !important;
   background: var(--theme-muted) !important;
 }
 html[data-ui-template="oneui"] [data-ui="input"]:focus,
 html[data-ui-template="oneui"] textarea:focus {
   background: var(--theme-card) !important;
   border-color: #0665d0 !important;
+  box-shadow: 0 0 0 3px rgba(6, 101, 208, 0.14) !important;
 }
 html[data-ui-template="oneui"] [data-ui="button"] {
   border-radius: 0.25rem !important;
   font-weight: 600 !important;
+  font-size: 0.8125rem !important;
 }
 html[data-ui-template="oneui"] [data-ui="tabs-list"],
 html[data-ui-template="oneui"] [role="tablist"] {
@@ -366,19 +466,33 @@ html[data-ui-template="oneui"] [role="tab"][data-state="active"] {
   color: #ffffff !important;
   border-radius: 0.2rem !important;
 }
+/* OneUI Signature: Zebra-Striped Utility Tables with Strong Header Divider */
 html[data-ui-template="oneui"] main thead th {
   background: var(--theme-muted) !important;
   text-transform: uppercase !important;
   font-size: 11px !important;
-  letter-spacing: 0.05em !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
   border-bottom: 2px solid var(--theme-border) !important;
+  padding: 0.65rem 0.85rem !important;
+}
+html[data-ui-template="oneui"] main tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--theme-muted) 65%, transparent) !important;
+}
+html[data-ui-template="oneui"] main tbody tr:hover {
+  background: rgba(6, 101, 208, 0.07) !important;
 }
 html[data-ui-template="oneui"] [data-ui="badge"] {
   border-radius: 0.2rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  font-size: 10px !important;
 }
 
 /* ============================================================================
    TEMPLATE 3: ISOMORPHIC (https://isomorphic-furyroad.vercel.app/)
+   Signature: Pure White Minimalist Canvas & Sidebar, Zero Shadows, Crisp 1px Hairlines,
+   Lexend Deca Typography, Monochrome #111111 CTAs, Airy Tall Inputs & Spacious Tables
    ============================================================================ */
 html[data-ui-template="isomorphic"] {
   --background: 0 0% 100%;
@@ -391,8 +505,8 @@ html[data-ui-template="isomorphic"] {
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 95%;
   --secondary-foreground: 0 0% 7%;
-  --muted: 0 0% 96%;
-  --muted-foreground: 0 0% 40%;
+  --muted: 0 0% 97%;
+  --muted-foreground: 0 0% 42%;
   --accent: 0 0% 94%;
   --accent-foreground: 0 0% 7%;
   --destructive: 0 72% 51%;
@@ -402,15 +516,18 @@ html[data-ui-template="isomorphic"] {
   --ring: 0 0% 7%;
   --radius: 0.625rem;
   --primary-rgb: 17, 17, 17;
+  --chart-1: 0 0% 10%;
+  --chart-2: 222 95% 60%;
+  --chart-3: 158 64% 40%;
+  --chart-4: 38 92% 50%;
   --theme-bg: #ffffff;
   --theme-text: #111111;
   --theme-card: #ffffff;
   --theme-card-foreground: #111111;
   --theme-border: #e3e3e3;
-  --theme-muted: #f5f5f5;
+  --theme-muted: #f6f6f6;
   --theme-muted-foreground: #666666;
 }
-
 html.dark[data-ui-template="isomorphic"] {
   --background: 220 20% 4%;
   --foreground: 0 0% 96%;
@@ -426,8 +543,8 @@ html.dark[data-ui-template="isomorphic"] {
   --muted-foreground: 0 0% 64%;
   --accent: 0 0% 15%;
   --accent-foreground: 0 0% 96%;
-  --border: 0 0% 16%;
-  --input: 0 0% 20%;
+  --border: 0 0% 17%;
+  --input: 0 0% 22%;
   --ring: 0 0% 96%;
   --theme-bg: #08090c;
   --theme-text: #f5f5f5;
@@ -445,9 +562,10 @@ html[data-ui-template="isomorphic"] body {
 }
 html[data-ui-template="isomorphic"] h1,
 html[data-ui-template="isomorphic"] h2,
-html[data-ui-template="isomorphic"] h3 {
+html[data-ui-template="isomorphic"] h3,
+html[data-ui-template="isomorphic"] [data-ui="card-title"] {
   font-family: "Lexend Deca", "Inter", sans-serif !important;
-  letter-spacing: -0.02em !important;
+  letter-spacing: -0.025em !important;
 }
 html[data-ui-template="isomorphic"] .app-sidebar {
   background: var(--theme-card) !important;
@@ -456,16 +574,24 @@ html[data-ui-template="isomorphic"] .app-sidebar {
   backdrop-filter: none !important;
 }
 html[data-ui-template="isomorphic"] .app-sidebar-header {
+  height: 68px !important;
   border-bottom: 1px solid var(--theme-border) !important;
 }
 html[data-ui-template="isomorphic"] .app-sidebar-category {
   color: var(--theme-muted-foreground) !important;
-  font-size: 11px !important;
-  letter-spacing: 0.09em !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.1em !important;
+  font-weight: 600 !important;
 }
 html[data-ui-template="isomorphic"] .app-sidebar a,
 html[data-ui-template="isomorphic"] .app-sidebar nav button {
   border-radius: 0.5rem !important;
+  color: var(--theme-muted-foreground) !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar a:hover,
+html[data-ui-template="isomorphic"] .app-sidebar nav button:hover {
+  background: var(--theme-muted) !important;
+  color: var(--theme-text) !important;
 }
 html[data-ui-template="isomorphic"] .app-sidebar [aria-current="page"],
 html[data-ui-template="isomorphic"] .app-sidebar .app-sidebar-item-active {
@@ -473,22 +599,15 @@ html[data-ui-template="isomorphic"] .app-sidebar .app-sidebar-item-active {
   color: var(--theme-text) !important;
   font-weight: 600 !important;
 }
-html[data-ui-template="isomorphic"] .app-sidebar .sidebar-icon {
-  color: var(--theme-muted-foreground) !important;
-  background: transparent !important;
-}
-html[data-ui-template="isomorphic"] .app-sidebar [aria-current="page"] .sidebar-icon,
-html[data-ui-template="isomorphic"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
-  color: var(--theme-text) !important;
-}
 html[data-ui-template="isomorphic"] .app-navbar {
-  background: rgba(255, 255, 255, 0.92) !important;
+  background: rgba(255, 255, 255, 0.94) !important;
   border-bottom: 1px solid var(--theme-border) !important;
   box-shadow: none !important;
 }
 html.dark[data-ui-template="isomorphic"] .app-navbar {
-  background: rgba(8, 9, 12, 0.92) !important;
+  background: rgba(8, 9, 12, 0.94) !important;
 }
+/* Isomorphic Signature: Zero-Shadow Editorial Hairline Cards */
 html[data-ui-template="isomorphic"] [data-ui="card"],
 html[data-ui-template="isomorphic"] .card-container,
 html[data-ui-template="isomorphic"] .glass-card {
@@ -498,30 +617,55 @@ html[data-ui-template="isomorphic"] .glass-card {
   box-shadow: none !important;
   backdrop-filter: none !important;
 }
+/* Isomorphic Signature: Tall Airy Crisp Outlined Inputs */
 html[data-ui-template="isomorphic"] [data-ui="input"],
 html[data-ui-template="isomorphic"] textarea,
 html[data-ui-template="isomorphic"] select,
 html[data-ui-template="isomorphic"] [role="combobox"] {
   border-radius: 0.5rem !important;
-  border: 1px solid var(--theme-border) !important;
+  border: 1px solid hsl(var(--input)) !important;
   background: var(--theme-card) !important;
+  min-height: 40px;
+}
+html[data-ui-template="isomorphic"] [data-ui="input"]:focus,
+html[data-ui-template="isomorphic"] textarea:focus {
+  border-color: var(--theme-text) !important;
+  box-shadow: 0 0 0 1px var(--theme-text) !important;
 }
 html[data-ui-template="isomorphic"] [data-ui="button"] {
   border-radius: 0.5rem !important;
   font-weight: 500 !important;
+  box-shadow: none !important;
 }
 html[data-ui-template="isomorphic"] [data-ui="tabs-list"],
 html[data-ui-template="isomorphic"] [role="tablist"] {
   background: var(--theme-muted) !important;
-  border-radius: 0.625rem !important;
+  border-radius: 9999px !important;
   padding: 4px !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="tabs-trigger"],
+html[data-ui-template="isomorphic"] [role="tab"] {
+  border-radius: 9999px !important;
 }
 html[data-ui-template="isomorphic"] [data-ui="tabs-trigger"][data-state="active"],
 html[data-ui-template="isomorphic"] [role="tab"][data-state="active"] {
-  background: var(--theme-card) !important;
-  color: var(--theme-text) !important;
-  border-radius: 0.45rem !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+  background: var(--theme-text) !important;
+  color: var(--theme-card) !important;
+  box-shadow: none !important;
+}
+/* Isomorphic Signature: Ultra-Clean Hairline Spacious Tables */
+html[data-ui-template="isomorphic"] main thead th {
+  background: var(--theme-muted) !important;
+  color: var(--theme-muted-foreground) !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  padding: 0.85rem 1rem !important;
+}
+html[data-ui-template="isomorphic"] main tbody td {
+  padding: 0.85rem 1rem !important;
+  border-bottom: 1px solid var(--theme-border) !important;
 }
 html[data-ui-template="isomorphic"] [data-ui="badge"] {
   border-radius: 9999px !important;
@@ -529,6 +673,8 @@ html[data-ui-template="isomorphic"] [data-ui="badge"] {
 
 /* ============================================================================
    TEMPLATE 4: MATERIALIZE CRM (https://demos.pixinvent.com/materialize-html-admin-template/)
+   Signature: Material M3 Indigo #666cff, Bottom-Accent Filled Inputs,
+   UPPERCASE Elevated Buttons, Pill-Right Gradient Active Nav, Ink Tabs, Paper Shadows
    ============================================================================ */
 html[data-ui-template="materialize"] {
   --background: 240 14% 97%;
@@ -548,10 +694,14 @@ html[data-ui-template="materialize"] {
   --destructive: 356 100% 65%;
   --destructive-foreground: 0 0% 100%;
   --border: 240 14% 91%;
-  --input: 240 10% 84%;
+  --input: 240 10% 80%;
   --ring: 238 100% 70%;
   --radius: 0.625rem;
   --primary-rgb: 102, 108, 255;
+  --chart-1: 238 100% 70%;
+  --chart-2: 194 94% 56%;
+  --chart-3: 96 76% 52%;
+  --chart-4: 39 98% 57%;
   --theme-bg: #f7f7f9;
   --theme-text: #3b3a4a;
   --theme-card: #ffffff;
@@ -560,7 +710,6 @@ html[data-ui-template="materialize"] {
   --theme-muted: #efeff5;
   --theme-muted-foreground: #6d6b77;
 }
-
 html.dark[data-ui-template="materialize"] {
   --background: 235 25% 21%;
   --foreground: 240 33% 93%;
@@ -577,7 +726,7 @@ html.dark[data-ui-template="materialize"] {
   --accent: 235 22% 32%;
   --accent-foreground: 238 100% 80%;
   --border: 234 18% 34%;
-  --input: 234 18% 36%;
+  --input: 234 18% 42%;
   --ring: 238 100% 70%;
   --theme-bg: #282a42;
   --theme-text: #e6e6f2;
@@ -596,71 +745,105 @@ html[data-ui-template="materialize"] body {
 html[data-ui-template="materialize"] .app-sidebar {
   background: var(--theme-card) !important;
   border-right: none !important;
-  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.1) !important;
+  box-shadow: 0 2px 12px 0 rgba(76, 78, 100, 0.14) !important;
   backdrop-filter: none !important;
+}
+html[data-ui-template="materialize"] .app-sidebar a,
+html[data-ui-template="materialize"] .app-sidebar nav button {
+  border-radius: 0 9999px 9999px 0 !important;
+  margin-right: 0.5rem !important;
 }
 html[data-ui-template="materialize"] .app-sidebar [aria-current="page"],
 html[data-ui-template="materialize"] .app-sidebar .app-sidebar-item-active {
   background: linear-gradient(270deg, rgba(102, 108, 255, 0.78) 0%, #666cff 100%) !important;
   color: #ffffff !important;
-  border-radius: 0 9999px 9999px 0 !important;
-  box-shadow: 0 4px 12px rgba(102, 108, 255, 0.35) !important;
+  box-shadow: 0 4px 12px rgba(102, 108, 255, 0.38) !important;
 }
-html[data-ui-template="materialize"] .app-sidebar [aria-current="page"] .sidebar-icon,
-html[data-ui-template="materialize"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
-  color: #ffffff !important;
-  background: transparent !important;
-}
+/* Materialize Floating Navbar */
 html[data-ui-template="materialize"] .app-navbar {
   background: var(--theme-card) !important;
-  border-bottom: none !important;
-  box-shadow: 0 2px 10px rgba(76, 78, 100, 0.08) !important;
+  border: none !important;
+  margin: 0.75rem 1.25rem 0 !important;
+  width: calc(100% - 2.5rem) !important;
+  border-radius: 0.625rem !important;
+  box-shadow: 0 2px 10px rgba(76, 78, 100, 0.12) !important;
   backdrop-filter: none !important;
 }
+/* Materialize Elevated Paper Cards */
 html[data-ui-template="materialize"] [data-ui="card"],
 html[data-ui-template="materialize"] .card-container,
 html[data-ui-template="materialize"] .glass-card {
   background: var(--theme-card) !important;
   border: none !important;
-  border-radius: 0.75rem !important;
-  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.12) !important;
+  border-radius: 0.625rem !important;
+  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.14) !important;
   backdrop-filter: none !important;
 }
+/* Materialize Signature: Material Bottom-Bar Filled Inputs */
 html[data-ui-template="materialize"] [data-ui="input"],
 html[data-ui-template="materialize"] textarea,
 html[data-ui-template="materialize"] select,
 html[data-ui-template="materialize"] [role="combobox"] {
-  border-radius: 0.5rem !important;
-  border: 1.5px solid hsl(var(--input)) !important;
-  background: transparent !important;
+  border-top: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  border-bottom: 2px solid hsl(var(--input)) !important;
+  border-radius: 0.375rem 0.375rem 0 0 !important;
+  background: color-mix(in srgb, var(--theme-muted) 75%, var(--theme-card)) !important;
+  box-shadow: none !important;
 }
 html[data-ui-template="materialize"] [data-ui="input"]:focus,
 html[data-ui-template="materialize"] textarea:focus {
-  border-color: #666cff !important;
+  border-bottom-color: #666cff !important;
+  box-shadow: 0 1px 0 0 #666cff !important;
 }
+/* Materialize Signature: Uppercase Raised Material Buttons */
 html[data-ui-template="materialize"] [data-ui="button"] {
   border-radius: 0.5rem !important;
-  letter-spacing: 0.02em !important;
-  font-weight: 500 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  box-shadow: 0 2px 6px rgba(76, 78, 100, 0.18) !important;
 }
 html[data-ui-template="materialize"] [data-ui="tabs-list"],
 html[data-ui-template="materialize"] [role="tablist"] {
   background: transparent !important;
-  border-bottom: 1px solid var(--theme-border) !important;
+  border-bottom: 2px solid var(--theme-border) !important;
   border-radius: 0 !important;
   padding: 0 !important;
+}
+html[data-ui-template="materialize"] [data-ui="tabs-trigger"],
+html[data-ui-template="materialize"] [role="tab"] {
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  border-radius: 0 !important;
 }
 html[data-ui-template="materialize"] [data-ui="tabs-trigger"][data-state="active"],
 html[data-ui-template="materialize"] [role="tab"][data-state="active"] {
   background: rgba(102, 108, 255, 0.08) !important;
   color: #666cff !important;
-  border-bottom: 2.5px solid #666cff !important;
-  border-radius: 0.375rem 0.375rem 0 0 !important;
+  border-bottom: 3px solid #666cff !important;
+  margin-bottom: -2px;
   box-shadow: none !important;
+}
+html[data-ui-template="materialize"] main thead th {
+  background: var(--theme-muted) !important;
+  text-transform: uppercase !important;
+  font-size: 11px !important;
+  letter-spacing: 0.08em !important;
+  padding: 0.85rem 1rem !important;
+}
+html[data-ui-template="materialize"] main tbody tr:hover {
+  background: rgba(102, 108, 255, 0.06) !important;
 }
 
 /* ============================================================================
    TEMPLATE 5: VELZON MASTER (https://themesbrand.com/velzon/html/master/index.html)
+   Signature: Deep Royal Navy #405189 Sidebar, Velzon Teal #0ab39c Focus & Accents,
+   #f3f3f9 Canvas, Sharp 4px Corporate Cards w/ Divided Headers, Dense Corporate Tables
    ============================================================================ */
 html[data-ui-template="velzon"] {
   --background: 240 30% 96%;
@@ -675,15 +858,19 @@ html[data-ui-template="velzon"] {
   --secondary-foreground: 0 0% 100%;
   --muted: 210 29% 96%;
   --muted-foreground: 230 8% 56%;
-  --accent: 226 36% 94%;
-  --accent-foreground: 226 36% 35%;
+  --accent: 172 60% 94%;
+  --accent-foreground: 172 89% 30%;
   --destructive: 12 85% 61%;
   --destructive-foreground: 0 0% 100%;
   --border: 200 10% 92%;
   --input: 210 14% 83%;
-  --ring: 226 36% 39%;
+  --ring: 172 89% 37%;
   --radius: 0.25rem;
   --primary-rgb: 64, 81, 137;
+  --chart-1: 226 36% 39%;
+  --chart-2: 172 89% 37%;
+  --chart-3: 39 91% 63%;
+  --chart-4: 11 84% 61%;
   --theme-bg: #f3f3f9;
   --theme-text: #212529;
   --theme-card: #ffffff;
@@ -692,7 +879,6 @@ html[data-ui-template="velzon"] {
   --theme-muted: #f3f6f9;
   --theme-muted-foreground: #878a99;
 }
-
 html.dark[data-ui-template="velzon"] {
   --background: 214 12% 11%;
   --foreground: 210 14% 83%;
@@ -709,7 +895,7 @@ html.dark[data-ui-template="velzon"] {
   --accent: 207 10% 21%;
   --accent-foreground: 0 0% 100%;
   --border: 210 10% 21%;
-  --input: 210 10% 23%;
+  --input: 210 10% 25%;
   --ring: 172 89% 37%;
   --theme-bg: #1a1d21;
   --theme-text: #ced4da;
@@ -728,7 +914,7 @@ html[data-ui-template="velzon"] body {
 html[data-ui-template="velzon"] .app-sidebar {
   background: #405189 !important;
   color: #abb9e8 !important;
-  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
   box-shadow: 0 2px 4px rgba(15, 34, 58, 0.14) !important;
   backdrop-filter: none !important;
 }
@@ -737,7 +923,8 @@ html.dark[data-ui-template="velzon"] .app-sidebar {
   border-right: 1px solid #2e3338 !important;
 }
 html[data-ui-template="velzon"] .app-sidebar-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  height: 70px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 html[data-ui-template="velzon"] .app-sidebar-header span,
 html[data-ui-template="velzon"] .app-sidebar-header button {
@@ -754,6 +941,7 @@ html[data-ui-template="velzon"] .app-sidebar a,
 html[data-ui-template="velzon"] .app-sidebar nav button {
   color: #abb9e8 !important;
   border-radius: 4px !important;
+  font-size: 13px !important;
 }
 html[data-ui-template="velzon"] .app-sidebar a:hover,
 html[data-ui-template="velzon"] .app-sidebar nav button:hover {
@@ -763,19 +951,15 @@ html[data-ui-template="velzon"] .app-sidebar nav button:hover {
 html[data-ui-template="velzon"] .app-sidebar [aria-current="page"],
 html[data-ui-template="velzon"] .app-sidebar .app-sidebar-item-active {
   color: #ffffff !important;
-  background: rgba(10, 179, 156, 0.24) !important;
+  background: rgba(10, 179, 156, 0.22) !important;
   font-weight: 600 !important;
-}
-html[data-ui-template="velzon"] .app-sidebar .sidebar-icon {
-  color: #abb9e8 !important;
-  background: transparent !important;
 }
 html[data-ui-template="velzon"] .app-sidebar [aria-current="page"] .sidebar-icon,
 html[data-ui-template="velzon"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
   color: #0ab39c !important;
 }
 html[data-ui-template="velzon"] .app-sidebar-footer {
-  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
   color: #abb9e8 !important;
 }
 html[data-ui-template="velzon"] .app-navbar {
@@ -784,25 +968,39 @@ html[data-ui-template="velzon"] .app-navbar {
   box-shadow: 0 1px 2px rgba(56, 65, 74, 0.08) !important;
   backdrop-filter: none !important;
 }
+/* Velzon Signature: Sharp Corporate Cards with Divided Header + Subtle Teal/Navy Accent */
 html[data-ui-template="velzon"] [data-ui="card"],
 html[data-ui-template="velzon"] .card-container,
 html[data-ui-template="velzon"] .glass-card {
   background: var(--theme-card) !important;
   border: 1px solid var(--theme-border) !important;
+  border-top: 2px solid #405189 !important;
   border-radius: 0.25rem !important;
   box-shadow: 0 1px 2px rgba(56, 65, 74, 0.12) !important;
   backdrop-filter: none !important;
+}
+html[data-ui-template="velzon"] [data-ui="card-header"] {
+  border-bottom: 1px solid var(--theme-border) !important;
+  padding-bottom: 0.85rem !important;
+  margin-bottom: 0.75rem;
 }
 html[data-ui-template="velzon"] [data-ui="input"],
 html[data-ui-template="velzon"] textarea,
 html[data-ui-template="velzon"] select,
 html[data-ui-template="velzon"] [role="combobox"] {
   border-radius: 0.25rem !important;
-  border-color: hsl(var(--input)) !important;
+  border: 1px solid hsl(var(--input)) !important;
+  font-size: 0.8125rem !important;
+}
+html[data-ui-template="velzon"] [data-ui="input"]:focus,
+html[data-ui-template="velzon"] textarea:focus {
+  border-color: #0ab39c !important;
+  box-shadow: 0 0 0 2px rgba(10, 179, 156, 0.2) !important;
 }
 html[data-ui-template="velzon"] [data-ui="button"] {
   border-radius: 0.25rem !important;
   font-weight: 500 !important;
+  font-size: 0.8125rem !important;
 }
 html[data-ui-template="velzon"] [data-ui="tabs-list"],
 html[data-ui-template="velzon"] [role="tablist"] {
@@ -821,10 +1019,16 @@ html[data-ui-template="velzon"] main thead th {
   font-size: 11px !important;
   text-transform: uppercase !important;
   letter-spacing: 0.06em !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+}
+html[data-ui-template="velzon"] main tbody tr:hover {
+  background: rgba(10, 179, 156, 0.06) !important;
 }
 
 /* ============================================================================
    TEMPLATE 6: VUEXY SAAS (https://demos.pixinvent.com/vuexy-html-admin-template/)
+   Signature: Detached Floating Navbar, #7367f0 Gradient Glowing Nav Pills,
+   #f8f7fa Lavender Canvas, Soft Ambient-Shadow SaaS Cards, Glow Focus Inputs
    ============================================================================ */
 html[data-ui-template="vuexy"] {
   --background: 255 20% 97%;
@@ -848,6 +1052,10 @@ html[data-ui-template="vuexy"] {
   --ring: 245 82% 67%;
   --radius: 0.5rem;
   --primary-rgb: 115, 103, 240;
+  --chart-1: 245 82% 67%;
+  --chart-2: 147 67% 47%;
+  --chart-3: 30 100% 63%;
+  --chart-4: 187 100% 45%;
   --theme-bg: #f8f7fa;
   --theme-text: #444050;
   --theme-card: #ffffff;
@@ -856,7 +1064,6 @@ html[data-ui-template="vuexy"] {
   --theme-muted: #f3f2f7;
   --theme-muted-foreground: #6d6b77;
 }
-
 html.dark[data-ui-template="vuexy"] {
   --background: 230 24% 19%;
   --foreground: 232 45% 87%;
@@ -892,7 +1099,7 @@ html[data-ui-template="vuexy"] body {
 html[data-ui-template="vuexy"] .app-sidebar {
   background: var(--theme-card) !important;
   border-right: none !important;
-  box-shadow: 0 0.125rem 0.5rem 0 rgba(47, 43, 61, 0.12) !important;
+  box-shadow: 0 0.125rem 0.5rem 0 rgba(47, 43, 61, 0.14) !important;
   backdrop-filter: none !important;
 }
 html[data-ui-template="vuexy"] .app-sidebar [aria-current="page"],
@@ -900,26 +1107,25 @@ html[data-ui-template="vuexy"] .app-sidebar .app-sidebar-item-active {
   background: linear-gradient(72.47deg, #7367f0 22.16%, rgba(115, 103, 240, 0.72) 76.47%) !important;
   color: #ffffff !important;
   border-radius: 0.375rem !important;
-  box-shadow: 0 2px 6px rgba(115, 103, 240, 0.48) !important;
+  box-shadow: 0 2px 8px rgba(115, 103, 240, 0.48) !important;
 }
-html[data-ui-template="vuexy"] .app-sidebar [aria-current="page"] .sidebar-icon,
-html[data-ui-template="vuexy"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
-  color: #ffffff !important;
-  background: transparent !important;
-}
+/* Vuexy Signature: Detached Floating Top Navbar */
 html[data-ui-template="vuexy"] .app-navbar {
-  background: var(--theme-card) !important;
-  border-bottom: 1px solid var(--theme-border) !important;
-  box-shadow: 0 0.125rem 0.375rem 0 rgba(47, 43, 61, 0.08) !important;
-  backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--theme-card) 94%, transparent) !important;
+  border: 1px solid var(--theme-border) !important;
+  margin: 0.75rem 1.5rem 0 !important;
+  width: calc(100% - 3rem) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: 0 4px 12px 0 rgba(47, 43, 61, 0.08) !important;
+  backdrop-filter: blur(10px) !important;
 }
 html[data-ui-template="vuexy"] [data-ui="card"],
 html[data-ui-template="vuexy"] .card-container,
 html[data-ui-template="vuexy"] .glass-card {
   background: var(--theme-card) !important;
-  border: 1px solid var(--theme-border) !important;
+  border: none !important;
   border-radius: 0.5rem !important;
-  box-shadow: 0 0.25rem 1.125rem 0 rgba(47, 43, 61, 0.08) !important;
+  box-shadow: 0 4px 24px 0 rgba(34, 41, 47, 0.08) !important;
   backdrop-filter: none !important;
 }
 html[data-ui-template="vuexy"] [data-ui="input"],
@@ -927,11 +1133,19 @@ html[data-ui-template="vuexy"] textarea,
 html[data-ui-template="vuexy"] select,
 html[data-ui-template="vuexy"] [role="combobox"] {
   border-radius: 0.375rem !important;
-  border-color: hsl(var(--input)) !important;
+  border: 1px solid hsl(var(--input)) !important;
+}
+html[data-ui-template="vuexy"] [data-ui="input"]:focus,
+html[data-ui-template="vuexy"] textarea:focus {
+  border-color: #7367f0 !important;
+  box-shadow: 0 3px 10px 0 rgba(115, 103, 240, 0.2) !important;
 }
 html[data-ui-template="vuexy"] [data-ui="button"] {
   border-radius: 0.375rem !important;
   font-weight: 500 !important;
+}
+html[data-ui-template="vuexy"] [data-ui="button"].bg-primary:hover {
+  box-shadow: 0 8px 20px -6px rgba(115, 103, 240, 0.65) !important;
 }
 html[data-ui-template="vuexy"] [data-ui="tabs-list"],
 html[data-ui-template="vuexy"] [role="tablist"] {
@@ -941,14 +1155,26 @@ html[data-ui-template="vuexy"] [role="tablist"] {
 }
 html[data-ui-template="vuexy"] [data-ui="tabs-trigger"][data-state="active"],
 html[data-ui-template="vuexy"] [role="tab"][data-state="active"] {
-  background: #7367f0 !important;
+  background: linear-gradient(72.47deg, #7367f0 22.16%, #9e95f5 76.47%) !important;
   color: #ffffff !important;
   border-radius: 0.375rem !important;
-  box-shadow: 0 2px 6px rgba(115, 103, 240, 0.4) !important;
+  box-shadow: 0 2px 6px rgba(115, 103, 240, 0.42) !important;
+}
+html[data-ui-template="vuexy"] main thead th {
+  background: var(--theme-muted) !important;
+  text-transform: uppercase !important;
+  font-size: 11.5px !important;
+  letter-spacing: 0.06em !important;
+  color: var(--theme-muted-foreground) !important;
+}
+html[data-ui-template="vuexy"] main tbody tr:hover {
+  background: rgba(115, 103, 240, 0.06) !important;
 }
 
 /* ============================================================================
    TEMPLATE 7: METRONIC TAILWIND DEMO 1 (https://keenthemes.com/metronic/tailwind/react/demo1/)
+   Signature: #f9f9f9 Canvas, Crisp Bordered kt-cards w/ Divided Headers,
+   Metronic Solid Soft-Filled #f5f8fa Inputs, #1b84ff Electric Blue, Dashed Row Dividers
    ============================================================================ */
 html[data-ui-template="metronic"] {
   --background: 0 0% 98%;
@@ -967,20 +1193,23 @@ html[data-ui-template="metronic"] {
   --accent-foreground: 212 100% 50%;
   --destructive: 344 93% 56%;
   --destructive-foreground: 0 0% 100%;
-  --border: 240 14% 95%;
+  --border: 240 14% 94%;
   --input: 223 23% 89%;
   --ring: 212 100% 55%;
   --radius: 0.75rem;
   --primary-rgb: 27, 132, 255;
+  --chart-1: 212 100% 55%;
+  --chart-2: 141 79% 43%;
+  --chart-3: 47 100% 48%;
+  --chart-4: 344 93% 56%;
   --theme-bg: #f9f9f9;
   --theme-text: #071437;
   --theme-card: #ffffff;
   --theme-card-foreground: #071437;
   --theme-border: #f1f1f4;
-  --theme-muted: #f5f6f8;
+  --theme-muted: #f5f8fa;
   --theme-muted-foreground: #78829d;
 }
-
 html.dark[data-ui-template="metronic"] {
   --background: 228 14% 7%;
   --foreground: 0 0% 96%;
@@ -992,7 +1221,7 @@ html.dark[data-ui-template="metronic"] {
   --primary-foreground: 0 0% 100%;
   --secondary: 213 36% 14%;
   --secondary-foreground: 212 100% 66%;
-  --muted: 231 11% 12%;
+  --muted: 231 11% 13%;
   --muted-foreground: 234 11% 64%;
   --accent: 213 36% 16%;
   --accent-foreground: 212 100% 66%;
@@ -1020,17 +1249,14 @@ html[data-ui-template="metronic"] .app-sidebar {
   backdrop-filter: none !important;
 }
 html[data-ui-template="metronic"] .app-sidebar-header {
-  border-bottom: 1px solid var(--theme-border) !important;
-}
-html[data-ui-template="metronic"] .app-sidebar-category {
-  color: var(--theme-muted-foreground) !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.06em !important;
+  height: 64px !important;
+  border-bottom: 1px dashed var(--theme-border) !important;
 }
 html[data-ui-template="metronic"] .app-sidebar a,
 html[data-ui-template="metronic"] .app-sidebar nav button {
   border-radius: 0.5rem !important;
+  color: var(--theme-muted-foreground) !important;
+  font-weight: 500 !important;
 }
 html[data-ui-template="metronic"] .app-sidebar [aria-current="page"],
 html[data-ui-template="metronic"] .app-sidebar .app-sidebar-item-active {
@@ -1038,17 +1264,13 @@ html[data-ui-template="metronic"] .app-sidebar .app-sidebar-item-active {
   color: #1b84ff !important;
   font-weight: 600 !important;
 }
-html[data-ui-template="metronic"] .app-sidebar [aria-current="page"] .sidebar-icon,
-html[data-ui-template="metronic"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
-  color: #1b84ff !important;
-  background: transparent !important;
-}
 html[data-ui-template="metronic"] .app-navbar {
   background: var(--theme-card) !important;
   border-bottom: 1px solid var(--theme-border) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
 }
+/* Metronic Signature: kt-card with Crisp Border & Bottom-Divided Header */
 html[data-ui-template="metronic"] [data-ui="card"],
 html[data-ui-template="metronic"] .card-container,
 html[data-ui-template="metronic"] .glass-card {
@@ -1058,22 +1280,33 @@ html[data-ui-template="metronic"] .glass-card {
   box-shadow: 0 3px 4px 0 rgba(0, 0, 0, 0.03) !important;
   backdrop-filter: none !important;
 }
+html[data-ui-template="metronic"] [data-ui="card-header"] {
+  border-bottom: 1px solid var(--theme-border) !important;
+  padding-bottom: 0.85rem !important;
+  margin-bottom: 0.75rem;
+}
+/* Metronic Signature: Soft Solid-Fill Inputs (#f5f8fa) */
 html[data-ui-template="metronic"] [data-ui="input"],
 html[data-ui-template="metronic"] textarea,
 html[data-ui-template="metronic"] select,
 html[data-ui-template="metronic"] [role="combobox"] {
-  border-radius: 0.375rem !important;
-  border: 1px solid hsl(var(--input)) !important;
-  background: var(--theme-card) !important;
+  border-radius: 0.475rem !important;
+  border: 1px solid transparent !important;
+  background: var(--theme-muted) !important;
+  box-shadow: none !important;
+}
+html[data-ui-template="metronic"] [data-ui="input"]:focus,
+html[data-ui-template="metronic"] textarea:focus {
+  background: color-mix(in srgb, var(--theme-muted) 65%, var(--theme-card)) !important;
+  border-color: #1b84ff !important;
 }
 html[data-ui-template="metronic"] [data-ui="button"] {
-  border-radius: 0.375rem !important;
-  font-weight: 500 !important;
+  border-radius: 0.475rem !important;
+  font-weight: 600 !important;
 }
 html[data-ui-template="metronic"] [data-ui="tabs-list"],
 html[data-ui-template="metronic"] [role="tablist"] {
   background: var(--theme-muted) !important;
-  border: 1px solid var(--theme-border) !important;
   border-radius: 0.5rem !important;
 }
 html[data-ui-template="metronic"] [data-ui="tabs-trigger"][data-state="active"],
@@ -1081,14 +1314,180 @@ html[data-ui-template="metronic"] [role="tab"][data-state="active"] {
   background: var(--theme-card) !important;
   color: #1b84ff !important;
   border-radius: 0.375rem !important;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.07) !important;
 }
+/* Metronic Signature: Dashed Row Dividers & Soft Header */
 html[data-ui-template="metronic"] main thead th {
   background: var(--theme-muted) !important;
   color: var(--theme-muted-foreground) !important;
   font-size: 12px !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+}
+html[data-ui-template="metronic"] main tbody td {
+  border-bottom: 1px dashed var(--theme-border) !important;
 }
 html[data-ui-template="metronic"] [data-ui="badge"] {
   border-radius: 0.375rem !important;
+  font-weight: 600 !important;
+}
+
+/* ============================================================================
+   LAYOUT EDITOR OVERRIDES (WORK WITH ANY TEMPLATE!)
+   ============================================================================ */
+
+/* 1. Detached Floating Sidebar Layout Mode */
+html[data-ui-layout="detached"] .app-sidebar {
+  margin: 0.75rem 0 0.75rem 0.75rem !important;
+  border-radius: 0.875rem !important;
+  height: calc(100% - 1.5rem) !important;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12) !important;
+}
+html[data-ui-layout="detached"] .app-navbar {
+  margin: 0.75rem 1.25rem 0 !important;
+  width: calc(100% - 2.5rem) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08) !important;
+}
+
+/* 2. Content Width Modes */
+html[data-ui-width="boxed"] .app-main-inner {
+  max-width: 1380px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+html[data-ui-width="compact"] .app-main-inner {
+  max-width: 1140px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+/* 3. Font Size Scale */
+html[data-ui-font-size="sm"] {
+  font-size: 13.5px;
+}
+html[data-ui-font-size="md"] {
+  font-size: 15px;
+}
+html[data-ui-font-size="lg"] {
+  font-size: 16.5px;
+}
+
+/* 4. UI Density Overrides */
+html[data-ui-density="compact"] [data-ui="card-header"],
+html[data-ui-density="compact"] [data-ui="card-content"] {
+  padding: 0.85rem 1rem !important;
+}
+html[data-ui-density="compact"] main th,
+html[data-ui-density="compact"] main td {
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
+}
+html[data-ui-density="compact"] [data-ui="input"],
+html[data-ui-density="compact"] [data-ui="button"] {
+  min-height: 2rem !important;
+}
+
+html[data-ui-density="spacious"] [data-ui="card-header"],
+html[data-ui-density="spacious"] [data-ui="card-content"] {
+  padding: 1.5rem 1.75rem !important;
+}
+html[data-ui-density="spacious"] main th,
+html[data-ui-density="spacious"] main td {
+  padding-top: 0.95rem !important;
+  padding-bottom: 0.95rem !important;
+}
+
+/* 5. Radius Scale Overrides */
+html[data-ui-radius="sharp"] [data-ui="card"],
+html[data-ui-radius="sharp"] .card-container,
+html[data-ui-radius="sharp"] [data-ui="input"],
+html[data-ui-radius="sharp"] [data-ui="button"],
+html[data-ui-radius="sharp"] [data-ui="badge"] {
+  border-radius: 2px !important;
+}
+html[data-ui-radius="classic"] [data-ui="card"],
+html[data-ui-radius="classic"] .card-container,
+html[data-ui-radius="classic"] [data-ui="input"],
+html[data-ui-radius="classic"] [data-ui="button"] {
+  border-radius: 6px !important;
+}
+html[data-ui-radius="rounded"] [data-ui="card"],
+html[data-ui-radius="rounded"] .card-container {
+  border-radius: 14px !important;
+}
+html[data-ui-radius="rounded"] [data-ui="input"],
+html[data-ui-radius="rounded"] [data-ui="button"] {
+  border-radius: 10px !important;
+}
+html[data-ui-radius="pill"] [data-ui="card"],
+html[data-ui-radius="pill"] .card-container {
+  border-radius: 22px !important;
+}
+html[data-ui-radius="pill"] [data-ui="input"],
+html[data-ui-radius="pill"] [data-ui="button"],
+html[data-ui-radius="pill"] [data-ui="badge"] {
+  border-radius: 9999px !important;
+}
+
+/* 6. Sidebar Tone Manual Overrides */
+html[data-ui-sidebar-tone="dark"] .app-sidebar {
+  background: #181c28 !important;
+  color: #cbd5e1 !important;
+  border-right: 1px solid #262c3d !important;
+}
+html[data-ui-sidebar-tone="dark"] .app-sidebar a,
+html[data-ui-sidebar-tone="dark"] .app-sidebar nav button {
+  color: #cbd5e1 !important;
+}
+html[data-ui-sidebar-tone="dark"] .app-sidebar-header span,
+html[data-ui-sidebar-tone="dark"] .app-sidebar-header button {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-ui-sidebar-tone="light"] .app-sidebar {
+  background: #ffffff !important;
+  color: #334155 !important;
+  border-right: 1px solid #e2e8f0 !important;
+}
+html[data-ui-sidebar-tone="light"] .app-sidebar a,
+html[data-ui-sidebar-tone="light"] .app-sidebar nav button {
+  color: #334155 !important;
+}
+html[data-ui-sidebar-tone="brand"] .app-sidebar {
+  background: hsl(var(--primary)) !important;
+  color: rgba(255, 255, 255, 0.88) !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+html[data-ui-sidebar-tone="brand"] .app-sidebar a,
+html[data-ui-sidebar-tone="brand"] .app-sidebar nav button,
+html[data-ui-sidebar-tone="brand"] .app-sidebar-category,
+html[data-ui-sidebar-tone="brand"] .app-sidebar-header span {
+  color: rgba(255, 255, 255, 0.92) !important;
+  -webkit-text-fill-color: rgba(255, 255, 255, 0.92) !important;
+}
+
+/* 7. Card Surface Style Overrides */
+html[data-ui-card-style="bordered"] [data-ui="card"],
+html[data-ui-card-style="bordered"] .card-container {
+  border: 1px solid var(--theme-border) !important;
+  box-shadow: none !important;
+}
+html[data-ui-card-style="elevated"] [data-ui="card"],
+html[data-ui-card-style="elevated"] .card-container {
+  border: none !important;
+  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.12) !important;
+}
+html[data-ui-card-style="flat"] [data-ui="card"],
+html[data-ui-card-style="flat"] .card-container {
+  border: none !important;
+  box-shadow: none !important;
+  background: var(--theme-muted) !important;
+}
+html[data-ui-card-style="glass"] [data-ui="card"],
+html[data-ui-card-style="glass"] .card-container {
+  background: color-mix(in srgb, var(--theme-card) 72%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  border: 1px solid color-mix(in srgb, var(--theme-border) 80%, rgba(255, 255, 255, 0.5)) !important;
+  box-shadow: 0 8px 32px rgba(31, 38, 135, 0.08) !important;
 }

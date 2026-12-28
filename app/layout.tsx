@@ -44,6 +44,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   var root = document.documentElement;
                   var uiTpl = localStorage.getItem('ui-theme-template') || 'simul-oss-bss';
                   root.dataset.uiTemplate = uiTpl;
+                  try {
+                    var cfgRaw = localStorage.getItem('ui-theme-config');
+                    if (cfgRaw) {
+                      var cfg = JSON.parse(cfgRaw);
+                      if (cfg.layoutMode) root.dataset.uiLayout = cfg.layoutMode;
+                      if (cfg.contentWidth) root.dataset.uiWidth = cfg.contentWidth;
+                      if (cfg.fontSize) root.dataset.uiFontSize = cfg.fontSize;
+                      if (cfg.density) root.dataset.uiDensity = cfg.density;
+                      if (cfg.radiusScale && cfg.radiusScale !== 'template') root.dataset.uiRadius = cfg.radiusScale;
+                      if (cfg.sidebarTone && cfg.sidebarTone !== 'template') root.dataset.uiSidebarTone = cfg.sidebarTone;
+                      if (cfg.cardStyle && cfg.cardStyle !== 'template') root.dataset.uiCardStyle = cfg.cardStyle;
+                    }
+                  } catch (ce) {}
                   var isDefaultTpl = uiTpl === 'simul-oss-bss';
                   if (theme === 'dark') {
                     root.classList.add('dark');
