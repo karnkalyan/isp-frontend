@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { Navbar } from "@/components/layout/navbar";
+import { FooterLicenseTicker } from "@/components/layout/footer-license-ticker";
 import { Sidebar } from "@/components/layout/sidebar";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { usePathname, useRouter } from "next/navigation";
@@ -318,6 +319,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
           >
             {isAuthorized ? children : <div className="flex items-center justify-center h-full">Redirecting...</div>}
           </main>
+          <FooterLicenseTicker />
           {isMobile && <BottomNav />}
         </div>
       </div>
