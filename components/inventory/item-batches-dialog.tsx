@@ -34,6 +34,7 @@ import {
   CheckCircle2,
   Layers,
   Loader2,
+  Plus,
   RefreshCw,
   Search,
   UserCheck,
@@ -109,6 +110,15 @@ export function ItemBatchesDialog({
   const [assignBranchId, setAssignBranchId] = useState<string>("none")
   const [assignUserId, setAssignUserId] = useState<string>("none")
   const [savingAssign, setSavingAssign] = useState(false)
+  const [allowLocalBatchCreation, setAllowLocalBatchCreation] = useState(false)
+  const [showAddBatchForm, setShowAddBatchForm] = useState(false)
+  const [savingNewBatch, setSavingNewBatch] = useState(false)
+  const [newBatchNo, setNewBatchNo] = useState("")
+  const [newBatchSno, setNewBatchSno] = useState("")
+  const [newBatchPon, setNewBatchPon] = useState("")
+  const [newBatchQty, setNewBatchQty] = useState("1")
+  const [newAttrKey, setNewAttrKey] = useState("")
+  const [newAttrVal, setNewAttrVal] = useState("")
 
   const fetchBatches = useCallback(
     async (forceRefresh = false) => {
@@ -144,11 +154,62 @@ export function ItemBatchesDialog({
   useEffect(() => {
     if (open && item?.id) {
       fetchBatches(false)
+      apiRequest<any>("/settings", { suppressToast: true })
+        .then((cfg) => {
+          setAllowLocalBatchCreation(String(cfg?.allowLocalInventoryItemCreation || "false").toLowerCase() === "true")
+        })
+        .catch(() => setAllowLocalBatchCreation(false))
     } else if (!open) {
       setSearch("")
       setAssigningBatch(null)
+      setShowAddBatchForm(false)
+      setNewBatchNo("")
+      setNewBatchSno("")
+      setNewBatchPon("")
+      setNewBatchQty("1")
+      setNewAttrKey("")
+      setNewAttrVal("")
     }
   }, [open, item?.id, fetchBatches])
+
+  const handleAddLocalBatch = async () => {
+    if (!item?.id) return
+    if (!newBatchNo.trim()) {
+      toast.error(isOntOrRouter ? "BatchNo (MAC) is required" : "Batch No is required")
+      return
+    }
+    setSavingNewBatch(true)
+    try {
+      const payload: any = {
+        batchNo: newBatchNo.trim(),
+        stockQty: Math.max(1, Number(newBatchQty) || 1),
+      }
+      if (isOntOrRouter) {
+        if (newBatchSno.trim()) payload.serialNumber = newBatchSno.trim()
+        if (newBatchPon.trim()) payload.ponSerialNumber = newBatchPon.trim()
+      } else if (newAttrKey.trim() || newAttrVal.trim()) {
+        payload.attributes = [{ attribute: newAttrKey.trim(), value: newAttrVal.trim() }]
+      }
+      await apiRequest(`/inventory/${item.id}/batches`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      })
+      toast.success("Batch added successfully")
+      setNewBatchNo("")
+      setNewBatchSno("")
+      setNewBatchPon("")
+      setNewBatchQty("1")
+      setNewAttrKey("")
+      setNewAttrVal("")
+      setShowAddBatchForm(false)
+      await fetchBatches(false)
+      onBatchUpdated?.()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to add batch")
+    } finally {
+      setSavingNewBatch(false)
+    }
+  }
 
   const handleSaveAssign = async () => {
     if (!assigningBatch) return
@@ -233,8 +294,81 @@ export function ItemBatchesDialog({
               )}
               Sync Batches
             </Button>
+            {allowLocalBatchCreation && (
+              <Button
+                size="sm"
+                onClick={() => setShowAddBatchForm((v) => !v)}
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                Add Batch
+              </Button>
+            )}
           </div>
         </div>
+
+        {allowLocalBatchCreation && showAddBatchForm && (
+          <div className="rounded-lg border border-emerald-300/70 bg-emerald-50/40 dark:border-emerald-800/60 dark:bg-emerald-950/20 p-3 space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span>Add Local Batch Unit for {item?.name}</span>
+              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setShowAddBatchForm(false)}>
+                Cancel
+              </Button>
+            </div>
+            <div className={`grid grid-cols-1 gap-2.5 ${isOntOrRouter ? "sm:grid-cols-4" : "sm:grid-cols-4"}`}>
+              <Input
+                value={newBatchNo}
+                onChange={(e) => setNewBatchNo(e.target.value)}
+                placeholder={isOntOrRouter ? "BatchNo / MAC *" : "Batch No *"}
+                className="h-8 text-xs font-mono"
+              />
+              {isOntOrRouter ? (
+                <>
+                  <Input
+                    value={newBatchSno}
+                    onChange={(e) => setNewBatchSno(e.target.value)}
+                    placeholder="SNO (Serial)"
+                    className="h-8 text-xs font-mono"
+                  />
+                  <Input
+                    value={newBatchPon}
+                    onChange={(e) => setNewBatchPon(e.target.value)}
+                    placeholder="PON SNO"
+                    className="h-8 text-xs font-mono"
+                  />
+                </>
+              ) : (
+                <>
+                  <Input
+                    value={newAttrKey}
+                    onChange={(e) => setNewAttrKey(e.target.value)}
+                    placeholder="Attribute (optional)"
+                    className="h-8 text-xs"
+                  />
+                  <Input
+                    value={newAttrVal}
+                    onChange={(e) => setNewAttrVal(e.target.value)}
+                    placeholder="Attribute Value (optional)"
+                    className="h-8 text-xs"
+                  />
+                </>
+              )}
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="number"
+                  min="1"
+                  value={newBatchQty}
+                  onChange={(e) => setNewBatchQty(e.target.value)}
+                  placeholder="Qty"
+                  className="h-8 w-20 text-xs font-mono text-right"
+                />
+                <Button size="sm" className="h-8 text-xs flex-1" disabled={savingNewBatch} onClick={handleAddLocalBatch}>
+                  {savingNewBatch ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}
+                  Save
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {syncWarning && (
           <div className="rounded-md border border-amber-300 bg-amber-50/70 px-3 py-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
