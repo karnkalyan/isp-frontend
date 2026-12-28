@@ -173,6 +173,7 @@ export function HorizontalNavBar() {
           { title: "Dynamic Report Builder", href: "/super-admin/dynamic-reports" },
           { title: "Dynamic Custom Reports", href: "/reports/custom" },
           { title: "Support Email Setup", href: "/super-admin/software-email" },
+          { title: "Secure Settings", href: "/secure-settings" },
         ],
       })
     }

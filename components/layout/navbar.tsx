@@ -51,7 +51,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
   const normalizedRole = String(roleName || "").toLowerCase();
   const isCustomer = normalizedRole === "customer";
-  const isGlobalRole = [
+  const isGlobalRole = Boolean(user?.isPlatformSuperAdmin) || [
     "administrator",
     "admin",
     "super admin",

@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog"
 
 import { apiRequest, buildApiAssetUrl } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 
 type DiscountEntry = {
   enabled: boolean
@@ -97,6 +98,7 @@ const BRANDING_FIELDS: Array<{
 ]
 
 export function SystemSettings() {
+  const { isPlatformSuperAdmin } = useAuth()
 
   const [settings, setSettings] = useState({
     timezone: "Asia/Kathmandu",
@@ -320,7 +322,12 @@ export function SystemSettings() {
     activeSection === "all" || activeSection === section
 
   const SETTINGS_SECTIONS = [
-    { id: "branding" as const, label: "Branding & ISP", desc: "Logos, ISP profile & region", icon: Building2 },
+    {
+      id: "branding" as const,
+      label: isPlatformSuperAdmin ? "Branding & ISP" : "ISP Profile & Region",
+      desc: isPlatformSuperAdmin ? "Logos, ISP profile & region" : "ISP profile & regional settings",
+      icon: Building2,
+    },
     { id: "billing" as const, label: "Billing & Discounts", desc: "Trials, grace, TSC & discounts", icon: CreditCard },
     { id: "customers" as const, label: "Customers & Leads", desc: "ID format, leads & NAS mode", icon: Users },
     { id: "security" as const, label: "Security & Access", desc: "Auth, RADIUS, SNMP & roles", icon: Shield },
@@ -697,8 +704,8 @@ export function SystemSettings() {
         </CardContainer>
 
         */}
-        {showSection("branding") && (
-        <CardContainer title="Sidebar Branding" description="Upload ISP logos for expanded and collapsed sidebar states">
+        {isPlatformSuperAdmin && showSection("branding") && (
+        <CardContainer title="Sidebar Branding" description="Upload ISP logos for expanded and collapsed sidebar states (Super Admin only)">
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
               {BRANDING_FIELDS.map((field) => {
@@ -781,7 +788,11 @@ export function SystemSettings() {
                   id="companyName"
                   value={ispInfo.companyName || ""}
                   onChange={(e) => updateIspInfo("companyName", e.target.value)}
+                  disabled={!isPlatformSuperAdmin}
                 />
+                {!isPlatformSuperAdmin && (
+                  <p className="text-[11px] text-muted-foreground">Brand name changes are restricted to Super Admin.</p>
+                )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="masterEmail">Master Email</Label>

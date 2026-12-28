@@ -208,7 +208,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading || !mounted) return;
 
-    if ((pathname?.startsWith("/super-admin") || pathname?.startsWith("/reports/custom")) && !isPlatformSuperAdmin) {
+    if ((pathname?.startsWith("/super-admin") || pathname?.startsWith("/reports/custom") || pathname?.startsWith("/secure-settings")) && !isPlatformSuperAdmin) {
       const fallbackPath = resolveDefaultLandingPath(hasPermission, normalizedRole);
       setIsAuthorized(false);
       toast.error("Access Denied: This section is strictly restricted to Software Team Super Admin.");
@@ -296,7 +296,7 @@ function DashboardLayoutShell({ children }: { children: React.ReactNode }) {
   }, [user, loading, mounted]);
 
   const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase();
-  const isSuperAdmin = ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower);
+  const isSuperAdmin = isPlatformSuperAdmin || ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(roleLower);
   const isCustomerProfilePage = Boolean(pathname && /^\/customers\/\d+/.test(pathname));
   const canCopyData =
     isSuperAdmin ||

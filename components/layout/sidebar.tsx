@@ -517,23 +517,24 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
     const isFieldStaff = roleClean.includes('field staff');
     const isBranchScopedUser = Boolean(user?.branchId) || roleClean.includes('branch');
     const isCompanyWalletAdmin =
-      !isCustomer &&
-      !isBranchScopedUser &&
-      ([
-        'administrator',
-        'admin',
-        'super admin',
-        'superadmin',
-        'isp_admin',
-        'isp admin',
-        'global manager',
-        'global finance',
-        'finance',
-        'account',
-        'accounts',
-        'accountant',
-      ].includes(roleClean) ||
-        hasPermission('nav_finance_company_wallet'));
+      isPlatformSuperAdmin ||
+      (!isCustomer &&
+        !isBranchScopedUser &&
+        ([
+          'administrator',
+          'admin',
+          'super admin',
+          'superadmin',
+          'isp_admin',
+          'isp admin',
+          'global manager',
+          'global finance',
+          'finance',
+          'account',
+          'accounts',
+          'accountant',
+        ].includes(roleClean) ||
+          hasPermission('nav_finance_company_wallet')));
 
     // Role permissions are authoritative for all sidebar menu/sub-menu visibility.
     // Field staff additionally receive a safe, user-scoped My Assigned Items link when granted inventory_assigned.
@@ -618,6 +619,11 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
             title: "Support Email Setup",
             icon: Mail,
             href: "/super-admin/software-email",
+          },
+          {
+            title: "Secure Settings",
+            icon: Shield,
+            href: "/secure-settings",
           },
         ],
       })

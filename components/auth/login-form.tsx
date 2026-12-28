@@ -114,6 +114,7 @@ const getRequiredPermission = (path: string): string | string[] | undefined => {
 
 const checkPermissionForUser = (userObj: any, permission?: string | string[]): boolean => {
   if (!permission) return true;
+  if (userObj?.isPlatformSuperAdmin) return true;
   if (!userObj?.role?.permissions) return false;
   const userPermissions: string[] = userObj.role.permissions.map((p: any) => p.name);
   return Array.isArray(permission)

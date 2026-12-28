@@ -1,6 +1,8 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
+import { useAuth } from "@/contexts/AuthContext"
 import { AlertTriangle, Clock, Database, Download, Loader2, Mail, RefreshCw, Save, Search, ShieldAlert, Trash2, Code2, CheckCircle2, XCircle, Send } from "lucide-react"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { CardContainer } from "@/components/ui/card-container"
@@ -21,6 +23,8 @@ import { apiRequest, getDynamicBaseUrl } from "@/lib/api"
 import { toast } from "react-hot-toast"
 
 export default function SecureSettingsPage() {
+  const router = useRouter()
+  const { isPlatformSuperAdmin, loading: authLoading } = useAuth()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [sending, setSending] = useState(false)
@@ -339,13 +343,23 @@ export default function SecureSettingsPage() {
   }
 
   useEffect(() => {
+    if (authLoading) return
+    if (!isPlatformSuperAdmin) {
+      toast.error("Access Denied: Secure Settings is restricted strictly to Super Admin.")
+      router.replace("/")
+      return
+    }
     Promise.all([
       apiRequest<typeof schedule>("/secure-settings/backup/schedule").then((res) => {
         if (res) setSchedule(res)
       }).catch(() => {}),
       fetchLocalBackups(),
     ]).finally(() => setLoading(false))
-  }, [])
+  }, [authLoading, isPlatformSuperAdmin, router])
+
+  if (authLoading || !isPlatformSuperAdmin) {
+    return null
+  }
 
   const handleSaveSchedule = async () => {
     setSaving(true)

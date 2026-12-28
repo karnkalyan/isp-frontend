@@ -86,7 +86,7 @@ export function NavbarLicenseBadge() {
 
   const roleName = typeof user?.role === "string" ? user.role : user?.role?.name;
   const normalizedRole = String(roleName || "").trim().toLowerCase();
-  const isAdmin = Boolean(user && ADMIN_ROLES.has(normalizedRole));
+  const isAdmin = Boolean(user && (user.isPlatformSuperAdmin || ADMIN_ROLES.has(normalizedRole)));
 
   const fetchLicenseStatus = useCallback(
     async (force = false) => {
