@@ -158,6 +158,7 @@ function StockOutContent() {
   const [remarks, setRemarks] = useState("")
   const [resolvingRowIdx, setResolvingRowIdx] = useState<number | null>(null)
   const [importingFile, setImportingFile] = useState(false)
+  const [importIssues, setImportIssues] = useState<Array<{ batchNumber: string; qty?: number; itemName?: string; reason: string }>>([])
   const bulkFileInputRef = useRef<HTMLInputElement>(null)
 
   // Print / Slip dialog
@@ -322,16 +323,18 @@ function StockOutContent() {
     if (!q) return
     setResolvingRowIdx(rowIndex)
     try {
-      const res = await apiRequest<{ success: boolean; matches: any[] }>("/inventory/stock-flow/resolve-batches", {
+      const res = await apiRequest<{ success: boolean; matches: any[]; rejected?: any[] }>("/inventory/stock-flow/resolve-batches", {
         method: "POST",
-        body: JSON.stringify({ query: q }),
+        body: JSON.stringify({ query: q, sourceBranchId: fromTag.branchId || null }),
         suppressToast: true,
       })
       const hit = Array.isArray(res?.matches) ? res.matches[0] : null
       if (!hit) {
-        toast.error(`No inventory batch found matching "${q}"`)
+        const rej = Array.isArray(res?.rejected) ? res.rejected[0] : null
+        toast.error(rej?.reason ? `${q}: ${rej.reason}` : `No available inventory batch found matching "${q}"`)
         return
       }
+      const batchAvail = Number(hit.stockQty ?? hit.onHandQty ?? 0)
       const matchedReq = requestedLines.find(
         (r) =>
           (r.inventoryItemId && hit.inventoryItemId && r.inventoryItemId === hit.inventoryItemId) ||
@@ -351,15 +354,15 @@ function StockOutContent() {
                 accountingBatchId: hit.accountingBatchId || null,
                 unit: hit.unit || "Pieces",
                 unitSymbol: hit.unitSymbol || hit.unit || "Pcs",
-                onHandQty: Number(hit.onHandQty ?? hit.stockQty ?? 1),
+                onHandQty: batchAvail,
                 requestedQty: matchedReq?.remainingQty ?? row.requestedQty,
-                issueQty: row.issueQty > 0 ? row.issueQty : 1,
+                issueQty: Math.min(batchAvail, row.issueQty > 0 ? row.issueQty : 1),
                 unitPrice: Number(hit.unitPrice || 0),
               }
             : row
         )
       )
-      toast.success(`Resolved "${hit.batchNo}" → ${hit.itemName}`)
+      toast.success(`Resolved "${hit.batchNo}" → ${hit.itemName} (Batch Avail: ${batchAvail})`)
     } catch (e: any) {
       toast.error(e?.message || "Failed to resolve batch")
     } finally {
@@ -372,6 +375,7 @@ function StockOutContent() {
     e.target.value = ""
     if (!file) return
     setImportingFile(true)
+    setImportIssues([])
     try {
       const buf = await file.arrayBuffer()
       const wb = XLSX.read(buf, { type: "array" })
@@ -384,7 +388,7 @@ function StockOutContent() {
           const qtyKey = keys.find((k) => /qty|quantity|count/i.test(k)) || keys[1]
           return {
             batchNumber: String(r[batchKey] ?? "").trim(),
-            qty: Math.max(1, Number(r[qtyKey] ?? 1) || 1),
+            qty: Number(r[qtyKey] ?? 1),
           }
         })
         .filter((x) => x.batchNumber)
@@ -394,15 +398,18 @@ function StockOutContent() {
         return
       }
 
-      const res = await apiRequest<{ success: boolean; matched: any[]; unmatched: any[] }>(
+      const res = await apiRequest<{ success: boolean; matched: any[]; rejected?: any[]; unmatched: any[] }>(
         "/inventory/stock-flow/resolve-batches",
         {
           method: "POST",
-          body: JSON.stringify({ rows: parsed }),
+          body: JSON.stringify({ rows: parsed, sourceBranchId: fromTag.branchId || null }),
         }
       )
       const matched = Array.isArray(res?.matched) ? res.matched : []
+      const rejected = Array.isArray(res?.rejected) ? res.rejected : []
       const unmatched = Array.isArray(res?.unmatched) ? res.unmatched : []
+      const allProblems = [...rejected, ...unmatched]
+      setImportIssues(allProblems)
 
       if (matched.length > 0) {
         const importedLines: IssueLineDraft[] = matched.map((m: any) => {
@@ -422,7 +429,7 @@ function StockOutContent() {
             accountingBatchId: m.accountingBatchId || null,
             unit: m.unit || "Pieces",
             unitSymbol: m.unitSymbol || m.unit || "Pcs",
-            onHandQty: Number(m.onHandQty ?? m.stockQty ?? 1),
+            onHandQty: Number(m.stockQty ?? m.onHandQty ?? 0),
             requestedQty: matchedReq?.remainingQty ?? 0,
             issueQty: Number(m.issueQty || 1),
             unitPrice: Number(m.unitPrice || 0),
@@ -434,8 +441,8 @@ function StockOutContent() {
         })
       }
 
-      if (unmatched.length > 0) {
-        toast.error(`Imported ${matched.length} batch(es). ${unmatched.length} not found: ${unmatched.slice(0, 5).map((u: any) => u.batchNumber).join(", ")}`)
+      if (allProblems.length > 0) {
+        toast.error(`Imported ${matched.length} valid batch(es). Skipped ${allProblems.length} invalid/assigned/over-qty row(s) — see details below.`)
       } else {
         toast.success(`Imported ${matched.length} batch item(s) successfully!`)
       }
@@ -526,6 +533,10 @@ function StockOutContent() {
       }
       if (!saveAsDraft && Number(l.issueQty) <= 0) {
         toast.error(`Enter Issue Qty > 0 for ${l.itemName}`)
+        return
+      }
+      if (!saveAsDraft && l.accountingBatchId && Number(l.issueQty) > Number(l.onHandQty || 0)) {
+        toast.error(`Issue Qty (${l.issueQty}) exceeds batch available stock (${l.onHandQty}) for ${l.itemName} (${l.batchInfo})`)
         return
       }
     }
@@ -949,6 +960,22 @@ function StockOutContent() {
                 </div>
               </div>
 
+              {importIssues.length > 0 && (
+                <div className="rounded-lg border border-amber-300 bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/30 p-3 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between font-semibold text-amber-900 dark:text-amber-300">
+                    <span>Skipped {importIssues.length} row(s) during Bulk Import:</span>
+                    <button type="button" onClick={() => setImportIssues([])} className="underline text-[11px]">Dismiss</button>
+                  </div>
+                  <ul className="list-disc pl-4 space-y-0.5 text-amber-800 dark:text-amber-200 max-h-32 overflow-y-auto">
+                    {importIssues.map((iss, i) => (
+                      <li key={i} className="font-mono">
+                        <strong>{iss.batchNumber}</strong>{iss.itemName ? ` (${iss.itemName})` : ""} — {iss.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="border rounded-lg overflow-x-auto">
                 <Table className="min-w-[940px]">
                   <TableHeader className="bg-muted/40">
@@ -1021,6 +1048,7 @@ function StockOutContent() {
                           <Input
                             type="number"
                             min="0"
+                            max={row.accountingBatchId ? row.onHandQty : undefined}
                             step="any"
                             value={row.issueQty || ""}
                             onChange={(e) =>
@@ -1028,8 +1056,13 @@ function StockOutContent() {
                                 prev.map((r, i) => (i === idx ? { ...r, issueQty: Number(e.target.value) || 0 } : r))
                               )
                             }
-                            className="h-10 text-right font-mono"
+                            className={`h-10 text-right font-mono ${row.accountingBatchId && Number(row.issueQty) > Number(row.onHandQty) ? "border-rose-500 text-rose-600" : ""}`}
                           />
+                          {row.accountingBatchId && Number(row.issueQty) > Number(row.onHandQty) && (
+                            <div className="text-[10px] text-rose-600 text-right mt-0.5 font-medium">
+                              Max {row.onHandQty} in batch
+                            </div>
+                          )}
                           {(row.unitSymbol || row.unit) && (
                             <div className="text-[10px] text-muted-foreground text-right mt-1">
                               {row.unitSymbol || row.unit}
