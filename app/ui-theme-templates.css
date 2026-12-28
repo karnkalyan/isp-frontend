@@ -1491,3 +1491,391 @@ html[data-ui-card-style="glass"] .card-container {
   border: 1px solid color-mix(in srgb, var(--theme-border) 80%, rgba(255, 255, 255, 0.5)) !important;
   box-shadow: 0 8px 32px rgba(31, 38, 135, 0.08) !important;
 }
+
+
+/* ============================================================================
+   DEEP GLOBAL OVERRIDES FOR REAL APP TABLES, LIST ITEMS, CHARTS, HORIZONTAL NAV & TICKER
+   Ensures Tailwind utility classes (bg-slate-50, border-slate-200, rounded-xl, Recharts SVGs)
+   genuinely transform across EVERY page (/customers, /tickets, /admin/users, /invoices, etc.)
+   ============================================================================ */
+
+/* Template-specific hex chart palettes */
+html[data-ui-template="skote"] {
+  --chart-hex-1: #556ee6;
+  --chart-hex-2: #34c38f;
+  --chart-hex-3: #f1b44c;
+  --chart-hex-4: #50a5f1;
+}
+html[data-ui-template="oneui"] {
+  --chart-hex-1: #0665d0;
+  --chart-hex-2: #6c757d;
+  --chart-hex-3: #10b981;
+  --chart-hex-4: #e04f1a;
+}
+html[data-ui-template="isomorphic"] {
+  --chart-hex-1: #111111;
+  --chart-hex-2: #3872fa;
+  --chart-hex-3: #10b981;
+  --chart-hex-4: #f59e0b;
+}
+html.dark[data-ui-template="isomorphic"] {
+  --chart-hex-1: #f5f5f5;
+}
+html[data-ui-template="materialize"] {
+  --chart-hex-1: #666cff;
+  --chart-hex-2: #26c6f9;
+  --chart-hex-3: #72e128;
+  --chart-hex-4: #fdb528;
+}
+html[data-ui-template="velzon"] {
+  --chart-hex-1: #405189;
+  --chart-hex-2: #0ab39c;
+  --chart-hex-3: #f7b84b;
+  --chart-hex-4: #f06548;
+}
+html[data-ui-template="vuexy"] {
+  --chart-hex-1: #7367f0;
+  --chart-hex-2: #28c76f;
+  --chart-hex-3: #ff9f43;
+  --chart-hex-4: #00cfe8;
+}
+html[data-ui-template="metronic"] {
+  --chart-hex-1: #1b84ff;
+  --chart-hex-2: #17c653;
+  --chart-hex-3: #f6c000;
+  --chart-hex-4: #f8285a;
+}
+
+/* Recharts SVG live chart recoloring per template */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-bar:nth-of-type(1) .recharts-bar-rectangle path,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-pie-sector:nth-of-type(1) path {
+  fill: var(--chart-hex-1) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-bar:nth-of-type(2) .recharts-bar-rectangle path,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-pie-sector:nth-of-type(2) path {
+  fill: var(--chart-hex-2) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-bar:nth-of-type(3) .recharts-bar-rectangle path,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-pie-sector:nth-of-type(3) path {
+  fill: var(--chart-hex-3) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-bar:nth-of-type(4) .recharts-bar-rectangle path,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-pie-sector:nth-of-type(4) path {
+  fill: var(--chart-hex-4) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-line:nth-of-type(1) .recharts-line-curve,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-area:nth-of-type(1) .recharts-area-curve {
+  stroke: var(--chart-hex-1) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-line:nth-of-type(2) .recharts-line-curve,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-area:nth-of-type(2) .recharts-area-curve {
+  stroke: var(--chart-hex-2) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-line:nth-of-type(3) .recharts-line-curve,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .recharts-area:nth-of-type(3) .recharts-area-curve {
+  stroke: var(--chart-hex-3) !important;
+}
+
+/* Deep Table & List-Row Overrides (overrides raw Tailwind bg-slate-50 / border-slate-200) */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main table {
+  background-color: var(--theme-card) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main thead,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main thead tr {
+  background-color: var(--theme-muted) !important;
+  border-color: var(--theme-border) !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main tbody tr {
+  border-color: var(--theme-border) !important;
+  transition: background-color 140ms ease !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main tbody td {
+  border-color: var(--theme-border) !important;
+}
+
+/* Skote Tables & List Panels */
+html[data-ui-template="skote"] main thead th {
+  background-color: #eff2f7 !important;
+  color: #495057 !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  text-transform: none !important;
+}
+html.dark[data-ui-template="skote"] main thead th {
+  background-color: #32394e !important;
+  color: #e9ecef !important;
+}
+html[data-ui-template="skote"] main tbody tr:hover {
+  background-color: rgba(85, 110, 230, 0.06) !important;
+}
+
+/* OneUI Tables: Signature Heavy Header + Striped Rows + Compact Structured Cells */
+html[data-ui-template="oneui"] main thead th {
+  background-color: #e9edf3 !important;
+  color: #334155 !important;
+  border-bottom: 2px solid #cfd6e1 !important;
+  text-transform: uppercase !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+}
+html.dark[data-ui-template="oneui"] main thead th {
+  background-color: #283244 !important;
+  color: #cbd5e1 !important;
+  border-bottom: 2px solid #3b475e !important;
+}
+html[data-ui-template="oneui"] main tbody tr:nth-child(even) {
+  background-color: #f6f8fb !important;
+}
+html.dark[data-ui-template="oneui"] main tbody tr:nth-child(even) {
+  background-color: rgba(255, 255, 255, 0.025) !important;
+}
+html[data-ui-template="oneui"] main tbody tr:hover {
+  background-color: rgba(6, 101, 208, 0.08) !important;
+}
+
+/* Isomorphic Tables: Pure Hairline Minimalism + Airy Generous Padding */
+html[data-ui-template="isomorphic"] main thead th {
+  background-color: #f7f7f7 !important;
+  color: #555555 !important;
+  font-family: "Lexend Deca", "Inter", sans-serif !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.07em !important;
+  border-bottom: 1px solid #e3e3e3 !important;
+  padding: 0.9rem 1.1rem !important;
+}
+html.dark[data-ui-template="isomorphic"] main thead th {
+  background-color: #161616 !important;
+  color: #a3a3a3 !important;
+  border-bottom-color: #262626 !important;
+}
+html[data-ui-template="isomorphic"] main tbody td {
+  padding: 0.9rem 1.1rem !important;
+}
+html[data-ui-template="isomorphic"] main tbody tr:hover {
+  background-color: #fafafa !important;
+}
+html.dark[data-ui-template="isomorphic"] main tbody tr:hover {
+  background-color: #181818 !important;
+}
+
+/* Materialize Tables: Material DataGrid Elevated Rows */
+html[data-ui-template="materialize"] main thead th {
+  background-color: #f3f3f7 !important;
+  color: #4c4e64 !important;
+  text-transform: uppercase !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  padding: 0.95rem 1rem !important;
+}
+html.dark[data-ui-template="materialize"] main thead th {
+  background-color: #3a3e5b !important;
+  color: #e6e6f2 !important;
+}
+html[data-ui-template="materialize"] main tbody td {
+  padding: 0.85rem 1rem !important;
+}
+html[data-ui-template="materialize"] main tbody tr:hover {
+  background-color: rgba(102, 108, 255, 0.07) !important;
+}
+
+/* Velzon Tables: Corporate Grid Micro-Header + Teal Hover */
+html[data-ui-template="velzon"] main thead th {
+  background-color: #f3f6f9 !important;
+  color: #878a99 !important;
+  text-transform: uppercase !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+  border-bottom: 1px solid #e9ebec !important;
+}
+html.dark[data-ui-template="velzon"] main thead th {
+  background-color: #282d32 !important;
+  color: #9ba3b0 !important;
+  border-bottom-color: #32383e !important;
+}
+html[data-ui-template="velzon"] main tbody td {
+  padding: 0.65rem 0.9rem !important;
+  font-size: 13px !important;
+}
+html[data-ui-template="velzon"] main tbody tr:hover {
+  background-color: rgba(10, 179, 156, 0.07) !important;
+}
+
+/* Vuexy Tables: Soft Lavender SaaS Data Table */
+html[data-ui-template="vuexy"] main thead th {
+  background-color: #f3f2f7 !important;
+  color: #5e5873 !important;
+  text-transform: uppercase !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.07em !important;
+}
+html.dark[data-ui-template="vuexy"] main thead th {
+  background-color: #383d58 !important;
+  color: #cfd3ec !important;
+}
+html[data-ui-template="vuexy"] main tbody tr:hover {
+  background-color: rgba(115, 103, 240, 0.07) !important;
+}
+
+/* Metronic Tailwind Tables: Dashed Row Dividers + Crisp Muted Header */
+html[data-ui-template="metronic"] main thead th {
+  background-color: #fcfcfc !important;
+  color: #78829d !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid #f1f1f4 !important;
+}
+html.dark[data-ui-template="metronic"] main thead th {
+  background-color: #16171d !important;
+  color: #9a9cae !important;
+  border-bottom-color: #26272f !important;
+}
+html[data-ui-template="metronic"] main tbody td {
+  border-bottom: 1px dashed #e9ebf0 !important;
+}
+html.dark[data-ui-template="metronic"] main tbody td {
+  border-bottom: 1px dashed #26272f !important;
+}
+html[data-ui-template="metronic"] main tbody tr:hover {
+  background-color: rgba(27, 132, 255, 0.04) !important;
+}
+
+/* ============================================================================
+   HORIZONTAL NAVIGATION BAR PER-THEME STYLING
+   ============================================================================ */
+html[data-ui-template="skote"] .app-horizontal-nav {
+  background: #ffffff !important;
+  color: #495057 !important;
+  border-bottom: 1px solid #eff2f7 !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.04) !important;
+}
+html.dark[data-ui-template="skote"] .app-horizontal-nav {
+  background: #2a3042 !important;
+  color: #a6b0cf !important;
+  border-bottom-color: #32394e !important;
+}
+html[data-ui-template="oneui"] .app-horizontal-nav {
+  background: #1f2937 !important;
+  color: #cbd5e1 !important;
+  border-bottom: 2px solid #0665d0 !important;
+}
+html[data-ui-template="isomorphic"] .app-horizontal-nav {
+  background: var(--theme-card) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+}
+html[data-ui-template="materialize"] .app-horizontal-nav {
+  background: var(--theme-card) !important;
+  margin: 0.5rem 1.25rem 0 !important;
+  width: calc(100% - 2.5rem) !important;
+  border-radius: 0.625rem !important;
+  border: none !important;
+  box-shadow: 0 2px 10px rgba(76, 78, 100, 0.1) !important;
+}
+html[data-ui-template="velzon"] .app-horizontal-nav {
+  background: #405189 !important;
+  color: #abb9e8 !important;
+  border-bottom: 2px solid #0ab39c !important;
+}
+html[data-ui-template="vuexy"] .app-horizontal-nav {
+  background: var(--theme-card) !important;
+  margin: 0.5rem 1.5rem 0 !important;
+  width: calc(100% - 3rem) !important;
+  border-radius: 0.5rem !important;
+  border: 1px solid var(--theme-border) !important;
+  box-shadow: 0 4px 12px rgba(47, 43, 61, 0.08) !important;
+}
+html[data-ui-template="metronic"] .app-horizontal-nav {
+  background: var(--theme-card) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+}
+
+/* ============================================================================
+   FOOTER LICENSE TICKER — THEME-AWARE STYLING (PRESERVES NORMAL / WARNING / DANGER!)
+   ============================================================================ */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) footer[data-ui="license-ticker"] {
+  font-family: inherit !important;
+}
+/* Normal severity (4-5 days): adopts each template's signature bar tone */
+html[data-ui-template="skote"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: #2a3042 !important;
+  color: #e9ecef !important;
+  border-top: 2px solid #556ee6 !important;
+}
+html[data-ui-template="oneui"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: #1f2937 !important;
+  color: #e2e8f0 !important;
+  border-top: 2px solid #0665d0 !important;
+}
+html[data-ui-template="isomorphic"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: #111111 !important;
+  color: #f5f5f5 !important;
+  border-top: 1px solid #262626 !important;
+}
+html[data-ui-template="materialize"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: #666cff !important;
+  color: #ffffff !important;
+  border-top: none !important;
+  box-shadow: 0 -2px 10px rgba(102, 108, 255, 0.25) !important;
+}
+html[data-ui-template="velzon"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: #405189 !important;
+  color: #ffffff !important;
+  border-top: 2px solid #0ab39c !important;
+}
+html[data-ui-template="vuexy"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: linear-gradient(90deg, #7367f0 0%, #5e50ee 100%) !important;
+  color: #ffffff !important;
+  border-top: none !important;
+}
+html[data-ui-template="metronic"] footer[data-ui="license-ticker"][data-severity="normal"] {
+  background: #071437 !important;
+  color: #f1f5f9 !important;
+  border-top: 2px solid #1b84ff !important;
+}
+
+/* Warning severity (2-3 days): stays unmistakably Warning while harmonized per template */
+html[data-ui-template="skote"] footer[data-ui="license-ticker"][data-severity="warning"],
+html[data-ui-template="velzon"] footer[data-ui="license-ticker"][data-severity="warning"] {
+  background: #f1b44c !important;
+  color: #1f2937 !important;
+  border-top: 2px solid #d99b26 !important;
+}
+html[data-ui-template="isomorphic"] footer[data-ui="license-ticker"][data-severity="warning"] {
+  background: #fef3c7 !important;
+  color: #78350f !important;
+  border-top: 1px solid #f59e0b !important;
+}
+html[data-ui-template="materialize"] footer[data-ui="license-ticker"][data-severity="warning"],
+html[data-ui-template="vuexy"] footer[data-ui="license-ticker"][data-severity="warning"] {
+  background: #ff9f43 !important;
+  color: #1e1b2e !important;
+  border-top: none !important;
+}
+html[data-ui-template="metronic"] footer[data-ui="license-ticker"][data-severity="warning"] {
+  background: #f6c000 !important;
+  color: #071437 !important;
+  border-top: 2px solid #d9a800 !important;
+}
+
+/* Danger severity (<=1 day / expired): high-contrast template-matched crimson */
+html[data-ui-template="metronic"] footer[data-ui="license-ticker"][data-severity="danger"] {
+  background: #f8285a !important;
+  color: #ffffff !important;
+  border-top: 2px solid #d81a48 !important;
+}
+html[data-ui-template="velzon"] footer[data-ui="license-ticker"][data-severity="danger"] {
+  background: #f06548 !important;
+  color: #ffffff !important;
+  border-top: 2px solid #d44d31 !important;
+}
+html[data-ui-template="vuexy"] footer[data-ui="license-ticker"][data-severity="danger"],
+html[data-ui-template="materialize"] footer[data-ui="license-ticker"][data-severity="danger"] {
+  background: #ea5455 !important;
+  color: #ffffff !important;
+  border-top: none !important;
+}

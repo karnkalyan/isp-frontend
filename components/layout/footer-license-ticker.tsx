@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { AlertTriangle, Bell, ShieldAlert } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useThemeTemplate } from "@/contexts/ThemeTemplateContext";
 import { apiRequest } from "@/lib/api";
 import { NepaliFunctions } from "@/lib/nepaliFunctions";
 
@@ -85,6 +86,7 @@ function formatExpiryMeta(isoDate: string) {
 
 export function FooterLicenseTicker() {
   const { user } = useAuth();
+  const { templateId } = useThemeTemplate();
   const [status, setStatus] = useState<LicenseStatus | null>(null);
   const lastFetchedRef = useRef<number>(0);
 
@@ -171,7 +173,10 @@ export function FooterLicenseTicker() {
     <footer
       role="status"
       aria-live="polite"
-      className={`shrink-0 w-full h-9 flex items-center overflow-hidden select-none text-xs font-medium z-30 ${barClasses}`}
+      data-ui="license-ticker"
+      data-severity={severity}
+      data-template={templateId}
+      className={`app-license-ticker shrink-0 w-full h-9 flex items-center overflow-hidden select-none text-xs font-medium z-30 ${barClasses}`}
     >
       <style jsx>{`
         @keyframes license-ticker-scroll {

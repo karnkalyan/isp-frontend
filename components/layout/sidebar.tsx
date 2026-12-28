@@ -40,21 +40,14 @@ import { apiRequest, buildApiAssetUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
 import { useThemeTemplate } from "@/contexts/ThemeTemplateContext"
+import { useResolvedNavigation, type NavMenuItem } from "@/lib/navigation-menu"
 
 interface SidebarProps {
   open: boolean
   setOpen: (open: boolean) => void
 }
 
-type MenuItem = {
-  title: string
-  icon: React.ElementType
-  href?: string
-  submenu?: { title: string; href: string; permission?: string | string[] }[]
-  highlight?: boolean
-  exactMatch?: boolean
-  permission?: string | string[]
-}
+type MenuItem = NavMenuItem
 
 type MenuCategory = {
   category: string
@@ -496,140 +489,12 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
   const [showTooltip, setShowTooltip] = useState(true)
   const [brand, setBrand] = useState<string>("ISP Manager")
   const [sidebarBranding, setSidebarBranding] = useState<SidebarBranding>({})
-  const { user, hasPermission, isPlatformSuperAdmin } = useAuth()
-  const { customization, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel } = usePlatformCustomization()
+  const { customization } = usePlatformCustomization()
   const { template, templateId, effectiveSidebarTone } = useThemeTemplate()
   const isDefaultTemplate = templateId === "simul-oss-bss"
   const isDarkSidebar = isDarkMode || effectiveSidebarTone === "dark" || effectiveSidebarTone === "brand"
 
-  const filteredMenuCategories = useMemo(() => {
-    if (!user) return []
-    const canAccess = (permission?: string | string[]) => {
-      if (!permission) return true
-      return Array.isArray(permission)
-        ? permission.some(item => hasPermission(item))
-        : hasPermission(permission)
-    }
-
-    const roleName = typeof user?.role === 'string' ? user.role : (user?.role?.name || '');
-    const roleClean = roleName.trim().toLowerCase();
-    const isCustomer = roleClean === 'customer';
-    const isFieldStaff = roleClean.includes('field staff');
-    const isBranchScopedUser = Boolean(user?.branchId) || roleClean.includes('branch');
-    const isCompanyWalletAdmin =
-      isPlatformSuperAdmin ||
-      (!isCustomer &&
-        !isBranchScopedUser &&
-        ([
-          'administrator',
-          'admin',
-          'super admin',
-          'superadmin',
-          'isp_admin',
-          'isp admin',
-          'global manager',
-          'global finance',
-          'finance',
-          'account',
-          'accounts',
-          'accountant',
-        ].includes(roleClean) ||
-          hasPermission('nav_finance_company_wallet')));
-
-    // Role permissions are authoritative for all sidebar menu/sub-menu visibility.
-    // Field staff additionally receive a safe, user-scoped My Assigned Items link when granted inventory_assigned.
-    const roleMenuCategories = isFieldStaff
-      ? menuCategories
-          .map(category => ({
-            ...category,
-            items: category.items.map(item =>
-              category.category === "Access Networks" && item.title === "Inventory Management"
-                ? {
-                    ...item,
-                    submenu: [
-                      ...(item.submenu || []),
-                      { title: "My Assigned Items", href: "/inventory/assigned", permission: "inventory_assigned" }
-                    ]
-                  }
-                : item
-            )
-          }))
-      : menuCategories;
-
-    const baseFiltered = roleMenuCategories.map(category => ({
-      ...category,
-      items: (category.category === "Customer Portal" && !isCustomer ? [] : category.items).map(item => {
-        if (!isPlatformSuperAdmin && isMenuHidden(item.title)) return null
-        if (!isPlatformSuperAdmin && item.href && isSubmenuHidden(item.href)) return null
-
-        // Keep original sidebar item names intact across all UI themes (only Super Admin customization can rename)
-        const resolvedTitle = getMenuLabel(item.title)
-        if (item.submenu) {
-          const filteredSubmenu = item.submenu
-            .filter(sub => {
-              const isCustomerView = sub.href.startsWith("/customer/")
-              if (isCustomerView && !isCustomer) return false;
-              if (!isCustomerView && isCustomer) return false;
-              if (sub.href === "/finance/wallet/company" && !isCompanyWalletAdmin) return false;
-              if (!isPlatformSuperAdmin && isSubmenuHidden(sub.href)) return false;
-              return canAccess(sub.permission)
-            })
-            .map(sub => ({
-              ...sub,
-              title: getSubmenuLabel(sub.href, sub.title),
-            }))
-          if (filteredSubmenu.length === 0) return null
-
-          return { ...item, title: resolvedTitle, submenu: filteredSubmenu }
-        }
-
-        const isCustomerPortalItem = item.href?.startsWith("/customer/")
-        if (isCustomerPortalItem && !isCustomer) return null
-        if (!isCustomerPortalItem && isCustomer) return null
-        if (!canAccess(item.permission)) return null
-        return { ...item, title: resolvedTitle }
-      }).filter((item): item is MenuItem => item !== null)
-    })).filter(category => category.items.length > 0)
-
-    if (isPlatformSuperAdmin) {
-      baseFiltered.push({
-        category: "Software Team",
-        items: [
-          {
-            title: "Support Dashboard",
-            icon: MessageSquare,
-            href: "/super-admin/software-support",
-          },
-          {
-            title: "Platform Setup",
-            icon: Crown,
-            href: "/super-admin/customization",
-          },
-          {
-            title: "Dynamic Report Builder",
-            icon: Activity,
-            href: "/super-admin/dynamic-reports",
-          },
-          {
-            title: "Dynamic Custom Reports",
-            icon: FileText,
-            href: "/reports/custom",
-          },
-          {
-            title: "Support Email Setup",
-            icon: Mail,
-            href: "/super-admin/software-email",
-          },
-          {
-            title: "Secure Settings",
-            icon: Shield,
-            href: "/secure-settings",
-          },
-        ],
-      })
-    }
-    return baseFiltered
-  }, [user, hasPermission, isPlatformSuperAdmin, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel])
+  const filteredMenuCategories = useResolvedNavigation()
 
   // Check for dark mode
   useEffect(() => {
