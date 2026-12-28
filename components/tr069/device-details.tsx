@@ -75,13 +75,16 @@ export function TR069DeviceDetails({ deviceId }: TR069DeviceDetailsProps) {
 
         const [infoRes, wanRes, oltPowerRes] = await Promise.all([
           apiRequest<{ success: boolean; data: any }>(
-            `/services/genieacs/devices/${safeDeviceId}/deviceinfo`
-          ),
+            `/services/genieacs/devices/${safeDeviceId}/deviceinfo`,
+            { suppressToast: true }
+          ).catch(() => null),
           apiRequest<{ success: boolean; data: any }>(
-            `/services/genieacs/devices/${safeDeviceId}/waninfo`
-          ),
+            `/services/genieacs/devices/${safeDeviceId}/waninfo`,
+            { suppressToast: true }
+          ).catch(() => null),
           apiRequest<{ success: boolean; found: boolean; oltRxPower: string | null; ontRxPower: string | null; oltName: string | null }>(
-            `/tr069-devices/${encodeURIComponent(safeDeviceId)}/olt-power`
+            `/tr069-devices/${encodeURIComponent(safeDeviceId)}/olt-power`,
+            { suppressToast: true }
           ).catch(() => null),
         ]);
 
@@ -107,9 +110,7 @@ export function TR069DeviceDetails({ deviceId }: TR069DeviceDetailsProps) {
         } else {
           setOltPowerData(null);
         }
-      } catch (error) {
-        console.error("Failed to load device details:", error);
-        toast.error("Failed to load device details");
+      } catch {
         setDeviceInfo(null);
         setWanConnections([]);
       } finally {

@@ -399,18 +399,17 @@ export function TR069DeviceWanConnections({ deviceId }: TR069DeviceWanConnection
         try {
             if (!forceSync) setIsLoading(true);
             const url = `/services/genieacs/devices/${encodeURIComponent(safeId)}/waninfo${forceSync ? "?sync=true" : ""}`;
-            const data = await apiRequest<{ success: boolean; data: any }>(url);
+            const data = await apiRequest<{ success: boolean; data: any }>(url, { suppressToast: true });
             if (data.success) {
                 setDeviceSummary(data.data);
                 setWanConnections(data.data.wanConnections || []);
                 processStats(data.data.wanConnections || []);
                 if (forceSync) toast.success("Synced live WAN info from ACS");
             } else {
-                toast.error("Failed to load WAN connections");
+                setWanConnections([]);
             }
-        } catch (error) {
-            console.error("Error fetching WAN info:", error);
-            toast.error("Error loading WAN connections");
+        } catch {
+            setWanConnections([]);
         } finally {
             setIsLoading(false);
         }

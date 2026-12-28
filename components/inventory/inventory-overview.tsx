@@ -34,6 +34,7 @@ import {
     Eye
 } from "lucide-react"
 import { apiRequest } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "@/hooks/use-toast"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Switch } from "@/components/ui/switch"
@@ -106,6 +107,10 @@ const getItemLocationLabel = (item: any) => {
 
 export function InventoryOverview() {
     const router = useRouter()
+    const { user, hasPermission } = useAuth()
+    const currentRoleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").toLowerCase()
+    const isAdminUser = Boolean((user as any)?.isPlatformSuperAdmin) || ["administrator", "admin", "isp_admin", "super_admin", "super admin", "global admin", "global_admin"].includes(currentRoleLower)
+    const canReturnToStock = isAdminUser || hasPermission("inventory_return_to_stock")
     const [inventoryTab, setInventoryTab] = useState<string>("stock")
     const [items, setItems] = useState<any[]>([])
     const [branches, setBranches] = useState<any[]>([])
@@ -1139,25 +1144,29 @@ export function InventoryOverview() {
                                                     >
                                                         <History className="h-4 w-4" /> View History
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        className="gap-2 cursor-pointer text-amber-600 dark:text-amber-500"
-                                                        onClick={() => {
-                                                            setReturnItemObj(item)
-                                                            setReturnDialogOpen(true)
-                                                        }}
-                                                    >
-                                                        <CheckCircle2 className="h-4 w-4" /> Return to Stock
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem
-                                                        className="gap-2 cursor-pointer text-rose-600 dark:text-rose-500"
-                                                        onClick={() => {
-                                                            setFaultyItemObj(item)
-                                                            setFaultyDialogOpen(true)
-                                                        }}
-                                                    >
-                                                        <AlertCircle className="h-4 w-4" /> Mark Faulty
-                                                    </DropdownMenuItem>
+                                                    {canReturnToStock && (
+                                                        <>
+                                                            <DropdownMenuSeparator />
+                                                            <DropdownMenuItem
+                                                                className="gap-2 cursor-pointer text-amber-600 dark:text-amber-500"
+                                                                onClick={() => {
+                                                                    setReturnItemObj(item)
+                                                                    setReturnDialogOpen(true)
+                                                                }}
+                                                            >
+                                                                <CheckCircle2 className="h-4 w-4" /> Return to Stock
+                                                            </DropdownMenuItem>
+                                                            <DropdownMenuItem
+                                                                className="gap-2 cursor-pointer text-rose-600 dark:text-rose-500"
+                                                                onClick={() => {
+                                                                    setFaultyItemObj(item)
+                                                                    setFaultyDialogOpen(true)
+                                                                }}
+                                                            >
+                                                                <AlertCircle className="h-4 w-4" /> Mark Faulty
+                                                            </DropdownMenuItem>
+                                                        </>
+                                                    )}
                                                     {item.status === "FAULTY" && (
                                                         <>
                                                             <DropdownMenuItem

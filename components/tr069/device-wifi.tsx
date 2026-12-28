@@ -53,9 +53,12 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
     discardSent: 0,
   });
 
+  const [acsStatusMessage, setAcsStatusMessage] = useState<string | null>(null);
+
   useEffect(() => {
     const safeId = String(deviceId ?? "").trim();
     if (!safeId || ["null", "undefined", "n/a"].includes(safeId.toLowerCase())) {
+      setAcsStatusMessage("Device not connected to ACS");
       setIsLoading(false);
       return;
     }
@@ -65,19 +68,20 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
   const fetchWlanInfo = async (preferredInstance?: string) => {
     const safeId = String(deviceId ?? "").trim();
     if (!safeId || ["null", "undefined", "n/a"].includes(safeId.toLowerCase())) {
+      setAcsStatusMessage("Device not connected to ACS");
       setIsLoading(false);
       return;
     }
     try {
       setIsLoading(true);
-      const response = await apiRequest<{ success: boolean; data: any }>(
-        `/services/genieacs/devices/${encodeURIComponent(safeId)}/wlaninfo`
+      setAcsStatusMessage(null);
+      const response = await apiRequest<{ success: boolean; data: any; message?: string; error?: string }>(
+        `/services/genieacs/devices/${encodeURIComponent(safeId)}/wlaninfo`,
+        { suppressToast: true }
       );
       if (response.success) {
-        // The data structure has ssidList array
-        const ssids = response.data.ssidList || [];
+        const ssids = response.data?.ssidList || [];
         setSsidList(ssids);
-        // Select the first SSID by default (or first enabled one)
         if (ssids.length > 0) {
           const currentInstance = preferredInstance || selectedSSID?.instance;
           const current = ssids.find((ssid: SSID) => ssid.instance === currentInstance);
@@ -85,11 +89,13 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
           setSelectedSSID(current || firstEnabled || ssids[0]);
         }
       } else {
-        toast.error("Failed to load WiFi information");
+        setSsidList([]);
+        setAcsStatusMessage(response.message || response.error || "Device not found in ACS");
       }
-    } catch (error) {
-      console.error("Error fetching WLAN info:", error);
-      toast.error("Error loading WiFi information");
+    } catch (error: any) {
+      const msg = String(error?.message || "");
+      setSsidList([]);
+      setAcsStatusMessage(/not found/i.test(msg) ? "Device not found in ACS" : "Device not connected to ACS");
     } finally {
       setIsLoading(false);
     }
@@ -402,8 +408,15 @@ export function TR069DeviceWifi({ deviceId }: TR069DeviceWifiProps) {
   if (ssidList.length === 0) {
     return (
       <CardContainer title="WiFi Networks" gradientColor="#6366f1">
-        <div className="text-center py-12 text-muted-foreground">
-          No WiFi networks found on this device.
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 px-3 py-1 text-xs">
+            {acsStatusMessage || "No WiFi networks found"}
+          </Badge>
+          <p className="text-xs text-muted-foreground">
+            {acsStatusMessage
+              ? "This device is currently offline or not registered in ACS."
+              : "No WiFi networks found on this device."}
+          </p>
         </div>
       </CardContainer>
     );

@@ -3,6 +3,7 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import toast from "react-hot-toast"
+import * as XLSX from "xlsx"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { apiRequest } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -37,13 +38,17 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
+  Download,
   Eye,
+  FileSpreadsheet,
   Loader2,
   Package,
   Plus,
   Printer,
   Search,
   Trash2,
+  Upload,
+  UserCheck,
   X,
 } from "lucide-react"
 
@@ -69,11 +74,27 @@ interface IssueLineDraft {
   itemCode?: string | null
   itemGroup?: string | null
   batchInfo: string
+  accountingBatchId?: number | null
   unit: string
   unitSymbol: string
   onHandQty: number
   requestedQty: number
   issueQty: number
+  unitPrice: number
+}
+
+interface RequestedLineView {
+  id: number
+  inventoryItemId: number | null
+  itemName: string
+  itemCode?: string | null
+  itemGroup?: string | null
+  unit: string
+  unitSymbol: string
+  requestedQty: number
+  alreadyIssuedQty: number
+  remainingQty: number
+  onHandQty: number
   unitPrice: number
 }
 
@@ -85,11 +106,12 @@ const makeEmptyIssueLine = (): IssueLineDraft => ({
   itemCode: null,
   itemGroup: null,
   batchInfo: "",
+  accountingBatchId: null,
   unit: "",
   unitSymbol: "",
   onHandQty: 0,
   requestedQty: 0,
-  issueQty: 0,
+  issueQty: 1,
   unitPrice: 0,
 })
 
@@ -104,6 +126,7 @@ function StockOutContent() {
   // Context metadata
   const [branches, setBranches] = useState<BranchItem[]>([])
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([])
+  const [staffUsers, setStaffUsers] = useState<Array<{ id: number; name?: string | null; email?: string | null; branchId?: number | null }>>([])
   const [companyInfo, setCompanyInfo] = useState<any>(null)
   const [todayAd, setTodayAd] = useState("")
   const [todayBs, setTodayBs] = useState("")
@@ -123,14 +146,19 @@ function StockOutContent() {
   const [dateAd, setDateAd] = useState("")
   const [dateBs, setDateBs] = useState("")
   const [selectedReqId, setSelectedReqId] = useState("")
+  const [handledById, setHandledById] = useState("")
   const [fromTag, setFromTag] = useState<FinTagSelection>({
     entityType: "HEAD_OFFICE",
     orgId: null,
     branchId: null,
   })
   const [toTag, setToTag] = useState<FinTagSelection | null>(null)
+  const [requestedLines, setRequestedLines] = useState<RequestedLineView[]>([])
   const [lines, setLines] = useState<IssueLineDraft[]>([makeEmptyIssueLine()])
   const [remarks, setRemarks] = useState("")
+  const [resolvingRowIdx, setResolvingRowIdx] = useState<number | null>(null)
+  const [importingFile, setImportingFile] = useState(false)
+  const bulkFileInputRef = useRef<HTMLInputElement>(null)
 
   // Print / Slip dialog
   const [viewIssue, setViewIssue] = useState<any | null>(null)
@@ -144,6 +172,7 @@ function StockOutContent() {
     ])
     setBranches(Array.isArray(ctx?.branches) ? ctx.branches : [])
     setCatalogItems(Array.isArray(ctx?.catalogItems) ? ctx.catalogItems : [])
+    setStaffUsers(Array.isArray(ctx?.users) ? ctx.users : [])
     setCompanyInfo(ctx?.companyInfo || null)
     setTodayAd(ctx?.todayAd || "")
     setTodayBs(ctx?.todayBs || "")
@@ -179,6 +208,7 @@ function StockOutContent() {
   const applySelectedRequisition = useCallback(async (reqIdStr: string) => {
     setSelectedReqId(reqIdStr)
     if (!reqIdStr) {
+      setRequestedLines([])
       setLines([makeEmptyIssueLine()])
       return
     }
@@ -198,25 +228,27 @@ function StockOutContent() {
       if (detail.remarks) setRemarks(detail.remarks)
       await loadContextAndChoices(detail.toBranchId ? Number(detail.toBranchId) : null)
 
-      const mapped = (detail.items || []).map((it: any) => {
-        const remainingReq = Math.max(0, Number(it.requestedQty || 0) - Number(it.issuedQty || 0))
+      const reqMapped: RequestedLineView[] = (detail.items || []).map((it: any) => {
+        const reqQty = Number(it.requestedQty || 0)
+        const issuedQty = Number(it.issuedQty || 0)
+        const remainingReq = Math.max(0, reqQty - issuedQty)
         return {
-          key: `${it.id}-${Math.random().toString(36).slice(2, 6)}`,
-          requisitionItemId: Number(it.id),
+          id: Number(it.id),
           inventoryItemId: it.inventoryItemId ? Number(it.inventoryItemId) : null,
           itemName: it.itemName || "",
           itemCode: it.itemCode || null,
           itemGroup: it.itemGroup || null,
-          batchInfo: it.batchInfo || it.itemCode || "",
           unit: it.unit || "Pieces",
           unitSymbol: it.unitSymbol || it.unit || "Pcs",
+          requestedQty: reqQty,
+          alreadyIssuedQty: issuedQty,
+          remainingQty: remainingReq || reqQty,
           onHandQty: Number(it.onHandQty ?? it.inStockQty ?? 0),
-          requestedQty: remainingReq || Number(it.requestedQty || 0),
-          issueQty: remainingReq || Number(it.requestedQty || 0),
           unitPrice: Number(it.unitPrice || 0),
         }
       })
-      setLines(mapped.length ? mapped : [makeEmptyIssueLine()])
+      setRequestedLines(reqMapped)
+      setLines([makeEmptyIssueLine()])
     } catch (e: any) {
       toast.error(e.message || "Failed to load requisition details")
     }
@@ -229,6 +261,8 @@ function StockOutContent() {
       setDateAd(ctx?.todayAd || todayAd)
       setDateBs(ctx?.todayBs || todayBs)
       setSelectedReqId("")
+      setHandledById("")
+      setRequestedLines([])
       setFromTag({ entityType: "HEAD_OFFICE", orgId: null, branchId: null })
       setToTag(null)
       setLines([makeEmptyIssueLine()])
@@ -275,22 +309,195 @@ function StockOutContent() {
     }))
   }, [catalogItems, fromTag])
 
+  const userOptions = useMemo(() => {
+    return staffUsers.map((u) => ({
+      value: String(u.id),
+      label: u.name || u.email || `User #${u.id}`,
+      description: u.email || "",
+    }))
+  }, [staffUsers])
+
+  const handleResolveBatchOnRow = async (rowIndex: number, rawInput: string) => {
+    const q = rawInput.trim()
+    if (!q) return
+    setResolvingRowIdx(rowIndex)
+    try {
+      const res = await apiRequest<{ success: boolean; matches: any[] }>("/inventory/stock-flow/resolve-batches", {
+        method: "POST",
+        body: JSON.stringify({ query: q }),
+        suppressToast: true,
+      })
+      const hit = Array.isArray(res?.matches) ? res.matches[0] : null
+      if (!hit) {
+        toast.error(`No inventory batch found matching "${q}"`)
+        return
+      }
+      const matchedReq = requestedLines.find(
+        (r) =>
+          (r.inventoryItemId && hit.inventoryItemId && r.inventoryItemId === hit.inventoryItemId) ||
+          r.itemName.trim().toLowerCase() === String(hit.itemName || "").trim().toLowerCase()
+      )
+      setLines((prev) =>
+        prev.map((row, idx) =>
+          idx === rowIndex
+            ? {
+                ...row,
+                requisitionItemId: matchedReq?.id ?? row.requisitionItemId,
+                inventoryItemId: hit.inventoryItemId || row.inventoryItemId,
+                itemName: hit.itemName || row.itemName,
+                itemCode: hit.itemCode || row.itemCode,
+                itemGroup: hit.itemGroup || row.itemGroup,
+                batchInfo: hit.batchNo || q,
+                accountingBatchId: hit.accountingBatchId || null,
+                unit: hit.unit || "Pieces",
+                unitSymbol: hit.unitSymbol || hit.unit || "Pcs",
+                onHandQty: Number(hit.onHandQty ?? hit.stockQty ?? 1),
+                requestedQty: matchedReq?.remainingQty ?? row.requestedQty,
+                issueQty: row.issueQty > 0 ? row.issueQty : 1,
+                unitPrice: Number(hit.unitPrice || 0),
+              }
+            : row
+        )
+      )
+      toast.success(`Resolved "${hit.batchNo}" → ${hit.itemName}`)
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to resolve batch")
+    } finally {
+      setResolvingRowIdx(null)
+    }
+  }
+
+  const handleBulkImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ""
+    if (!file) return
+    setImportingFile(true)
+    try {
+      const buf = await file.arrayBuffer()
+      const wb = XLSX.read(buf, { type: "array" })
+      const sheet = wb.Sheets[wb.SheetNames[0]]
+      const jsonRows: any[] = XLSX.utils.sheet_to_json(sheet, { defval: "" })
+      const parsed = jsonRows
+        .map((r) => {
+          const keys = Object.keys(r)
+          const batchKey = keys.find((k) => /batch|mac|sno|serial/i.test(k)) || keys[0]
+          const qtyKey = keys.find((k) => /qty|quantity|count/i.test(k)) || keys[1]
+          return {
+            batchNumber: String(r[batchKey] ?? "").trim(),
+            qty: Math.max(1, Number(r[qtyKey] ?? 1) || 1),
+          }
+        })
+        .filter((x) => x.batchNumber)
+
+      if (!parsed.length) {
+        toast.error("No valid BatchNumber / Qty rows found in file")
+        return
+      }
+
+      const res = await apiRequest<{ success: boolean; matched: any[]; unmatched: any[] }>(
+        "/inventory/stock-flow/resolve-batches",
+        {
+          method: "POST",
+          body: JSON.stringify({ rows: parsed }),
+        }
+      )
+      const matched = Array.isArray(res?.matched) ? res.matched : []
+      const unmatched = Array.isArray(res?.unmatched) ? res.unmatched : []
+
+      if (matched.length > 0) {
+        const importedLines: IssueLineDraft[] = matched.map((m: any) => {
+          const matchedReq = requestedLines.find(
+            (r) =>
+              (r.inventoryItemId && m.inventoryItemId && r.inventoryItemId === m.inventoryItemId) ||
+              r.itemName.trim().toLowerCase() === String(m.itemName || "").trim().toLowerCase()
+          )
+          return {
+            key: `imp-${m.accountingBatchId}-${Math.random().toString(36).slice(2, 6)}`,
+            requisitionItemId: matchedReq?.id ?? null,
+            inventoryItemId: m.inventoryItemId || null,
+            itemName: m.itemName || "",
+            itemCode: m.itemCode || null,
+            itemGroup: m.itemGroup || null,
+            batchInfo: m.batchNo || m.inputBatchNumber || "",
+            accountingBatchId: m.accountingBatchId || null,
+            unit: m.unit || "Pieces",
+            unitSymbol: m.unitSymbol || m.unit || "Pcs",
+            onHandQty: Number(m.onHandQty ?? m.stockQty ?? 1),
+            requestedQty: matchedReq?.remainingQty ?? 0,
+            issueQty: Number(m.issueQty || 1),
+            unitPrice: Number(m.unitPrice || 0),
+          }
+        })
+        setLines((prev) => {
+          const nonEmpty = prev.filter((l) => l.itemName.trim() || l.batchInfo.trim())
+          return [...nonEmpty, ...importedLines]
+        })
+      }
+
+      if (unmatched.length > 0) {
+        toast.error(`Imported ${matched.length} batch(es). ${unmatched.length} not found: ${unmatched.slice(0, 5).map((u: any) => u.batchNumber).join(", ")}`)
+      } else {
+        toast.success(`Imported ${matched.length} batch item(s) successfully!`)
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to parse Excel/CSV file")
+    } finally {
+      setImportingFile(false)
+    }
+  }
+
+  const handleDownloadSampleCsv = () => {
+    const csv = "BatchNumber,Qty\nC4CD50D9A753,1\n4821B87AB320,1\n"
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = "stock-issue-batch-sample.csv"
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const issueSummaryRows = useMemo(() => {
+    const map = new Map<string, { itemName: string; unitSymbol: string; requestedQty: number; issuedQty: number }>()
+    for (const r of requestedLines) {
+      const key = r.itemName.trim().toLowerCase()
+      const prev = map.get(key) || { itemName: r.itemName, unitSymbol: r.unitSymbol || r.unit || "Pcs", requestedQty: 0, issuedQty: 0 }
+      prev.requestedQty += Number(r.remainingQty || r.requestedQty || 0)
+      map.set(key, prev)
+    }
+    for (const l of lines) {
+      if (!l.itemName.trim()) continue
+      const key = l.itemName.trim().toLowerCase()
+      const prev = map.get(key) || { itemName: l.itemName, unitSymbol: l.unitSymbol || l.unit || "Pcs", requestedQty: 0, issuedQty: 0 }
+      prev.issuedQty += Number(l.issueQty || 0)
+      map.set(key, prev)
+    }
+    return Array.from(map.values())
+  }, [requestedLines, lines])
+
   const handleSelectItemOnRow = (rowIndex: number, invIdStr: string) => {
     const cat = catalogItems.find((c) => String(c.inventoryItemId) === invIdStr)
     if (!cat) return
+    const matchedReq = requestedLines.find(
+      (r) =>
+        (r.inventoryItemId && r.inventoryItemId === cat.inventoryItemId) ||
+        r.itemName.trim().toLowerCase() === cat.name.trim().toLowerCase()
+    )
     setLines((prev) =>
       prev.map((row, idx) =>
         idx === rowIndex
           ? {
               ...row,
+              requisitionItemId: matchedReq?.id ?? row.requisitionItemId,
               inventoryItemId: cat.inventoryItemId,
               itemName: cat.name,
               itemCode: cat.itemCode || null,
               itemGroup: cat.itemGroup || null,
-              batchInfo: cat.itemCode || "",
+              batchInfo: row.accountingBatchId ? row.batchInfo : (cat.itemCode || ""),
               unit: cat.unit || "Pieces",
               unitSymbol: cat.unitSymbol || cat.unit || "Pcs",
               onHandQty: fromTag?.branchId ? cat.sourceStockQty : cat.totalStockQty,
+              requestedQty: matchedReq?.remainingQty ?? row.requestedQty,
               unitPrice: Number(cat.salesRate ?? cat.purchaseRate ?? 0),
             }
           : row
@@ -325,6 +532,7 @@ function StockOutContent() {
 
     try {
       setSaving(true)
+      const selectedHandler = staffUsers.find((u) => String(u.id) === String(handledById))
       const res = await apiRequest<any>("/inventory/stock-issues", {
         method: "POST",
         body: JSON.stringify({
@@ -337,6 +545,8 @@ function StockOutContent() {
           toEntityType: toTag.entityType,
           toOrgId: toTag.orgId,
           toBranchId: toTag.branchId,
+          handledById: handledById ? Number(handledById) : null,
+          handledByName: selectedHandler ? (selectedHandler.name || selectedHandler.email) : null,
           remarks: remarks.trim(),
           saveAsDraft,
           items: validLines.map((l) => ({
@@ -346,6 +556,7 @@ function StockOutContent() {
             itemCode: l.itemCode,
             itemGroup: l.itemGroup,
             batchInfo: l.batchInfo,
+            accountingBatchId: l.accountingBatchId || null,
             unit: l.unit || "Pieces",
             unitSymbol: l.unitSymbol || l.unit || "Pcs",
             onHandQty: l.onHandQty,
@@ -604,7 +815,7 @@ function StockOutContent() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold block h-5 leading-5">
                   From (Source Organization / Branch) <span className="text-rose-500">*</span>
@@ -634,117 +845,289 @@ function StockOutContent() {
                   allowGlobalAdmin={false}
                 />
               </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold block h-5 leading-5">
+                  Stock Handling User (Taken / Handled By)
+                </Label>
+                <SearchableSelect
+                  options={userOptions}
+                  value={handledById}
+                  onValueChange={(val) => setHandledById(String(val || ""))}
+                  placeholder="Select staff handling this stock..."
+                  searchPlaceholder="Search user name or email..."
+                  clearable
+                />
+              </div>
             </div>
 
-            <div className="border rounded-lg overflow-x-auto">
-              <Table className="min-w-[920px]">
-                <TableHeader className="bg-muted/40">
-                  <TableRow>
-                    <TableHead className="w-[300px]">Name of Items</TableHead>
-                    <TableHead className="w-[160px]">Batch / Ref</TableHead>
-                    <TableHead className="w-[110px] text-right">On Hand</TableHead>
-                    <TableHead className="w-[110px] text-right">Req Qty</TableHead>
-                    <TableHead className="w-[130px] text-right">Issue Qty</TableHead>
-                    <TableHead className="w-[120px] text-right">Unit Price</TableHead>
-                    <TableHead className="w-[46px]"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {lines.map((row, idx) => (
-                    <TableRow key={row.key} className="align-top">
-                      <TableCell className="align-top py-3">
-                        <SearchableSelect
-                          options={catalogOptions}
-                          value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
-                          onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
-                          placeholder="Select item..."
-                          searchPlaceholder="Search accounting item..."
-                          clearable
-                        />
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <Input
-                          value={row.batchInfo}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((r, i) => (i === idx ? { ...r, batchInfo: e.target.value } : r))
-                            )
-                          }
-                          placeholder="Batch / Bill Ref"
-                          className="h-10"
-                        />
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
-                          {row.onHandQty}
-                        </div>
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
-                          {row.requestedQty}
-                        </div>
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <Input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={row.issueQty || ""}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((r, i) => (i === idx ? { ...r, issueQty: Number(e.target.value) || 0 } : r))
-                            )
-                          }
-                          className="h-10 text-right font-mono"
-                        />
-                        {(row.unitSymbol || row.unit) && (
-                          <div className="text-[10px] text-muted-foreground text-right mt-1">
-                            {row.unitSymbol || row.unit}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <Input
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={row.unitPrice || ""}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((r, i) => (i === idx ? { ...r, unitPrice: Number(e.target.value) || 0 } : r))
-                            )
-                          }
-                          className="h-10 text-right font-mono bg-muted/30"
-                        />
-                      </TableCell>
-                      <TableCell className="align-top py-3">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() =>
-                            setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [makeEmptyIssueLine()]))
-                          }
-                          className="h-10 w-9 text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+            {/* SECTION 1: Requested Requisition Items (Read-Only) */}
+            {requestedLines.length > 0 && (
+              <div className="space-y-2 rounded-lg border border-sky-200/70 dark:border-sky-800/50 bg-sky-50/30 dark:bg-sky-950/15 p-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-300">
+                      Requested Requisition Items (Read-Only)
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Reference list of items requested in this Stock Requisition.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="text-xs border-sky-300 text-sky-800 dark:text-sky-300">
+                    {requestedLines.length} requested item(s)
+                  </Badge>
+                </div>
+                <div className="border rounded-md overflow-x-auto bg-background">
+                  <Table>
+                    <TableHeader className="bg-muted/40">
+                      <TableRow>
+                        <TableHead>Requested Item</TableHead>
+                        <TableHead className="w-[120px]">Code</TableHead>
+                        <TableHead className="w-[110px] text-right">On Hand</TableHead>
+                        <TableHead className="w-[110px] text-right">Requested</TableHead>
+                        <TableHead className="w-[120px] text-right">Already Issued</TableHead>
+                        <TableHead className="w-[110px] text-right">Pending</TableHead>
+                        <TableHead className="w-[80px]">Unit</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {requestedLines.map((rl) => (
+                        <TableRow key={rl.id} className="bg-muted/10">
+                          <TableCell className="font-medium text-xs">{rl.itemName}</TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">{rl.itemCode || "—"}</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{rl.onHandQty}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-semibold">{rl.requestedQty}</TableCell>
+                          <TableCell className="text-right font-mono text-xs text-muted-foreground">{rl.alreadyIssuedQty}</TableCell>
+                          <TableCell className="text-right font-mono text-xs font-bold text-sky-700 dark:text-sky-400">{rl.remainingQty}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{rl.unitSymbol || rl.unit}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 2: Issued Stock (Editable + Batch Lookup + Bulk CSV/Excel Import) */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-sm font-semibold">Issued Stock Items</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Select an item OR type/scan any Batch Number (e.g. C4CD50D9A753) to auto-select the parent item and attach its batch badge.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={bulkFileInputRef}
+                    type="file"
+                    accept=".csv,.xlsx,.xls"
+                    className="hidden"
+                    onChange={handleBulkImportFile}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleDownloadSampleCsv}
+                    className="gap-1.5 text-xs"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Sample CSV
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={importingFile}
+                    onClick={() => bulkFileInputRef.current?.click()}
+                    className="gap-1.5 text-xs border-emerald-400 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
+                  >
+                    {importingFile ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+                    Bulk Import (Excel / CSV)
+                  </Button>
+                </div>
+              </div>
+
+              <div className="border rounded-lg overflow-x-auto">
+                <Table className="min-w-[940px]">
+                  <TableHeader className="bg-muted/40">
+                    <TableRow>
+                      <TableHead className="w-[310px]">Name of Items</TableHead>
+                      <TableHead className="w-[230px]">Batch Number / Lookup</TableHead>
+                      <TableHead className="w-[100px] text-right">On Hand</TableHead>
+                      <TableHead className="w-[120px] text-right">Issue Qty</TableHead>
+                      <TableHead className="w-[115px] text-right">Unit Price</TableHead>
+                      <TableHead className="w-[46px]"></TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHeader>
+                  <TableBody>
+                    {lines.map((row, idx) => (
+                      <TableRow key={row.key} className="align-top">
+                        <TableCell className="align-top py-3 space-y-1.5">
+                          <SearchableSelect
+                            options={catalogOptions}
+                            value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
+                            onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
+                            placeholder="Select item..."
+                            searchPlaceholder="Search accounting item..."
+                            clearable
+                          />
+                          {row.batchInfo && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <Badge variant="outline" className="font-mono text-[10px] border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                                Batch: {row.batchInfo}{row.accountingBatchId ? ` (#${row.accountingBatchId})` : ""}
+                              </Badge>
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top py-3">
+                          <div className="flex items-center gap-1">
+                            <Input
+                              value={row.batchInfo}
+                              onChange={(e) =>
+                                setLines((prev) =>
+                                  prev.map((r, i) => (i === idx ? { ...r, batchInfo: e.target.value } : r))
+                                )
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault()
+                                  handleResolveBatchOnRow(idx, row.batchInfo)
+                                }
+                              }}
+                              placeholder="Type BatchNo / MAC / SNO + Enter"
+                              className="h-10 font-mono text-xs"
+                            />
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="outline"
+                              className="h-10 w-9 shrink-0"
+                              title="Lookup Batch & Auto-Select Item"
+                              disabled={resolvingRowIdx === idx || !row.batchInfo.trim()}
+                              onClick={() => handleResolveBatchOnRow(idx, row.batchInfo)}
+                            >
+                              {resolvingRowIdx === idx ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell className="align-top py-3">
+                          <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
+                            {row.onHandQty}
+                          </div>
+                        </TableCell>
+                        <TableCell className="align-top py-3">
+                          <Input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={row.issueQty || ""}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, issueQty: Number(e.target.value) || 0 } : r))
+                              )
+                            }
+                            className="h-10 text-right font-mono"
+                          />
+                          {(row.unitSymbol || row.unit) && (
+                            <div className="text-[10px] text-muted-foreground text-right mt-1">
+                              {row.unitSymbol || row.unit}
+                            </div>
+                          )}
+                        </TableCell>
+                        <TableCell className="align-top py-3">
+                          <Input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={row.unitPrice || ""}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((r, i) => (i === idx ? { ...r, unitPrice: Number(e.target.value) || 0 } : r))
+                              )
+                            }
+                            className="h-10 text-right font-mono bg-muted/30"
+                          />
+                        </TableCell>
+                        <TableCell className="align-top py-3">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() =>
+                              setLines((prev) => (prev.length > 1 ? prev.filter((_, i) => i !== idx) : [makeEmptyIssueLine()]))
+                            }
+                            className="h-10 w-9 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setLines((prev) => [...prev, makeEmptyIssueLine()])}
+                className="gap-1.5"
+              >
+                <Plus className="h-4 w-4" />
+                Add Item Row
+              </Button>
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setLines((prev) => [...prev, makeEmptyIssueLine()])}
-              className="gap-1.5"
-            >
-              <Plus className="h-4 w-4" />
-              Add Field
-            </Button>
+            {/* SECTION 3: Requested vs Issued Summary */}
+            {issueSummaryRows.length > 0 && (
+              <div className="rounded-lg border bg-muted/20 p-4 space-y-2">
+                <h3 className="text-sm font-semibold">Requested vs Issued Summary</h3>
+                <div className="border rounded-md overflow-x-auto bg-background">
+                  <Table>
+                    <TableHeader className="bg-muted/40">
+                      <TableRow>
+                        <TableHead>Item Name</TableHead>
+                        <TableHead className="w-[130px] text-right">Requested Qty</TableHead>
+                        <TableHead className="w-[130px] text-right">Issued Qty</TableHead>
+                        <TableHead className="w-[130px] text-right">Difference</TableHead>
+                        <TableHead className="w-[80px]">Unit</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {issueSummaryRows.map((s, i) => {
+                        const diff = s.issuedQty - s.requestedQty
+                        return (
+                          <TableRow key={i}>
+                            <TableCell className="text-xs font-medium">{s.itemName}</TableCell>
+                            <TableCell className="text-right font-mono text-xs">{s.requestedQty}</TableCell>
+                            <TableCell className="text-right font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">{s.issuedQty}</TableCell>
+                            <TableCell className={`text-right font-mono text-xs font-semibold ${diff < 0 ? "text-amber-600" : diff > 0 ? "text-sky-600" : "text-emerald-600"}`}>
+                              {diff > 0 ? `+${diff}` : diff}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{s.unitSymbol}</TableCell>
+                          </TableRow>
+                        )
+                      })}
+                      <TableRow className="bg-muted/30 font-semibold">
+                        <TableCell className="text-xs">Total</TableCell>
+                        <TableCell className="text-right font-mono text-xs">
+                          {issueSummaryRows.reduce((sum, r) => sum + r.requestedQty, 0)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs text-emerald-700 dark:text-emerald-400">
+                          {issueSummaryRows.reduce((sum, r) => sum + r.issuedQty, 0)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-xs">
+                          {issueSummaryRows.reduce((sum, r) => sum + (r.issuedQty - r.requestedQty), 0)}
+                        </TableCell>
+                        <TableCell></TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">

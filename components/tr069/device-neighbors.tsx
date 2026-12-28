@@ -25,29 +25,34 @@ interface TR069DeviceNeighborsProps {
 export function TR069DeviceNeighbors({ deviceId }: TR069DeviceNeighborsProps) {
   const [connectedDevices, setConnectedDevices] = useState<ConnectedDevice[] | string>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [acsStatusMessage, setAcsStatusMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const safeId = String(deviceId ?? "").trim();
     if (!safeId || ["null", "undefined", "n/a"].includes(safeId.toLowerCase())) {
+      setAcsStatusMessage("Device not connected to ACS");
       setIsLoading(false);
       return;
     }
     const fetchConnectedDevices = async () => {
       try {
         setIsLoading(true);
-        const data = await apiRequest<{ success: boolean; data: any }>(
-          `/services/genieacs/devices/${encodeURIComponent(safeId)}/connected-devices-info`
+        setAcsStatusMessage(null);
+        const data = await apiRequest<{ success: boolean; data: any; message?: string; error?: string }>(
+          `/services/genieacs/devices/${encodeURIComponent(safeId)}/connected-devices-info`,
+          { suppressToast: true }
         );
         if (data.success) {
-          // If data.data is an array, use it; otherwise assume it's an object with connectedDevices
-          const devices = Array.isArray(data.data) ? data.data : (data.data.connectedDevices || []);
+          const devices = Array.isArray(data.data) ? data.data : (data.data?.connectedDevices || []);
           setConnectedDevices(devices);
         } else {
-          toast.error("Failed to load connected devices");
+          setConnectedDevices([]);
+          setAcsStatusMessage(data.message || data.error || "Device not found in ACS");
         }
-      } catch (error) {
-        console.error("Error fetching connected devices:", error);
-        toast.error("Error loading connected devices");
+      } catch (error: any) {
+        const msg = String(error?.message || "");
+        setConnectedDevices([]);
+        setAcsStatusMessage(/not found/i.test(msg) ? "Device not found in ACS" : "Device not connected to ACS");
       } finally {
         setIsLoading(false);
       }
@@ -90,6 +95,21 @@ export function TR069DeviceNeighbors({ deviceId }: TR069DeviceNeighborsProps) {
         <div className="flex items-center justify-center h-32">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
           <p className="ml-2 text-muted-foreground">Loading connected devices...</p>
+        </div>
+      </CardContainer>
+    );
+  }
+
+  if (acsStatusMessage) {
+    return (
+      <CardContainer title="Connected Devices" description="Devices currently connected to this router" gradientColor="#6366f1">
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300 px-3 py-1 text-xs">
+            {acsStatusMessage}
+          </Badge>
+          <p className="text-xs text-muted-foreground">
+            This device is currently offline or not registered in ACS.
+          </p>
         </div>
       </CardContainer>
     );

@@ -36,16 +36,16 @@ export function TR069DeviceDiagnostics({ deviceId }: TR069DeviceDiagnosticsProps
     try {
       setIsLoading(true);
       const data = await apiRequest<{ success: boolean; data: any }>(
-        `/services/genieacs/devices/${deviceId}/deviceinfo`
+        `/services/genieacs/devices/${deviceId}/deviceinfo`,
+        { suppressToast: true }
       );
       if (data.success) {
         setDeviceInfo(data.data.deviceInfo);
       } else {
-        toast.error("Failed to load device information");
+        setDeviceInfo(null);
       }
-    } catch (error) {
-      console.error("Error fetching device info:", error);
-      toast.error("Error loading device information");
+    } catch {
+      setDeviceInfo(null);
     } finally {
       setIsLoading(false);
     }

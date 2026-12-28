@@ -483,6 +483,7 @@ export function InvoicesList({
   const canViewAccountingUrl = isAdminOrGlobal || hasPermission("billing_view_accounting_url")
   const [apiLogsTarget, setApiLogsTarget] = useState<{ orderId: number; label: string } | null>(null)
   const canCancelInvoice = isAdminUser || hasPermission("finance_cancel_invoice") || hasPermission("sub_revert_cancel_invoice")
+  const canEditPaidInvoiceItems = isAdminUser || hasPermission("finance_edit_paid_invoice_items")
   const canEnableDiscount =
     isAdminUser ||
     hasPermission("finance_enable_discount_in_invoice") ||
@@ -1278,6 +1279,15 @@ export function InvoicesList({
                                 onClick={() => handleSyncBilling(invoice)}
                               >
                                 {billingSyncingId === invoice.id ? "Syncing billing..." : "Sync Billing & Plan"}
+                              </DropdownMenuItem>
+                            )}
+                            {invoice.status === "paid" && !invoice.isCancelled && canEditPaidInvoiceItems && (
+                              <DropdownMenuItem
+                                className="text-blue-600 focus:text-blue-600 dark:focus:bg-blue-950 cursor-pointer flex items-center gap-2"
+                                onClick={() => setAdjustingInvoice(invoice)}
+                              >
+                                <SlidersHorizontal className="h-4 w-4" />
+                                Edit Invoice Items
                               </DropdownMenuItem>
                             )}
                           </>

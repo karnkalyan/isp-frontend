@@ -141,6 +141,8 @@ export function SystemSettings() {
     showLicenseTab: true,
     isVpsVersion: true,
     syncFirstInvoiceToAccounting: "true",
+    syncFullDiscountInvoicesToAccounting: "false",
+    syncFullSettlementInvoicesToAccounting: "false",
     inventoryCatalogAccountingOnly: "true",
     allowLocalInventoryItemCreation: "false",
     allowLocalOneTimeChargeCreation: "false",
@@ -381,6 +383,8 @@ export function SystemSettings() {
             showLicenseTab: data.showLicenseTab !== 'false',
             isVpsVersion: data.isVpsVersion !== 'false',
             syncFirstInvoiceToAccounting: data.syncFirstInvoiceToAccounting !== undefined ? String(data.syncFirstInvoiceToAccounting) : 'true',
+            syncFullDiscountInvoicesToAccounting: data.syncFullDiscountInvoicesToAccounting !== undefined ? String(data.syncFullDiscountInvoicesToAccounting) : 'false',
+            syncFullSettlementInvoicesToAccounting: data.syncFullSettlementInvoicesToAccounting !== undefined ? String(data.syncFullSettlementInvoicesToAccounting) : 'false',
             inventoryCatalogAccountingOnly: data.inventoryCatalogAccountingOnly !== undefined ? String(data.inventoryCatalogAccountingOnly) : 'true',
             allowLocalInventoryItemCreation: data.allowLocalInventoryItemCreation !== undefined ? String(data.allowLocalInventoryItemCreation) : 'false',
             allowLocalOneTimeChargeCreation: data.allowLocalOneTimeChargeCreation !== undefined ? String(data.allowLocalOneTimeChargeCreation) : 'false',
@@ -1641,6 +1645,42 @@ export function SystemSettings() {
               <Switch
                 checked={String(settings.syncFirstInvoiceToAccounting) !== "false"}
                 onCheckedChange={(checked) => updateSetting("syncFirstInvoiceToAccounting", checked.toString())}
+              />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/60 dark:border-amber-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-amber-900 dark:text-amber-300">Send 100% Discounted Invoices to Accounting</Label>
+                  <span className="text-[10px] font-semibold bg-amber-200/80 text-amber-900 dark:bg-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded">
+                    {String(settings.syncFullDiscountInvoicesToAccounting) === "true" ? "Yes" : "No (Default)"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Default is No. Invoices with 100% discount (zero net payable) will NOT be pushed to Accounting Service unless explicitly enabled here.
+                </p>
+              </div>
+              <Switch
+                checked={String(settings.syncFullDiscountInvoicesToAccounting) === "true"}
+                onCheckedChange={(checked) => updateSetting("syncFullDiscountInvoicesToAccounting", checked.toString())}
+              />
+            </div>
+
+            <div className="md:col-span-2 p-3 border rounded-lg bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/60 dark:border-amber-800/40 flex items-center justify-between mt-1">
+              <div className="space-y-1 mr-4">
+                <div className="flex items-center gap-2">
+                  <Label className="text-sm font-semibold text-amber-900 dark:text-amber-300">Send 100% Settled Invoices to Accounting</Label>
+                  <span className="text-[10px] font-semibold bg-amber-200/80 text-amber-900 dark:bg-amber-900 dark:text-amber-200 px-1.5 py-0.5 rounded">
+                    {String(settings.syncFullSettlementInvoicesToAccounting) === "true" ? "Yes" : "No (Default)"}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Default is No. Invoices closed via 100% Settlement will NOT be pushed to Accounting Service unless explicitly enabled here.
+                </p>
+              </div>
+              <Switch
+                checked={String(settings.syncFullSettlementInvoicesToAccounting) === "true"}
+                onCheckedChange={(checked) => updateSetting("syncFullSettlementInvoicesToAccounting", checked.toString())}
               />
             </div>
 

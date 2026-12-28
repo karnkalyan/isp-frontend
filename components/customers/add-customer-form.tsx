@@ -718,8 +718,8 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
         ...(isDw && parsedMetersFromName && parsedMetersFromName > 0 ? { quantity: parsedMetersFromName } : {}),
       }))
 
-      // Fetch Nepurix batches for this selected inventory item
-      if (numericInvId && !isDw) {
+      // Fetch Accounting batches for this selected inventory item (ONT, Router, Drop Wire, etc.)
+      if (numericInvId) {
         setLoadingBatches(true)
         const selectedBranch = customerBranchId
           ? String(customerBranchId)
@@ -729,6 +729,14 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
           .then((res) => {
             const list = Array.isArray(res?.data) ? res.data : []
             setItemBatches(list)
+            if (isDw && list.length === 1 && list[0]?.accountingBatchId) {
+              setSelectedBatchId(String(list[0].accountingBatchId))
+              setFormData((prev) => ({
+                ...prev,
+                accountingBatchId: Number(list[0].accountingBatchId),
+                accountingItemId: list[0].accountingItemId ? String(list[0].accountingItemId) : (prev as any).accountingItemId,
+              }))
+            }
           })
           .catch(() => setItemBatches([]))
           .finally(() => setLoadingBatches(false))
@@ -741,6 +749,16 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
     setSelectedBatchId(pickedId)
     const batch = itemBatches.find((b) => String(b.accountingBatchId) === String(pickedId) || String(b.id) === String(pickedId))
     if (batch) {
+      const isDw = formData.deviceType === "DROPWIRE"
+      if (isDw) {
+        setBatchPonMissing(false)
+        setFormData((prev) => ({
+          ...prev,
+          accountingBatchId: Number(batch.accountingBatchId),
+          accountingItemId: batch.accountingItemId ? String(batch.accountingItemId) : (prev as any).accountingItemId,
+        }))
+        return
+      }
       const hasPon = Boolean(batch.ponSerialNumber && String(batch.ponSerialNumber).trim())
       setBatchPonMissing(!hasPon)
       setFormData((prev) => ({
@@ -810,12 +828,12 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
             <Label>Select Available Stock *</Label>
             <SearchableSelect
               options={inventoryItems.map(i => ({
-                value: i.serialNumber || String(i.id),
+                value: String(i.id),
                 label: i.serialNumber
                   ? `${i.name} (${i.serialNumber})${Number(i.batchCount || 0) > 0 ? ` — ${i.batchCount} batches` : ""}`
                   : `${i.name}${i.itemCode ? ` (${i.itemCode})` : ""}${Number(i.batchCount || 0) > 0 ? ` — ${i.batchCount} batches` : (i.accountingBatchId ? ` — Batch #${i.accountingBatchId}` : "")}`
               }))}
-              value={formData.serialNumber || (formData.inventoryItemId ? String(formData.inventoryItemId) : "")}
+              value={formData.inventoryItemId ? String(formData.inventoryItemId) : ""}
               onValueChange={handleInventorySelect}
               placeholder={loadingInventory ? "Loading inventory..." : "Select from branch stock"}
               disabled={loadingInventory}
@@ -823,11 +841,17 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
             <p className="text-[10px] text-muted-foreground">Showing devices assigned to your user (Global Admin, Support, Inventory &amp; Accounts roles can see all stock).</p>
           </div>
 
-          {formData.deviceType !== "DROPWIRE" && (loadingBatches || itemBatches.length > 0) && (
+          {(loadingBatches || itemBatches.length > 0) && (
             <div className="space-y-2 p-3 bg-emerald-50/60 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800 rounded-lg">
-              <Label>Select Device Batch (MAC / SNO / PON SNO) *</Label>
+              <Label>{formData.deviceType === "DROPWIRE" ? "Select Drop Wire Batch *" : "Select Device Batch (MAC / SNO / PON SNO) *"}</Label>
               <SearchableSelect
                 options={itemBatches.map((b) => {
+                  if (formData.deviceType === "DROPWIRE") {
+                    return {
+                      value: String(b.accountingBatchId),
+                      label: `${b.batchNo || "Batch"} | Stock: ${b.stockQty ?? 1} (#${b.accountingBatchId})`,
+                    }
+                  }
                   const macDisplay = b.formattedMac || (b.batchNo ? formatMacAddress(b.batchNo) : "No MAC")
                   return {
                     value: String(b.accountingBatchId),
@@ -839,7 +863,7 @@ function DeviceDialog({ open, onOpenChange, device, onSave, customerBranchId }: 
                 placeholder={loadingBatches ? "Loading item batches..." : `Select from ${itemBatches.length} available batch unit(s)`}
                 disabled={loadingBatches}
               />
-              {batchPonMissing && (
+              {formData.deviceType !== "DROPWIRE" && batchPonMissing && (
                 <div className="rounded border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                   <strong>PON SNO missing:</strong> Please update PON SNO for this batch in your <strong>Accounting Service</strong> and re-sync{allowLocalDeviceEdit ? " (or enter it below)." : "."}
                 </div>

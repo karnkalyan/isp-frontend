@@ -4,10 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import toast from "react-hot-toast"
 import { DashboardLayout } from "@/components/layout/dashboard-layout"
 import { apiRequest } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
+import { SearchableSelect } from "@/components/ui/searchable-select"
 import {
   Table,
   TableBody,
@@ -37,9 +40,11 @@ import {
 } from "lucide-react"
 
 export default function StockReceivePage() {
+  const { user } = useAuth()
   const [loading, setLoading] = useState(true)
   const [receiving, setReceiving] = useState(false)
   const [rows, setRows] = useState<any[]>([])
+  const [staffUsers, setStaffUsers] = useState<Array<{ id: number; name?: string | null; email?: string | null }>>([])
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("ALL")
   const [periodFilter, setPeriodFilter] = useState("THIS_YEAR")
@@ -48,8 +53,18 @@ export default function StockReceivePage() {
 
   const [selected, setSelected] = useState<any | null>(null)
   const [receiveQtys, setReceiveQtys] = useState<Record<number, number>>({})
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<number>>(new Set())
+  const [receivedById, setReceivedById] = useState<string>("")
   const [receiveRemarks, setReceiveRemarks] = useState("")
   const printRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    apiRequest<any>("/inventory/stock-flow/context", { suppressToast: true })
+      .then((ctx) => {
+        if (Array.isArray(ctx?.users)) setStaffUsers(ctx.users)
+      })
+      .catch(() => {})
+  }, [])
 
   const loadReceives = useCallback(async () => {
     try {
@@ -78,26 +93,47 @@ export default function StockReceivePage() {
   const openDetailsModal = (row: any) => {
     setSelected(row)
     const qtyMap: Record<number, number> = {}
+    const checkedSet = new Set<number>()
     for (const it of row.items || []) {
-      qtyMap[Number(it.id)] = row.status === "Received"
-        ? Number(it.receivedQty ?? it.issueQty ?? 0)
-        : Number(it.issueQty ?? 0)
+      const issued = Number(it.issueQty ?? 0)
+      const already = Number(it.receivedQty ?? 0)
+      const remaining = Math.max(0, issued - already)
+      qtyMap[Number(it.id)] = row.status === "Received" ? already : remaining
+      if (remaining > 0) checkedSet.add(Number(it.id))
     }
     setReceiveQtys(qtyMap)
+    setSelectedItemIds(checkedSet)
+    setReceivedById(row.receivedById ? String(row.receivedById) : (user?.id ? String(user.id) : ""))
     setReceiveRemarks(row.receiveRemarks || "")
   }
 
-  const handleConfirmReceive = async () => {
+  const handleConfirmReceive = async (receiveAllDirect = false) => {
     if (!selected) return
     try {
       setReceiving(true)
-      const itemsPayload = (selected.items || []).map((it: any) => ({
-        id: Number(it.id),
-        receivedQty: Number(receiveQtys[Number(it.id)] ?? it.issueQty ?? 0),
-      }))
+      const receiverObj = staffUsers.find((u) => String(u.id) === String(receivedById))
+      const itemsPayload = (selected.items || []).map((it: any) => {
+        const idNum = Number(it.id)
+        const issued = Number(it.issueQty ?? 0)
+        const already = Number(it.receivedQty ?? 0)
+        const remaining = Math.max(0, issued - already)
+        const isChecked = receiveAllDirect ? remaining > 0 : selectedItemIds.has(idNum)
+        return {
+          id: idNum,
+          selected: isChecked,
+          receivedQty: receiveAllDirect ? remaining : Number(receiveQtys[idNum] ?? remaining),
+        }
+      })
+      if (!itemsPayload.some((x: any) => x.selected && x.receivedQty > 0)) {
+        toast.error("Please check at least one pending item with Receive Qty > 0")
+        setReceiving(false)
+        return
+      }
       const res = await apiRequest<any>(`/inventory/stock-issues/${selected.id}/receive`, {
         method: "POST",
         body: JSON.stringify({
+          receivedById: receivedById ? Number(receivedById) : undefined,
+          receivedByName: receiverObj ? (receiverObj.name || receiverObj.email) : undefined,
           receiveRemarks: receiveRemarks.trim() || undefined,
           items: itemsPayload,
         }),
@@ -172,6 +208,7 @@ export default function StockReceivePage() {
             >
               <option value="ALL">All</option>
               <option value="InTransit">InTransit</option>
+              <option value="Partially Received">Partially Received</option>
               <option value="Received">Received</option>
             </select>
           </div>
@@ -238,6 +275,8 @@ export default function StockReceivePage() {
                       <TableCell>
                         {row.status === "Received" ? (
                           <Badge className="bg-emerald-600 text-white">Received</Badge>
+                        ) : row.status === "Partially Received" ? (
+                          <Badge className="bg-sky-600 text-white">Partially Received</Badge>
                         ) : (
                           <Badge className="bg-amber-500 text-white">{row.status}</Badge>
                         )}
@@ -246,7 +285,7 @@ export default function StockReceivePage() {
                         {row.remarks || "-"}
                       </TableCell>
                       <TableCell className="text-right">
-                        {row.status === "InTransit" ? (
+                        {row.status === "InTransit" || row.status === "Partially Received" ? (
                           <Button
                             size="sm"
                             onClick={() => openDetailsModal(row)}
@@ -302,12 +341,12 @@ export default function StockReceivePage() {
         </div>
 
         <Dialog open={!!selected} onOpenChange={(open) => !open && setSelected(null)}>
-          <DialogContent className="sm:max-w-[820px]">
+          <DialogContent className="sm:max-w-[900px] max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <div className="flex items-center justify-between pr-6">
                 <div>
                   <DialogTitle>{selected?.issueNo}</DialogTitle>
-                  <DialogDescription>Stock receive details</DialogDescription>
+                  <DialogDescription>Select items to approve as received or receive all in one click</DialogDescription>
                 </div>
                 <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
                   <Printer className="h-4 w-4" />
@@ -316,7 +355,11 @@ export default function StockReceivePage() {
               </div>
             </DialogHeader>
 
-            {selected && (
+            {selected && (() => {
+              const isActionable = selected.status === "InTransit" || selected.status === "Partially Received"
+              const pendingItems = (selected.items || []).filter((it: any) => Number(it.issueQty || 0) > Number(it.receivedQty || 0))
+              const allPendingSelected = pendingItems.length > 0 && pendingItems.every((it: any) => selectedItemIds.has(Number(it.id)))
+              return (
               <div className="space-y-4">
                 <div ref={printRef} className="p-4 border rounded-lg bg-white text-slate-900 space-y-5">
                   <div className="center text-center">
@@ -340,6 +383,9 @@ export default function StockReceivePage() {
                       <div><span className="font-semibold">From Branch:</span> {selected.from?.branchName || "-"}</div>
                       <div><span className="font-semibold">Destination Branch:</span> {selected.to?.branchName || "-"}</div>
                       <div><span className="font-semibold">Receive Status:</span> {selected.status}</div>
+                      {selected.handledByName && (
+                        <div><span className="font-semibold">Handled By:</span> {selected.handledByName}</div>
+                      )}
                     </div>
                     <div className="space-y-1 text-right">
                       <div><span className="font-semibold">Date (AD):</span> {selected.dateAd}</div>
@@ -353,42 +399,98 @@ export default function StockReceivePage() {
                   <table className="w-full border-collapse text-xs">
                     <thead>
                       <tr className="bg-slate-50">
+                        {isActionable && (
+                          <th className="border p-2 text-center w-[40px]">
+                            <Checkbox
+                              checked={allPendingSelected}
+                              onCheckedChange={(checked) => {
+                                if (checked) {
+                                  setSelectedItemIds(new Set(pendingItems.map((it: any) => Number(it.id))))
+                                } else {
+                                  setSelectedItemIds(new Set())
+                                }
+                              }}
+                              aria-label="Select all pending items"
+                            />
+                          </th>
+                        )}
                         <th className="border p-2 text-left">SN</th>
                         <th className="border p-2 text-left">ITEM</th>
                         <th className="border p-2 text-left">BATCH</th>
-                        <th className="border p-2 text-right">ISSUED QTY</th>
-                        {selected.status === "InTransit" && <th className="border p-2 text-right">RECEIVE QTY</th>}
+                        <th className="border p-2 text-right">ISSUED</th>
+                        <th className="border p-2 text-right">RECEIVED</th>
+                        {isActionable && <th className="border p-2 text-right">RECEIVE NOW</th>}
                         <th className="border p-2 text-left">UNIT</th>
+                        <th className="border p-2 text-left">STATUS</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {(selected.items || []).map((it: any, idx: number) => (
-                        <tr key={it.id || idx}>
-                          <td className="border p-2">{idx + 1}</td>
-                          <td className="border p-2 text-sky-700 font-medium">{it.itemName}</td>
-                          <td className="border p-2 font-mono">{it.batchInfo || it.itemCode || "-"}</td>
-                          <td className="border p-2 text-right font-semibold">
-                            {selected.status === "Received" ? (it.receivedQty ?? it.issueQty) : it.issueQty}
-                          </td>
-                          {selected.status === "InTransit" && (
-                            <td className="border p-1.5 text-right w-[120px]">
-                              <Input
-                                type="number"
-                                min="0"
-                                value={receiveQtys[Number(it.id)] ?? it.issueQty ?? 0}
-                                onChange={(e) =>
-                                  setReceiveQtys((prev) => ({
-                                    ...prev,
-                                    [Number(it.id)]: Number(e.target.value) || 0,
-                                  }))
-                                }
-                                className="h-8 text-right font-mono bg-white text-slate-900"
+                      {(selected.items || []).map((it: any, idx: number) => {
+                        const idNum = Number(it.id)
+                        const issued = Number(it.issueQty || 0)
+                        const already = Number(it.receivedQty || 0)
+                        const remaining = Math.max(0, issued - already)
+                        const itemDone = remaining <= 0
+                        const isChecked = selectedItemIds.has(idNum)
+                        return (
+                        <tr key={it.id || idx} className={itemDone ? "bg-emerald-50/40" : ""}>
+                          {isActionable && (
+                            <td className="border p-2 text-center">
+                              <Checkbox
+                                checked={itemDone ? true : isChecked}
+                                disabled={itemDone}
+                                onCheckedChange={(checked) => {
+                                  setSelectedItemIds((prev) => {
+                                    const next = new Set(prev)
+                                    if (checked) next.add(idNum)
+                                    else next.delete(idNum)
+                                    return next
+                                  })
+                                }}
+                                aria-label={`Select ${it.itemName}`}
                               />
                             </td>
                           )}
+                          <td className="border p-2">{idx + 1}</td>
+                          <td className="border p-2 text-sky-700 font-medium">{it.itemName}</td>
+                          <td className="border p-2 font-mono">{it.batchInfo || it.itemCode || "-"}</td>
+                          <td className="border p-2 text-right font-semibold">{issued}</td>
+                          <td className="border p-2 text-right font-mono">{already}</td>
+                          {isActionable && (
+                            <td className="border p-1.5 text-right w-[110px]">
+                              {itemDone ? (
+                                <span className="text-emerald-700 font-semibold text-[11px]">Done</span>
+                              ) : (
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  max={remaining}
+                                  disabled={!isChecked}
+                                  value={receiveQtys[idNum] ?? remaining}
+                                  onChange={(e) =>
+                                    setReceiveQtys((prev) => ({
+                                      ...prev,
+                                      [idNum]: Math.min(remaining, Math.max(0, Number(e.target.value) || 0)),
+                                    }))
+                                  }
+                                  className="h-8 text-right font-mono bg-white text-slate-900"
+                                />
+                              )}
+                            </td>
+                          )}
                           <td className="border p-2">{it.unitSymbol || it.unit || "Pcs"}</td>
+                          <td className="border p-2">
+                            {itemDone ? (
+                              <Badge className="bg-emerald-600 text-white text-[10px]">Received</Badge>
+                            ) : already > 0 ? (
+                              <Badge className="bg-sky-600 text-white text-[10px]">Partial</Badge>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px]">Pending</Badge>
+                            )}
+                          </td>
                         </tr>
-                      ))}
+                        )
+                      })}
                     </tbody>
                   </table>
 
@@ -397,29 +499,57 @@ export default function StockReceivePage() {
                   </div>
                 </div>
 
-                {selected.status === "InTransit" && (
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold">Receive Note (Optional)</label>
-                    <Textarea
-                      rows={2}
-                      value={receiveRemarks}
-                      onChange={(e) => setReceiveRemarks(e.target.value)}
-                      placeholder="Condition / verification note..."
-                    />
+                {isActionable && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold">Received By (User)</label>
+                      <SearchableSelect
+                        options={staffUsers.map((u) => ({
+                          value: String(u.id),
+                          label: u.name || u.email || `User #${u.id}`,
+                          description: u.email || "",
+                        }))}
+                        value={receivedById}
+                        onValueChange={(val) => setReceivedById(String(val || ""))}
+                        placeholder="Select receiver user..."
+                        searchPlaceholder="Search user..."
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold">Receive Note (Optional)</label>
+                      <Textarea
+                        rows={2}
+                        value={receiveRemarks}
+                        onChange={(e) => setReceiveRemarks(e.target.value)}
+                        placeholder="Condition / verification note..."
+                      />
+                    </div>
                   </div>
                 )}
               </div>
-            )}
+              )
+            })()}
 
-            <DialogFooter>
+            <DialogFooter className="flex-wrap gap-2">
               <Button variant="outline" onClick={() => setSelected(null)}>
                 Close
               </Button>
-              {selected?.status === "InTransit" && (
-                <Button onClick={handleConfirmReceive} disabled={receiving} className="gap-1.5">
-                  {receiving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Confirm Receive Stock
-                </Button>
+              {(selected?.status === "InTransit" || selected?.status === "Partially Received") && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() => handleConfirmReceive(false)}
+                    disabled={receiving || selectedItemIds.size === 0}
+                    className="gap-1.5 border-sky-400 text-sky-700 hover:bg-sky-50"
+                  >
+                    {receiving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Approve Selected ({selectedItemIds.size})
+                  </Button>
+                  <Button onClick={() => handleConfirmReceive(true)} disabled={receiving} className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white">
+                    {receiving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Receive All Remaining
+                  </Button>
+                </>
               )}
             </DialogFooter>
           </DialogContent>
