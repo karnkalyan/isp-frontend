@@ -21,6 +21,7 @@ import { NavbarLicenseBadge } from "@/components/layout/navbar-license-badge";
 import { NepalPayQrModal, useNepalPayStatus } from "@/components/payments/nepalpay-qr-modal";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBranch } from "@/contexts/BranchContext";
+import { useThemeTemplate } from "@/contexts/ThemeTemplateContext";
 import { apiRequest } from "@/lib/api";
 import { getDefaultVoipProvider } from "@/lib/voip";
 import { useWebSocket } from "@/contexts/WebSocketContext";
@@ -39,6 +40,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   const [walletQrOpen, setWalletQrOpen] = useState(false);
   const { user } = useAuth();
   const { branches } = useBranch();
+  const { template, templateId } = useThemeTemplate();
+  const isDefaultTemplate = templateId === "simul-oss-bss";
   const nepalPayStatus = useNepalPayStatus(user?.branchId ?? null);
   const [activeCallsCount, setActiveCallsCount] = useState(0);
   const [voipConfigured, setVoipConfigured] = useState(false);
@@ -245,8 +248,8 @@ export function Navbar({ onMenuClick }: NavbarProps) {
   return (
     <>
       <header
-        className="sticky top-0 z-40 w-full glass-navbar"
-        style={headerStyle}
+        className="app-navbar sticky top-0 z-40 w-full glass-navbar"
+        style={isDefaultTemplate ? headerStyle : undefined}
         suppressHydrationWarning
       >
         <div className="flex h-14 items-center px-2.5 sm:px-4 gap-1.5">
@@ -262,7 +265,7 @@ export function Navbar({ onMenuClick }: NavbarProps) {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors duration-200" />
               <Input
                 type="search"
-                placeholder="Search customers, invoices, devices..."
+                placeholder={template.searchPlaceholder || "Search customers, invoices, devices..."}
                 className="w-full h-9 rounded-full pl-10 pr-12 focus-visible:ring-primary/50 border-border/50 bg-background/30 backdrop-blur-sm transition-all duration-200 group-hover:bg-background/50 group-hover:border-primary/30"
                 onClick={() => setSearchModalOpen(true)}
                 value={searchQuery}

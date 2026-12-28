@@ -2,7 +2,9 @@
 import type React from "react";
 import type { Metadata } from "next";
 import "@/app/globals.css";
+import "@/app/ui-theme-templates.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeTemplateProvider } from "@/contexts/ThemeTemplateContext";
 import { Toaster } from "react-hot-toast";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
 import { BranchProvider } from "@/contexts/BranchContext";
@@ -40,26 +42,33 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   }
 
                   var root = document.documentElement;
+                  var uiTpl = localStorage.getItem('ui-theme-template') || 'simul-oss-bss';
+                  root.dataset.uiTemplate = uiTpl;
+                  var isDefaultTpl = uiTpl === 'simul-oss-bss';
                   if (theme === 'dark') {
                     root.classList.add('dark');
                     root.style.colorScheme = 'dark';
-                    root.style.setProperty('--theme-bg', '#0b1120');
-                    root.style.setProperty('--theme-text', '#f9fafb');
-                    root.style.setProperty('--theme-card', '#1e293b');
-                    root.style.setProperty('--theme-card-foreground', '#f9fafb');
-                    root.style.setProperty('--theme-border', '#334155');
-                    root.style.setProperty('--theme-muted', '#334155');
-                    root.style.setProperty('--theme-muted-foreground', '#94a3b8');
+                    if (isDefaultTpl) {
+                      root.style.setProperty('--theme-bg', '#0b1120');
+                      root.style.setProperty('--theme-text', '#f9fafb');
+                      root.style.setProperty('--theme-card', '#1e293b');
+                      root.style.setProperty('--theme-card-foreground', '#f9fafb');
+                      root.style.setProperty('--theme-border', '#334155');
+                      root.style.setProperty('--theme-muted', '#334155');
+                      root.style.setProperty('--theme-muted-foreground', '#94a3b8');
+                    }
                   } else {
                     root.classList.remove('dark');
                     root.style.colorScheme = 'light';
-                    root.style.setProperty('--theme-bg', '#f9fafb');
-                    root.style.setProperty('--theme-text', '#111827');
-                    root.style.setProperty('--theme-card', '#ffffff');
-                    root.style.setProperty('--theme-card-foreground', '#111827');
-                    root.style.setProperty('--theme-border', '#e2e8f0');
-                    root.style.setProperty('--theme-muted', '#f1f5f9');
-                    root.style.setProperty('--theme-muted-foreground', '#64748b');
+                    if (isDefaultTpl) {
+                      root.style.setProperty('--theme-bg', '#f9fafb');
+                      root.style.setProperty('--theme-text', '#111827');
+                      root.style.setProperty('--theme-card', '#ffffff');
+                      root.style.setProperty('--theme-card-foreground', '#111827');
+                      root.style.setProperty('--theme-border', '#e2e8f0');
+                      root.style.setProperty('--theme-muted', '#f1f5f9');
+                      root.style.setProperty('--theme-muted-foreground', '#64748b');
+                    }
                   }
                 } catch (e) {
                   console.error('Theme detection failed:', e);
@@ -82,6 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           enableSystem
           disableTransitionOnChange
         >
+          <ThemeTemplateProvider>
           <AuthProvider>
             <PlatformCustomizationProvider>
             <WebSocketProvider>
@@ -114,6 +124,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </WebSocketProvider>
             </PlatformCustomizationProvider>
           </AuthProvider>
+          </ThemeTemplateProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -39,6 +39,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { apiRequest, buildApiAssetUrl } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
 import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
+import { useThemeTemplate } from "@/contexts/ThemeTemplateContext"
 
 interface SidebarProps {
   open: boolean
@@ -497,6 +498,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
   const [sidebarBranding, setSidebarBranding] = useState<SidebarBranding>({})
   const { user, hasPermission, isPlatformSuperAdmin } = useAuth()
   const { customization, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel } = usePlatformCustomization()
+  const { template, templateId } = useThemeTemplate()
+  const isDefaultTemplate = templateId === "simul-oss-bss"
 
   const filteredMenuCategories = useMemo(() => {
     if (!user) return []
@@ -557,7 +560,10 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
         if (!isPlatformSuperAdmin && isMenuHidden(item.title)) return null
         if (!isPlatformSuperAdmin && item.href && isSubmenuHidden(item.href)) return null
 
-        const resolvedTitle = getMenuLabel(item.title)
+        const customMenuLabel = getMenuLabel(item.title)
+        const resolvedTitle = customMenuLabel !== item.title
+          ? customMenuLabel
+          : (template.menuLabels[item.title] || item.title)
         if (item.submenu) {
           const filteredSubmenu = item.submenu
             .filter(sub => {
@@ -568,10 +574,15 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
               if (!isPlatformSuperAdmin && isSubmenuHidden(sub.href)) return false;
               return canAccess(sub.permission)
             })
-            .map(sub => ({
-              ...sub,
-              title: getSubmenuLabel(sub.href, sub.title),
-            }))
+            .map(sub => {
+              const customSubLabel = getSubmenuLabel(sub.href, sub.title)
+              return {
+                ...sub,
+                title: customSubLabel !== sub.title
+                  ? customSubLabel
+                  : (template.submenuLabels[sub.href] || sub.title),
+              }
+            })
           if (filteredSubmenu.length === 0) return null
 
           return { ...item, title: resolvedTitle, submenu: filteredSubmenu }
@@ -585,8 +596,25 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
       }).filter((item): item is MenuItem => item !== null)
     })).filter(category => category.items.length > 0)
 
+    // Reorder categories and relabel category headers according to active UI theme template
+    const orderedCategories =
+      template.categoryOrder.length > 0
+        ? [...baseFiltered].sort((a, b) => {
+            const idxA = template.categoryOrder.indexOf(a.category)
+            const idxB = template.categoryOrder.indexOf(b.category)
+            const rankA = idxA === -1 ? 999 : idxA
+            const rankB = idxB === -1 ? 999 : idxB
+            return rankA - rankB
+          })
+        : baseFiltered
+
+    const labeledCategories = orderedCategories.map((cat) => ({
+      ...cat,
+      category: template.categoryLabels[cat.category] || cat.category,
+    }))
+
     if (isPlatformSuperAdmin) {
-      baseFiltered.push({
+      labeledCategories.push({
         category: "Software Team",
         items: [
           {
@@ -617,8 +645,8 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
         ],
       })
     }
-    return baseFiltered
-  }, [user, hasPermission, isPlatformSuperAdmin, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel])
+    return labeledCategories
+  }, [user, hasPermission, isPlatformSuperAdmin, isMenuHidden, isSubmenuHidden, getMenuLabel, getSubmenuLabel, template])
 
   // Check for dark mode
   useEffect(() => {
@@ -809,29 +837,37 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
       <div
         ref={sidebarRef}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col transition-transform duration-300 ease-in-out",
+          "app-sidebar fixed inset-y-0 left-0 z-50 flex w-64 flex-col transition-transform duration-300 ease-in-out",
           open ? "translate-x-0" : "-translate-x-full",
           "md:relative md:z-0 md:translate-x-0",
           !open && window.innerWidth >= 768 ? "md:w-16" : "md:w-64",
         )}
-        style={{
-          background: isDarkMode ? "rgba(17, 25, 40, 0.95)" : "rgba(255, 255, 255, 0.95)",
-          backdropFilter: "blur(16px)",
-          WebkitBackdropFilter: "blur(16px)",
-          borderRight: isDarkMode ? "1px solid rgba(255, 255, 255, 0.05)" : "1px solid rgba(255, 255, 255, 0.2)",
-          boxShadow: isDarkMode ? "4px 0 30px rgba(0, 0, 0, 0.1)" : "4px 0 30px rgba(0, 0, 0, 0.05)",
-        }}
+        style={
+          isDefaultTemplate
+            ? {
+                background: isDarkMode ? "rgba(17, 25, 40, 0.95)" : "rgba(255, 255, 255, 0.95)",
+                backdropFilter: "blur(16px)",
+                WebkitBackdropFilter: "blur(16px)",
+                borderRight: isDarkMode ? "1px solid rgba(255, 255, 255, 0.05)" : "1px solid rgba(255, 255, 255, 0.2)",
+                boxShadow: isDarkMode ? "4px 0 30px rgba(0, 0, 0, 0.1)" : "4px 0 30px rgba(0, 0, 0, 0.05)",
+              }
+            : undefined
+        }
       >
         <div className={cn("h-full flex flex-col", !open && "md:items-center")}>
           {/* Sidebar header */}
           <div
             className={cn(
-              "flex h-14 items-center border-b border-border/40 px-4",
+              "app-sidebar-header flex h-14 items-center border-b border-border/40 px-4",
               open ? "justify-start" : "md:justify-center",
             )}
-            style={{
-              borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.05)" : "1px solid rgba(255, 255, 255, 0.3)",
-            }}
+            style={
+              isDefaultTemplate
+                ? {
+                    borderBottom: isDarkMode ? "1px solid rgba(255, 255, 255, 0.05)" : "1px solid rgba(255, 255, 255, 0.3)",
+                  }
+                : undefined
+            }
           >
             {activeLogoUrl ? (
               <img
@@ -869,7 +905,7 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
                     {/* Category header - only show when sidebar is open */}
                     {open && (
                       <div className="px-3 mb-1">
-                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        <h3 className="app-sidebar-category text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                           {category.category}
                         </h3>
                       </div>
@@ -930,7 +966,7 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
                                   className={cn(
                                     "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-medium transition-colors",
                                     isActive
-                                      ? "bg-primary/10 text-primary"
+                                      ? "bg-primary/10 text-primary app-sidebar-item-active"
                                       : "text-adaptive hover:bg-muted hover:text-foreground",
                                     highlightStyle,
                                   )}
@@ -1047,13 +1083,17 @@ export function Sidebar({ open, setOpen }: SidebarProps) {
 
           {/* Sidebar footer */}
           <div
-            className={cn("border-t border-border/40 p-4", !open && "md:hidden", "hidden md:block")}
-            style={{
-              borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.05)" : "1px solid rgba(255, 255, 255, 0.3)",
-            }}
+            className={cn("app-sidebar-footer border-t border-border/40 p-4", !open && "md:hidden", "hidden md:block")}
+            style={
+              isDefaultTemplate
+                ? {
+                    borderTop: isDarkMode ? "1px solid rgba(255, 255, 255, 0.05)" : "1px solid rgba(255, 255, 255, 0.3)",
+                  }
+                : undefined
+            }
           >
-            <p className="text-xs text-muted-foreground">Simul ISP Admin v1.0</p>
-            <p className="text-xs text-muted-foreground mt-1">Press Ctrl+B to toggle sidebar</p>
+            <p className="text-xs opacity-80">{isDefaultTemplate ? "Simul ISP Admin v1.0" : `${template.footerBrandLabel} • v1.0`}</p>
+            <p className="text-xs opacity-60 mt-1">Press Ctrl+B to toggle sidebar</p>
           </div>
         </div>
       </div>

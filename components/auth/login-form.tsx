@@ -13,6 +13,7 @@ import { CardContainer } from "@/components/ui/card-container"
 import { Checkbox } from "@/components/ui/checkbox"
 import { useTheme } from "next-themes"
 import { useAuth } from "@/contexts/AuthContext"
+import { useThemeTemplate } from "@/contexts/ThemeTemplateContext"
 import { apiRequest } from "@/lib/api"
 import { resolveDefaultLandingPath } from "@/lib/default-route"
 
@@ -156,6 +157,8 @@ export function LoginForm() {
   }, []);
   const { resolvedTheme } = useTheme()
   const isDarkMode = resolvedTheme === "dark"
+  const { template, templateId } = useThemeTemplate()
+  const isDefaultTemplate = templateId === "simul-oss-bss"
 
   const googleButtonRef = useRef<HTMLDivElement>(null)
   const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID
@@ -314,15 +317,26 @@ export function LoginForm() {
   }
 
   return (
-    <div className="relative w-[450px]">
-      <div className="absolute -left-4 -top-4 w-32 h-32 bg-gradient-to-br from-primary to-primary-foreground rounded-full opacity-20 blur-xl"></div>
-      <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-gradient-to-tl from-primary to-primary-foreground rounded-full opacity-20 blur-xl"></div>
+    <div className={isDefaultTemplate ? "relative w-[450px]" : "relative w-full max-w-[450px]"}>
+      {isDefaultTemplate && (
+        <>
+          <div className="absolute -left-4 -top-4 w-32 h-32 bg-gradient-to-br from-primary to-primary-foreground rounded-full opacity-20 blur-xl"></div>
+          <div className="absolute -right-4 -bottom-4 w-32 h-32 bg-gradient-to-tl from-primary to-primary-foreground rounded-full opacity-20 blur-xl"></div>
+        </>
+      )}
 
       <CardContainer
-        title="Sign In"
-        gradientColor="#10b981"
+        title={templateId === "skote" ? undefined : template.loginTitle}
+        description={!isDefaultTemplate && templateId !== "skote" ? template.loginSubtitle : undefined}
+        gradientColor={template.preview.primary || "#10b981"}
         forceDarkMode={isDarkMode}
-        className="rounded-xl shadow-lg backdrop-blur-sm bg-white/80 dark:bg-black/40 border border-white/10 z-10 relative px-8 py-6"
+        className={
+          isDefaultTemplate
+            ? "rounded-xl shadow-lg backdrop-blur-sm bg-white/80 dark:bg-black/40 border border-white/10 z-10 relative px-8 py-6"
+            : templateId === "skote"
+              ? "border-0 shadow-none bg-transparent z-10 relative px-4 py-4"
+              : "z-10 relative px-6 py-5"
+        }
       >
         {error && (
           <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg flex items-center gap-2 text-red-500">
@@ -333,16 +347,16 @@ export function LoginForm() {
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
-            <Label htmlFor="email" className="font-normal">Email, username, or phone</Label>
+            <Label htmlFor="email" className="font-normal">{template.loginEmailLabel}</Label>
             <div className="relative">
-              <Input id="email" name="email" type="text" autoCapitalize="none" placeholder="Email, username, or phone" required value={formData.email} onChange={handleChange} className="bg-card/60 border-border/50 pl-10 rounded-lg" disabled={isLoading} />
+              <Input id="email" name="email" type="text" autoCapitalize="none" placeholder={template.loginEmailLabel} required value={formData.email} onChange={handleChange} className="bg-card/60 border-border/50 pl-10 rounded-lg" disabled={isLoading} />
               <UserRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             </div>
           </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label htmlFor="password" className="font-normal">Password</Label>
+              <Label htmlFor="password" className="font-normal">{template.loginPasswordLabel}</Label>
               <Button variant="link" type="button" className="p-0 h-auto text-xs text-primary" onClick={() => router.push("/forgot-password")}>Forgot password?</Button>
             </div>
             <div className="relative">
@@ -358,8 +372,16 @@ export function LoginForm() {
             <Label htmlFor="remember" className="text-sm font-medium cursor-pointer">Remember me for 30 days</Label>
           </div>
 
-          <Button type="submit" className="w-full rounded-lg bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white" disabled={isLoading}>
-            {isLoading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...</>) : ("Sign in")}
+          <Button
+            type="submit"
+            className={
+              isDefaultTemplate
+                ? "w-full rounded-lg bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white"
+                : "w-full bg-primary text-primary-foreground hover:bg-primary/90"
+            }
+            disabled={isLoading}
+          >
+            {isLoading ? (<><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...</>) : (template.loginSubmitLabel)}
           </Button>
 
 

@@ -1,0 +1,1094 @@
+/* ============================================================================
+   SIMUL OSS BSS — MULTI-TEMPLATE COMPLETE UI ARCHITECTURE SYSTEM
+   8 Distinct Design Systems:
+     1. simul-oss-bss (Default — leaves base globals.css untouched)
+     2. skote         (Dark #2a3042 Navy Sidebar, #f8f8fb Canvas, #556ee6 Cobalt)
+     3. oneui         (Slate #1f2937 Sidebar, #ebeef2 Canvas, #0665d0 Blue, 4px)
+     4. isomorphic    (Pure White Sidebar/Canvas, Monochrome #111111, Hairline)
+     5. materialize   (Material Design 3 #666cff Indigo, Elevated Cards, Pill Nav)
+     6. velzon        (Royal Navy #405189 Sidebar, #f3f3f9 Canvas, #0ab39c Teal)
+     7. vuexy         (Floating White Sidebar, #7367f0 Gradient Glow Nav, Soft SaaS)
+     8. metronic      (Tailwind Pro Demo 1 #fefefe, #1b84ff Electric Blue, Crisp)
+   ============================================================================ */
+
+/* Shared typography imports for authentic template typography */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lexend+Deca:wght@500;600;700&family=Poppins:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap');
+
+/* Hide default emerald radial glow for non-default templates so each template owns its canvas */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .page-background {
+  background-image: none !important;
+  background-color: var(--theme-bg) !important;
+}
+
+/* Remove decorative neon radial corners inside CardContainer on crisp templates */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .card-container-glow {
+  display: none !important;
+}
+
+/* Base structured table styling for all non-default templates */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+/* ============================================================================
+   TEMPLATE 1: SKOTE (https://skote-v-light.react.themesbrand.com/dashboard)
+   ============================================================================ */
+html[data-ui-template="skote"] {
+  --background: 240 25% 98%;
+  --foreground: 210 11% 31%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 11% 31%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 210 11% 31%;
+  --primary: 229 74% 62%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 218 33% 95%;
+  --secondary-foreground: 210 11% 31%;
+  --muted: 220 27% 95%;
+  --muted-foreground: 230 11% 50%;
+  --accent: 220 27% 94%;
+  --accent-foreground: 229 74% 55%;
+  --destructive: 0 85% 69%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 23% 92%;
+  --input: 210 14% 83%;
+  --ring: 229 74% 62%;
+  --radius: 0.375rem;
+  --primary-rgb: 85, 110, 230;
+  --theme-bg: #f8f8fb;
+  --theme-text: #495057;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #495057;
+  --theme-border: #eff2f7;
+  --theme-muted: #eff2f7;
+  --theme-muted-foreground: #74788d;
+}
+
+html.dark[data-ui-template="skote"] {
+  --background: 225 23% 17%;
+  --foreground: 210 17% 92%;
+  --card: 225 22% 21%;
+  --card-foreground: 210 17% 92%;
+  --popover: 225 22% 21%;
+  --popover-foreground: 210 17% 92%;
+  --primary: 229 74% 64%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 225 22% 25%;
+  --secondary-foreground: 210 17% 92%;
+  --muted: 225 22% 25%;
+  --muted-foreground: 225 25% 73%;
+  --accent: 225 22% 27%;
+  --accent-foreground: 0 0% 100%;
+  --border: 225 20% 28%;
+  --input: 225 20% 28%;
+  --ring: 229 74% 64%;
+  --theme-bg: #222736;
+  --theme-text: #e9ecef;
+  --theme-card: #2a3042;
+  --theme-card-foreground: #e9ecef;
+  --theme-border: #32394e;
+  --theme-muted: #32394e;
+  --theme-muted-foreground: #a6b0cf;
+}
+
+html[data-ui-template="skote"] body {
+  font-family: "Poppins", "Inter", sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="skote"] .app-sidebar {
+  background: #2a3042 !important;
+  color: #a6b0cf !important;
+  border-right: 1px solid #32394e !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.12) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="skote"] .app-sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #ffffff !important;
+}
+html[data-ui-template="skote"] .app-sidebar-header span,
+html[data-ui-template="skote"] .app-sidebar-header button {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-ui-template="skote"] .app-sidebar-category {
+  color: #6a7187 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.08em !important;
+}
+html[data-ui-template="skote"] .app-sidebar a,
+html[data-ui-template="skote"] .app-sidebar nav button {
+  color: #a6b0cf !important;
+  border-radius: 4px !important;
+}
+html[data-ui-template="skote"] .app-sidebar a:hover,
+html[data-ui-template="skote"] .app-sidebar nav button:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #ffffff !important;
+}
+html[data-ui-template="skote"] .app-sidebar [aria-current="page"],
+html[data-ui-template="skote"] .app-sidebar .app-sidebar-item-active {
+  background: rgba(85, 110, 230, 0.22) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+}
+html[data-ui-template="skote"] .app-sidebar .sidebar-icon {
+  color: #a6b0cf !important;
+  background: transparent !important;
+}
+html[data-ui-template="skote"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="skote"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: #ffffff !important;
+}
+html[data-ui-template="skote"] .app-sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #79829c !important;
+}
+html[data-ui-template="skote"] .app-navbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #eff2f7 !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.03) !important;
+  backdrop-filter: none !important;
+}
+html.dark[data-ui-template="skote"] .app-navbar {
+  background: #262b3c !important;
+  border-bottom: 1px solid #32394e !important;
+}
+html[data-ui-template="skote"] [data-ui="card"],
+html[data-ui-template="skote"] .card-container,
+html[data-ui-template="skote"] .glass-card {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.375rem !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.04) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="skote"] [data-ui="input"],
+html[data-ui-template="skote"] textarea,
+html[data-ui-template="skote"] select,
+html[data-ui-template="skote"] [role="combobox"] {
+  border-radius: 0.25rem !important;
+  border-color: hsl(var(--input)) !important;
+  background-color: var(--theme-card) !important;
+  font-size: 0.875rem !important;
+}
+html[data-ui-template="skote"] [data-ui="button"] {
+  border-radius: 0.25rem !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="skote"] [data-ui="tabs-list"],
+html[data-ui-template="skote"] [role="tablist"] {
+  background: transparent !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  gap: 0.25rem;
+}
+html[data-ui-template="skote"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="skote"] [role="tab"][data-state="active"] {
+  background: transparent !important;
+  color: #556ee6 !important;
+  border-bottom: 2px solid #556ee6 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-ui-template="skote"] main thead th {
+  background: var(--theme-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="skote"] [data-ui="badge"] {
+  border-radius: 0.25rem !important;
+}
+
+/* ============================================================================
+   TEMPLATE 2: ONEUI (https://demo.pixelcave.com/oneui/be_pages_dashboard.html)
+   ============================================================================ */
+html[data-ui-template="oneui"] {
+  --background: 214 20% 94%;
+  --foreground: 215 28% 17%;
+  --card: 0 0% 100%;
+  --card-foreground: 215 28% 17%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 215 28% 17%;
+  --primary: 212 94% 42%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 215 22% 91%;
+  --secondary-foreground: 215 28% 17%;
+  --muted: 216 20% 96%;
+  --muted-foreground: 215 16% 47%;
+  --accent: 214 32% 92%;
+  --accent-foreground: 212 94% 38%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 216 20% 88%;
+  --input: 216 19% 82%;
+  --ring: 212 94% 42%;
+  --radius: 0.25rem;
+  --primary-rgb: 6, 101, 208;
+  --theme-bg: #ebeef2;
+  --theme-text: #1f2937;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #1f2937;
+  --theme-border: #dfe3ea;
+  --theme-muted: #f6f7f9;
+  --theme-muted-foreground: #64748b;
+}
+
+html.dark[data-ui-template="oneui"] {
+  --background: 218 27% 13%;
+  --foreground: 214 32% 91%;
+  --card: 218 27% 17%;
+  --card-foreground: 214 32% 91%;
+  --popover: 218 27% 17%;
+  --popover-foreground: 214 32% 91%;
+  --primary: 217 91% 60%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 218 25% 22%;
+  --secondary-foreground: 214 32% 91%;
+  --muted: 218 25% 21%;
+  --muted-foreground: 215 20% 65%;
+  --accent: 218 25% 24%;
+  --accent-foreground: 217 91% 72%;
+  --border: 218 24% 26%;
+  --input: 218 24% 26%;
+  --ring: 217 91% 60%;
+  --theme-bg: #181e29;
+  --theme-text: #e2e8f0;
+  --theme-card: #202837;
+  --theme-card-foreground: #e2e8f0;
+  --theme-border: #2f3a4f;
+  --theme-muted: #283244;
+  --theme-muted-foreground: #94a3b8;
+}
+
+html[data-ui-template="oneui"] body {
+  font-family: "Inter", system-ui, sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="oneui"] .app-sidebar {
+  background: #1f2937 !important;
+  color: #cbd5e1 !important;
+  border-right: 1px solid #2b3749 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="oneui"] .app-sidebar-header {
+  background: #1b2431 !important;
+  border-bottom: 1px solid #2b3749 !important;
+  color: #ffffff !important;
+}
+html[data-ui-template="oneui"] .app-sidebar-header span,
+html[data-ui-template="oneui"] .app-sidebar-header button {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-ui-template="oneui"] .app-sidebar-category {
+  color: #6b7280 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em !important;
+}
+html[data-ui-template="oneui"] .app-sidebar a,
+html[data-ui-template="oneui"] .app-sidebar nav button {
+  color: #cbd5e1 !important;
+  border-radius: 3px !important;
+}
+html[data-ui-template="oneui"] .app-sidebar a:hover,
+html[data-ui-template="oneui"] .app-sidebar nav button:hover {
+  background: #273242 !important;
+  color: #ffffff !important;
+}
+html[data-ui-template="oneui"] .app-sidebar [aria-current="page"],
+html[data-ui-template="oneui"] .app-sidebar .app-sidebar-item-active {
+  background: #273242 !important;
+  color: #ffffff !important;
+  border-left: 3px solid #0665d0 !important;
+  font-weight: 600 !important;
+}
+html[data-ui-template="oneui"] .app-sidebar .sidebar-icon {
+  color: #94a3b8 !important;
+  background: transparent !important;
+}
+html[data-ui-template="oneui"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="oneui"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: #60a5fa !important;
+}
+html[data-ui-template="oneui"] .app-sidebar-footer {
+  border-top: 1px solid #2b3749 !important;
+  color: #94a3b8 !important;
+}
+html[data-ui-template="oneui"] .app-navbar {
+  background: var(--theme-card) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="oneui"] [data-ui="card"],
+html[data-ui-template="oneui"] .card-container,
+html[data-ui-template="oneui"] .glass-card {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.25rem !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="oneui"] [data-ui="input"],
+html[data-ui-template="oneui"] textarea,
+html[data-ui-template="oneui"] select,
+html[data-ui-template="oneui"] [role="combobox"] {
+  border-radius: 0.25rem !important;
+  border-width: 1px !important;
+  background: var(--theme-muted) !important;
+}
+html[data-ui-template="oneui"] [data-ui="input"]:focus,
+html[data-ui-template="oneui"] textarea:focus {
+  background: var(--theme-card) !important;
+  border-color: #0665d0 !important;
+}
+html[data-ui-template="oneui"] [data-ui="button"] {
+  border-radius: 0.25rem !important;
+  font-weight: 600 !important;
+}
+html[data-ui-template="oneui"] [data-ui="tabs-list"],
+html[data-ui-template="oneui"] [role="tablist"] {
+  background: var(--theme-muted) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.25rem !important;
+}
+html[data-ui-template="oneui"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="oneui"] [role="tab"][data-state="active"] {
+  background: #0665d0 !important;
+  color: #ffffff !important;
+  border-radius: 0.2rem !important;
+}
+html[data-ui-template="oneui"] main thead th {
+  background: var(--theme-muted) !important;
+  text-transform: uppercase !important;
+  font-size: 11px !important;
+  letter-spacing: 0.05em !important;
+  border-bottom: 2px solid var(--theme-border) !important;
+}
+html[data-ui-template="oneui"] [data-ui="badge"] {
+  border-radius: 0.2rem !important;
+}
+
+/* ============================================================================
+   TEMPLATE 3: ISOMORPHIC (https://isomorphic-furyroad.vercel.app/)
+   ============================================================================ */
+html[data-ui-template="isomorphic"] {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 7%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 7%;
+  --primary: 0 0% 7%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 95%;
+  --secondary-foreground: 0 0% 7%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 0 0% 40%;
+  --accent: 0 0% 94%;
+  --accent-foreground: 0 0% 7%;
+  --destructive: 0 72% 51%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 89%;
+  --input: 0 0% 83%;
+  --ring: 0 0% 7%;
+  --radius: 0.625rem;
+  --primary-rgb: 17, 17, 17;
+  --theme-bg: #ffffff;
+  --theme-text: #111111;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #111111;
+  --theme-border: #e3e3e3;
+  --theme-muted: #f5f5f5;
+  --theme-muted-foreground: #666666;
+}
+
+html.dark[data-ui-template="isomorphic"] {
+  --background: 220 20% 4%;
+  --foreground: 0 0% 96%;
+  --card: 0 0% 7%;
+  --card-foreground: 0 0% 96%;
+  --popover: 0 0% 7%;
+  --popover-foreground: 0 0% 96%;
+  --primary: 0 0% 96%;
+  --primary-foreground: 0 0% 7%;
+  --secondary: 0 0% 13%;
+  --secondary-foreground: 0 0% 96%;
+  --muted: 0 0% 12%;
+  --muted-foreground: 0 0% 64%;
+  --accent: 0 0% 15%;
+  --accent-foreground: 0 0% 96%;
+  --border: 0 0% 16%;
+  --input: 0 0% 20%;
+  --ring: 0 0% 96%;
+  --theme-bg: #08090c;
+  --theme-text: #f5f5f5;
+  --theme-card: #111111;
+  --theme-card-foreground: #f5f5f5;
+  --theme-border: #262626;
+  --theme-muted: #1a1a1a;
+  --theme-muted-foreground: #a3a3a3;
+}
+
+html[data-ui-template="isomorphic"] body {
+  font-family: "Inter", sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="isomorphic"] h1,
+html[data-ui-template="isomorphic"] h2,
+html[data-ui-template="isomorphic"] h3 {
+  font-family: "Lexend Deca", "Inter", sans-serif !important;
+  letter-spacing: -0.02em !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar {
+  background: var(--theme-card) !important;
+  border-right: 1px solid var(--theme-border) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar-header {
+  border-bottom: 1px solid var(--theme-border) !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar-category {
+  color: var(--theme-muted-foreground) !important;
+  font-size: 11px !important;
+  letter-spacing: 0.09em !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar a,
+html[data-ui-template="isomorphic"] .app-sidebar nav button {
+  border-radius: 0.5rem !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar [aria-current="page"],
+html[data-ui-template="isomorphic"] .app-sidebar .app-sidebar-item-active {
+  background: var(--theme-muted) !important;
+  color: var(--theme-text) !important;
+  font-weight: 600 !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar .sidebar-icon {
+  color: var(--theme-muted-foreground) !important;
+  background: transparent !important;
+}
+html[data-ui-template="isomorphic"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="isomorphic"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="isomorphic"] .app-navbar {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  box-shadow: none !important;
+}
+html.dark[data-ui-template="isomorphic"] .app-navbar {
+  background: rgba(8, 9, 12, 0.92) !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="card"],
+html[data-ui-template="isomorphic"] .card-container,
+html[data-ui-template="isomorphic"] .glass-card {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="input"],
+html[data-ui-template="isomorphic"] textarea,
+html[data-ui-template="isomorphic"] select,
+html[data-ui-template="isomorphic"] [role="combobox"] {
+  border-radius: 0.5rem !important;
+  border: 1px solid var(--theme-border) !important;
+  background: var(--theme-card) !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="button"] {
+  border-radius: 0.5rem !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="tabs-list"],
+html[data-ui-template="isomorphic"] [role="tablist"] {
+  background: var(--theme-muted) !important;
+  border-radius: 0.625rem !important;
+  padding: 4px !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="isomorphic"] [role="tab"][data-state="active"] {
+  background: var(--theme-card) !important;
+  color: var(--theme-text) !important;
+  border-radius: 0.45rem !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+}
+html[data-ui-template="isomorphic"] [data-ui="badge"] {
+  border-radius: 9999px !important;
+}
+
+/* ============================================================================
+   TEMPLATE 4: MATERIALIZE CRM (https://demos.pixinvent.com/materialize-html-admin-template/)
+   ============================================================================ */
+html[data-ui-template="materialize"] {
+  --background: 240 14% 97%;
+  --foreground: 244 12% 26%;
+  --card: 0 0% 100%;
+  --card-foreground: 244 12% 26%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 244 12% 26%;
+  --primary: 238 100% 70%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 238 100% 96%;
+  --secondary-foreground: 238 84% 62%;
+  --muted: 240 20% 95%;
+  --muted-foreground: 248 6% 44%;
+  --accent: 238 100% 95%;
+  --accent-foreground: 238 100% 62%;
+  --destructive: 356 100% 65%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 14% 91%;
+  --input: 240 10% 84%;
+  --ring: 238 100% 70%;
+  --radius: 0.625rem;
+  --primary-rgb: 102, 108, 255;
+  --theme-bg: #f7f7f9;
+  --theme-text: #3b3a4a;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #3b3a4a;
+  --theme-border: #e5e5ea;
+  --theme-muted: #efeff5;
+  --theme-muted-foreground: #6d6b77;
+}
+
+html.dark[data-ui-template="materialize"] {
+  --background: 235 25% 21%;
+  --foreground: 240 33% 93%;
+  --card: 234 24% 25%;
+  --card-foreground: 240 33% 93%;
+  --popover: 234 24% 25%;
+  --popover-foreground: 240 33% 93%;
+  --primary: 238 100% 70%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 235 22% 30%;
+  --secondary-foreground: 240 33% 93%;
+  --muted: 235 22% 30%;
+  --muted-foreground: 236 20% 71%;
+  --accent: 235 22% 32%;
+  --accent-foreground: 238 100% 80%;
+  --border: 234 18% 34%;
+  --input: 234 18% 36%;
+  --ring: 238 100% 70%;
+  --theme-bg: #282a42;
+  --theme-text: #e6e6f2;
+  --theme-card: #30334e;
+  --theme-card-foreground: #e6e6f2;
+  --theme-border: #464964;
+  --theme-muted: #3b3e5c;
+  --theme-muted-foreground: #a6a8c3;
+}
+
+html[data-ui-template="materialize"] body {
+  font-family: "Inter", "Roboto", sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="materialize"] .app-sidebar {
+  background: var(--theme-card) !important;
+  border-right: none !important;
+  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.1) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="materialize"] .app-sidebar [aria-current="page"],
+html[data-ui-template="materialize"] .app-sidebar .app-sidebar-item-active {
+  background: linear-gradient(270deg, rgba(102, 108, 255, 0.78) 0%, #666cff 100%) !important;
+  color: #ffffff !important;
+  border-radius: 0 9999px 9999px 0 !important;
+  box-shadow: 0 4px 12px rgba(102, 108, 255, 0.35) !important;
+}
+html[data-ui-template="materialize"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="materialize"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: #ffffff !important;
+  background: transparent !important;
+}
+html[data-ui-template="materialize"] .app-navbar {
+  background: var(--theme-card) !important;
+  border-bottom: none !important;
+  box-shadow: 0 2px 10px rgba(76, 78, 100, 0.08) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="materialize"] [data-ui="card"],
+html[data-ui-template="materialize"] .card-container,
+html[data-ui-template="materialize"] .glass-card {
+  background: var(--theme-card) !important;
+  border: none !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.12) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="materialize"] [data-ui="input"],
+html[data-ui-template="materialize"] textarea,
+html[data-ui-template="materialize"] select,
+html[data-ui-template="materialize"] [role="combobox"] {
+  border-radius: 0.5rem !important;
+  border: 1.5px solid hsl(var(--input)) !important;
+  background: transparent !important;
+}
+html[data-ui-template="materialize"] [data-ui="input"]:focus,
+html[data-ui-template="materialize"] textarea:focus {
+  border-color: #666cff !important;
+}
+html[data-ui-template="materialize"] [data-ui="button"] {
+  border-radius: 0.5rem !important;
+  letter-spacing: 0.02em !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="materialize"] [data-ui="tabs-list"],
+html[data-ui-template="materialize"] [role="tablist"] {
+  background: transparent !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+}
+html[data-ui-template="materialize"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="materialize"] [role="tab"][data-state="active"] {
+  background: rgba(102, 108, 255, 0.08) !important;
+  color: #666cff !important;
+  border-bottom: 2.5px solid #666cff !important;
+  border-radius: 0.375rem 0.375rem 0 0 !important;
+  box-shadow: none !important;
+}
+
+/* ============================================================================
+   TEMPLATE 5: VELZON MASTER (https://themesbrand.com/velzon/html/master/index.html)
+   ============================================================================ */
+html[data-ui-template="velzon"] {
+  --background: 240 30% 96%;
+  --foreground: 210 11% 15%;
+  --card: 0 0% 100%;
+  --card-foreground: 210 11% 15%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 210 11% 15%;
+  --primary: 226 36% 39%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 172 89% 37%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 210 29% 96%;
+  --muted-foreground: 230 8% 56%;
+  --accent: 226 36% 94%;
+  --accent-foreground: 226 36% 35%;
+  --destructive: 12 85% 61%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 200 10% 92%;
+  --input: 210 14% 83%;
+  --ring: 226 36% 39%;
+  --radius: 0.25rem;
+  --primary-rgb: 64, 81, 137;
+  --theme-bg: #f3f3f9;
+  --theme-text: #212529;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #212529;
+  --theme-border: #e9ebec;
+  --theme-muted: #f3f6f9;
+  --theme-muted-foreground: #878a99;
+}
+
+html.dark[data-ui-template="velzon"] {
+  --background: 214 12% 11%;
+  --foreground: 210 14% 83%;
+  --card: 210 11% 15%;
+  --card-foreground: 210 14% 83%;
+  --popover: 210 11% 15%;
+  --popover-foreground: 210 14% 83%;
+  --primary: 226 36% 52%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 172 89% 37%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 207 10% 18%;
+  --muted-foreground: 230 8% 56%;
+  --accent: 207 10% 21%;
+  --accent-foreground: 0 0% 100%;
+  --border: 210 10% 21%;
+  --input: 210 10% 23%;
+  --ring: 172 89% 37%;
+  --theme-bg: #1a1d21;
+  --theme-text: #ced4da;
+  --theme-card: #212529;
+  --theme-card-foreground: #ced4da;
+  --theme-border: #2e3338;
+  --theme-muted: #292e32;
+  --theme-muted-foreground: #878a99;
+}
+
+html[data-ui-template="velzon"] body {
+  font-family: "Poppins", "Inter", sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="velzon"] .app-sidebar {
+  background: #405189 !important;
+  color: #abb9e8 !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 2px 4px rgba(15, 34, 58, 0.14) !important;
+  backdrop-filter: none !important;
+}
+html.dark[data-ui-template="velzon"] .app-sidebar {
+  background: #212529 !important;
+  border-right: 1px solid #2e3338 !important;
+}
+html[data-ui-template="velzon"] .app-sidebar-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+html[data-ui-template="velzon"] .app-sidebar-header span,
+html[data-ui-template="velzon"] .app-sidebar-header button {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-ui-template="velzon"] .app-sidebar-category {
+  color: #838fb9 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+}
+html[data-ui-template="velzon"] .app-sidebar a,
+html[data-ui-template="velzon"] .app-sidebar nav button {
+  color: #abb9e8 !important;
+  border-radius: 4px !important;
+}
+html[data-ui-template="velzon"] .app-sidebar a:hover,
+html[data-ui-template="velzon"] .app-sidebar nav button:hover {
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+html[data-ui-template="velzon"] .app-sidebar [aria-current="page"],
+html[data-ui-template="velzon"] .app-sidebar .app-sidebar-item-active {
+  color: #ffffff !important;
+  background: rgba(10, 179, 156, 0.24) !important;
+  font-weight: 600 !important;
+}
+html[data-ui-template="velzon"] .app-sidebar .sidebar-icon {
+  color: #abb9e8 !important;
+  background: transparent !important;
+}
+html[data-ui-template="velzon"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="velzon"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: #0ab39c !important;
+}
+html[data-ui-template="velzon"] .app-sidebar-footer {
+  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #abb9e8 !important;
+}
+html[data-ui-template="velzon"] .app-navbar {
+  background: var(--theme-card) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  box-shadow: 0 1px 2px rgba(56, 65, 74, 0.08) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="velzon"] [data-ui="card"],
+html[data-ui-template="velzon"] .card-container,
+html[data-ui-template="velzon"] .glass-card {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.25rem !important;
+  box-shadow: 0 1px 2px rgba(56, 65, 74, 0.12) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="velzon"] [data-ui="input"],
+html[data-ui-template="velzon"] textarea,
+html[data-ui-template="velzon"] select,
+html[data-ui-template="velzon"] [role="combobox"] {
+  border-radius: 0.25rem !important;
+  border-color: hsl(var(--input)) !important;
+}
+html[data-ui-template="velzon"] [data-ui="button"] {
+  border-radius: 0.25rem !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="velzon"] [data-ui="tabs-list"],
+html[data-ui-template="velzon"] [role="tablist"] {
+  background: var(--theme-muted) !important;
+  border-radius: 0.25rem !important;
+}
+html[data-ui-template="velzon"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="velzon"] [role="tab"][data-state="active"] {
+  background: #0ab39c !important;
+  color: #ffffff !important;
+  border-radius: 0.2rem !important;
+}
+html[data-ui-template="velzon"] main thead th {
+  background: var(--theme-muted) !important;
+  color: #878a99 !important;
+  font-size: 11px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.06em !important;
+}
+
+/* ============================================================================
+   TEMPLATE 6: VUEXY SAAS (https://demos.pixinvent.com/vuexy-html-admin-template/)
+   ============================================================================ */
+html[data-ui-template="vuexy"] {
+  --background: 255 20% 97%;
+  --foreground: 255 11% 28%;
+  --card: 0 0% 100%;
+  --card-foreground: 255 11% 28%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 255 11% 28%;
+  --primary: 245 82% 67%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 245 82% 96%;
+  --secondary-foreground: 245 82% 60%;
+  --muted: 252 24% 96%;
+  --muted-foreground: 250 6% 44%;
+  --accent: 245 82% 95%;
+  --accent-foreground: 245 82% 60%;
+  --destructive: 0 80% 63%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 14% 91%;
+  --input: 240 8% 82%;
+  --ring: 245 82% 67%;
+  --radius: 0.5rem;
+  --primary-rgb: 115, 103, 240;
+  --theme-bg: #f8f7fa;
+  --theme-text: #444050;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #444050;
+  --theme-border: #e6e6eb;
+  --theme-muted: #f3f2f7;
+  --theme-muted-foreground: #6d6b77;
+}
+
+html.dark[data-ui-template="vuexy"] {
+  --background: 230 24% 19%;
+  --foreground: 232 45% 87%;
+  --card: 231 22% 24%;
+  --card-foreground: 232 45% 87%;
+  --popover: 231 22% 24%;
+  --popover-foreground: 232 45% 87%;
+  --primary: 245 82% 67%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 230 22% 28%;
+  --secondary-foreground: 232 45% 87%;
+  --muted: 230 22% 28%;
+  --muted-foreground: 232 18% 66%;
+  --accent: 230 22% 30%;
+  --accent-foreground: 245 82% 76%;
+  --border: 230 21% 34%;
+  --input: 230 21% 34%;
+  --ring: 245 82% 67%;
+  --theme-bg: #25293c;
+  --theme-text: #cfd3ec;
+  --theme-card: #2f3349;
+  --theme-card-foreground: #cfd3ec;
+  --theme-border: #434968;
+  --theme-muted: #383d58;
+  --theme-muted-foreground: #999db8;
+}
+
+html[data-ui-template="vuexy"] body {
+  font-family: "Public Sans", "Inter", sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="vuexy"] .app-sidebar {
+  background: var(--theme-card) !important;
+  border-right: none !important;
+  box-shadow: 0 0.125rem 0.5rem 0 rgba(47, 43, 61, 0.12) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="vuexy"] .app-sidebar [aria-current="page"],
+html[data-ui-template="vuexy"] .app-sidebar .app-sidebar-item-active {
+  background: linear-gradient(72.47deg, #7367f0 22.16%, rgba(115, 103, 240, 0.72) 76.47%) !important;
+  color: #ffffff !important;
+  border-radius: 0.375rem !important;
+  box-shadow: 0 2px 6px rgba(115, 103, 240, 0.48) !important;
+}
+html[data-ui-template="vuexy"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="vuexy"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: #ffffff !important;
+  background: transparent !important;
+}
+html[data-ui-template="vuexy"] .app-navbar {
+  background: var(--theme-card) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  box-shadow: 0 0.125rem 0.375rem 0 rgba(47, 43, 61, 0.08) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="vuexy"] [data-ui="card"],
+html[data-ui-template="vuexy"] .card-container,
+html[data-ui-template="vuexy"] .glass-card {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.5rem !important;
+  box-shadow: 0 0.25rem 1.125rem 0 rgba(47, 43, 61, 0.08) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="vuexy"] [data-ui="input"],
+html[data-ui-template="vuexy"] textarea,
+html[data-ui-template="vuexy"] select,
+html[data-ui-template="vuexy"] [role="combobox"] {
+  border-radius: 0.375rem !important;
+  border-color: hsl(var(--input)) !important;
+}
+html[data-ui-template="vuexy"] [data-ui="button"] {
+  border-radius: 0.375rem !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="vuexy"] [data-ui="tabs-list"],
+html[data-ui-template="vuexy"] [role="tablist"] {
+  background: var(--theme-muted) !important;
+  border-radius: 0.5rem !important;
+  padding: 4px !important;
+}
+html[data-ui-template="vuexy"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="vuexy"] [role="tab"][data-state="active"] {
+  background: #7367f0 !important;
+  color: #ffffff !important;
+  border-radius: 0.375rem !important;
+  box-shadow: 0 2px 6px rgba(115, 103, 240, 0.4) !important;
+}
+
+/* ============================================================================
+   TEMPLATE 7: METRONIC TAILWIND DEMO 1 (https://keenthemes.com/metronic/tailwind/react/demo1/)
+   ============================================================================ */
+html[data-ui-template="metronic"] {
+  --background: 0 0% 98%;
+  --foreground: 224 77% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 224 77% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 224 77% 12%;
+  --primary: 212 100% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 214 100% 97%;
+  --secondary-foreground: 212 100% 50%;
+  --muted: 220 20% 97%;
+  --muted-foreground: 224 16% 54%;
+  --accent: 214 100% 96%;
+  --accent-foreground: 212 100% 50%;
+  --destructive: 344 93% 56%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 14% 95%;
+  --input: 223 23% 89%;
+  --ring: 212 100% 55%;
+  --radius: 0.75rem;
+  --primary-rgb: 27, 132, 255;
+  --theme-bg: #f9f9f9;
+  --theme-text: #071437;
+  --theme-card: #ffffff;
+  --theme-card-foreground: #071437;
+  --theme-border: #f1f1f4;
+  --theme-muted: #f5f6f8;
+  --theme-muted-foreground: #78829d;
+}
+
+html.dark[data-ui-template="metronic"] {
+  --background: 228 14% 7%;
+  --foreground: 0 0% 96%;
+  --card: 230 16% 8%;
+  --card-foreground: 0 0% 96%;
+  --popover: 230 16% 8%;
+  --popover-foreground: 0 0% 96%;
+  --primary: 212 100% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 213 36% 14%;
+  --secondary-foreground: 212 100% 66%;
+  --muted: 231 11% 12%;
+  --muted-foreground: 234 11% 64%;
+  --accent: 213 36% 16%;
+  --accent-foreground: 212 100% 66%;
+  --border: 233 10% 17%;
+  --input: 231 11% 24%;
+  --ring: 212 100% 55%;
+  --theme-bg: #0f1014;
+  --theme-text: #f5f5f5;
+  --theme-card: #111217;
+  --theme-card-foreground: #f5f5f5;
+  --theme-border: #26272f;
+  --theme-muted: #1b1c22;
+  --theme-muted-foreground: #9a9cae;
+}
+
+html[data-ui-template="metronic"] body {
+  font-family: "Inter", sans-serif !important;
+  background-color: var(--theme-bg) !important;
+  color: var(--theme-text) !important;
+}
+html[data-ui-template="metronic"] .app-sidebar {
+  background: var(--theme-card) !important;
+  border-right: 1px solid var(--theme-border) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="metronic"] .app-sidebar-header {
+  border-bottom: 1px solid var(--theme-border) !important;
+}
+html[data-ui-template="metronic"] .app-sidebar-category {
+  color: var(--theme-muted-foreground) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+}
+html[data-ui-template="metronic"] .app-sidebar a,
+html[data-ui-template="metronic"] .app-sidebar nav button {
+  border-radius: 0.5rem !important;
+}
+html[data-ui-template="metronic"] .app-sidebar [aria-current="page"],
+html[data-ui-template="metronic"] .app-sidebar .app-sidebar-item-active {
+  background: hsl(var(--secondary)) !important;
+  color: #1b84ff !important;
+  font-weight: 600 !important;
+}
+html[data-ui-template="metronic"] .app-sidebar [aria-current="page"] .sidebar-icon,
+html[data-ui-template="metronic"] .app-sidebar .app-sidebar-item-active .sidebar-icon {
+  color: #1b84ff !important;
+  background: transparent !important;
+}
+html[data-ui-template="metronic"] .app-navbar {
+  background: var(--theme-card) !important;
+  border-bottom: 1px solid var(--theme-border) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="metronic"] [data-ui="card"],
+html[data-ui-template="metronic"] .card-container,
+html[data-ui-template="metronic"] .glass-card {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 3px 4px 0 rgba(0, 0, 0, 0.03) !important;
+  backdrop-filter: none !important;
+}
+html[data-ui-template="metronic"] [data-ui="input"],
+html[data-ui-template="metronic"] textarea,
+html[data-ui-template="metronic"] select,
+html[data-ui-template="metronic"] [role="combobox"] {
+  border-radius: 0.375rem !important;
+  border: 1px solid hsl(var(--input)) !important;
+  background: var(--theme-card) !important;
+}
+html[data-ui-template="metronic"] [data-ui="button"] {
+  border-radius: 0.375rem !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="metronic"] [data-ui="tabs-list"],
+html[data-ui-template="metronic"] [role="tablist"] {
+  background: var(--theme-muted) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.5rem !important;
+}
+html[data-ui-template="metronic"] [data-ui="tabs-trigger"][data-state="active"],
+html[data-ui-template="metronic"] [role="tab"][data-state="active"] {
+  background: var(--theme-card) !important;
+  color: #1b84ff !important;
+  border-radius: 0.375rem !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06) !important;
+}
+html[data-ui-template="metronic"] main thead th {
+  background: var(--theme-muted) !important;
+  color: var(--theme-muted-foreground) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+html[data-ui-template="metronic"] [data-ui="badge"] {
+  border-radius: 0.375rem !important;
+}

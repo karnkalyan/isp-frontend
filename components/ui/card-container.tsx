@@ -42,13 +42,13 @@ export function CardContainer({
 
   return (
     <Card
-      className={`${isDarkMode ? "bg-[#0f172a]" : "bg-white"} ${
+      className={`card-container ${isDarkMode ? "bg-[#0f172a]" : "bg-white"} ${
         isDarkMode ? "border-[#1e293b]" : "border-gray-200"
       } rounded-xl overflow-hidden relative ${className}`}
     >
       {/* Top-left corner gradient */}
       <div
-        className="absolute -top-32 -left-32 w-64 h-64 rounded-full opacity-20"
+        className="card-container-glow absolute -top-32 -left-32 w-64 h-64 rounded-full opacity-20"
         style={{
           background: `radial-gradient(circle, ${gradientColor} 0%, transparent 70%)`,
         }}
@@ -56,7 +56,7 @@ export function CardContainer({
 
       {/* Bottom-right corner gradient */}
       <div
-        className="absolute -bottom-32 -right-32 w-64 h-64 rounded-full opacity-20"
+        className="card-container-glow absolute -bottom-32 -right-32 w-64 h-64 rounded-full opacity-20"
         style={{
           background: `radial-gradient(circle, ${gradientColor} 0%, transparent 70%)`,
         }}

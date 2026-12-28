@@ -30,7 +30,7 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLDivElement>, Varian
 }
 
 function Badge({ className, variant, indicatorClassName, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />
+  return <div data-ui="badge" className={cn(badgeVariants({ variant }), className)} {...props} />
 }
 
 export { Badge, badgeVariants }
