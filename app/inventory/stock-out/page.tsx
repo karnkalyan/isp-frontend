@@ -333,7 +333,7 @@ function StockOutContent() {
     const batchOpts = availableBatches.map((b) => {
       const compactBatch = String(b.batchNo || "").replace(/[^a-zA-Z0-9]/g, "")
       const metaParts = [
-        `Batch: ${b.batchNo} (#${b.accountingBatchId})`,
+        `Batch: ${b.batchNo}`,
         b.serialNumber ? `SNO: ${b.serialNumber}` : null,
         b.ponSerialNumber ? `PON: ${b.ponSerialNumber}` : null,
         `Avail: ${b.stockQty} ${b.unitSymbol || b.unit}`,
@@ -381,7 +381,7 @@ function StockOutContent() {
         ].filter(Boolean)
         return {
           value: String(b.accountingBatchId),
-          label: `${b.batchNo} (#${b.accountingBatchId})`,
+          label: `${b.batchNo}`,
           description: details.join(" • "),
           keywords: [
             b.batchNo,
@@ -401,7 +401,7 @@ function StockOutContent() {
       if (row.accountingBatchId && !opts.some((o) => o.value === String(row.accountingBatchId))) {
         opts.unshift({
           value: String(row.accountingBatchId),
-          label: `${row.batchInfo || row.accountingBatchId} (#${row.accountingBatchId})`,
+          label: `${row.batchInfo || row.accountingBatchId}`,
           description: `Avail: ${row.onHandQty} ${row.unitSymbol || row.unit || "Pcs"}`,
           keywords: `${row.batchInfo} ${row.accountingBatchId}`,
         })
@@ -1203,7 +1203,7 @@ function StockOutContent() {
                       const batchOptions = getBatchOptionsForRow(row)
                       return (
                       <TableRow key={row.key} className="align-top">
-                        <TableCell className="align-top py-3 space-y-1">
+                        <TableCell className="align-top py-3 space-y-1.5">
                           <SearchableSelect
                             options={itemAndBatchOptions}
                             value={row.inventoryItemId ? `item:${row.inventoryItemId}` : ""}
@@ -1213,6 +1213,13 @@ function StockOutContent() {
                             emptyMessage="No matching item or available batch found."
                             clearable
                           />
+                          {row.batchInfo && (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <Badge variant="outline" className="font-mono text-[10px] border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
+                                Batch: {row.batchInfo}
+                              </Badge>
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="align-top py-3 space-y-1">
                           {batchOptions.length > 0 ? (
