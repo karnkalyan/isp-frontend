@@ -2403,3 +2403,96 @@ html[data-ui-template="vuexy"] main .grid.lg\:grid-cols-4 > :nth-child(2),
 html[data-ui-template="vuexy"] main .grid.md\:grid-cols-4 > :nth-child(2) { order: 4; }
 html[data-ui-template="vuexy"] main .grid.lg\:grid-cols-4 > :nth-child(4),
 html[data-ui-template="vuexy"] main .grid.md\:grid-cols-4 > :nth-child(4) { order: 2; }
+
+
+/* ============================================================================
+   SIMUL OSS BSS EXPLICIT CARD CLASS & UNIVERSAL TAILWIND CARD PARITY
+   Ensures:
+   1. Simul OSS BSS has unified glassmorphic emerald card, header & horizontal nav styling
+   2. Raw Tailwind card surfaces (bg-white / bg-card + border + rounded-*) across ALL pages
+      inherit the active template's card radius, border, background, and shadow consistently!
+   ============================================================================ */
+
+/* Authentic Simul OSS BSS explicit styling (works seamlessly with Layout Editor overrides too) */
+html[data-ui-template="simul-oss-bss"] [data-ui="card"],
+html[data-ui-template="simul-oss-bss"] .card-container {
+  background-color: var(--theme-card);
+  color: var(--theme-card-foreground);
+  border-color: var(--theme-border);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05);
+}
+html.dark[data-ui-template="simul-oss-bss"] [data-ui="card"],
+html.dark[data-ui-template="simul-oss-bss"] .card-container {
+  box-shadow: 0 6px 24px -2px rgba(0, 0, 0, 0.35);
+}
+html[data-ui-template="simul-oss-bss"] .app-horizontal-nav {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+}
+html.dark[data-ui-template="simul-oss-bss"] .app-horizontal-nav {
+  background: rgba(15, 23, 42, 0.88);
+  border-bottom: 1px solid rgba(51, 65, 85, 0.7);
+}
+html[data-ui-template="simul-oss-bss"] .app-page-header h1 {
+  letter-spacing: -0.02em;
+}
+
+/* Universal card surface parity for raw Tailwind cards across all non-default templates */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main .bg-card.border,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main .bg-white.border.rounded-xl,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) main .bg-white.border.rounded-lg {
+  background-color: var(--theme-card) !important;
+  border-color: var(--theme-border) !important;
+  border-radius: var(--radius) !important;
+  color: var(--theme-card-foreground) !important;
+}
+
+html[data-ui-template="skote"] main .bg-card.border,
+html[data-ui-template="skote"] main .bg-white.border.rounded-xl,
+html[data-ui-template="skote"] main .bg-white.border.rounded-lg {
+  border: none !important;
+  box-shadow: 0 0.75rem 1.5rem rgba(18, 38, 63, 0.05) !important;
+}
+html[data-ui-template="oneui"] main .bg-card.border,
+html[data-ui-template="oneui"] main .bg-white.border.rounded-xl,
+html[data-ui-template="oneui"] main .bg-white.border.rounded-lg {
+  border-radius: 0.25rem !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+html[data-ui-template="isomorphic"] main .bg-card.border,
+html[data-ui-template="isomorphic"] main .bg-white.border.rounded-xl,
+html[data-ui-template="isomorphic"] main .bg-white.border.rounded-lg {
+  box-shadow: none !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.75rem !important;
+}
+html[data-ui-template="materialize"] main .bg-card.border,
+html[data-ui-template="materialize"] main .bg-white.border.rounded-xl,
+html[data-ui-template="materialize"] main .bg-white.border.rounded-lg {
+  border: none !important;
+  border-radius: 0.625rem !important;
+  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.14) !important;
+}
+html[data-ui-template="velzon"] main .bg-card.border,
+html[data-ui-template="velzon"] main .bg-white.border.rounded-xl,
+html[data-ui-template="velzon"] main .bg-white.border.rounded-lg {
+  border-radius: 0.25rem !important;
+  border-top: 2px solid #405189 !important;
+  box-shadow: 0 1px 2px rgba(56, 65, 74, 0.12) !important;
+}
+html[data-ui-template="vuexy"] main .bg-card.border,
+html[data-ui-template="vuexy"] main .bg-white.border.rounded-xl,
+html[data-ui-template="vuexy"] main .bg-white.border.rounded-lg {
+  border: none !important;
+  border-radius: 0.5rem !important;
+  box-shadow: 0 4px 24px 0 rgba(34, 41, 47, 0.08) !important;
+}
+html[data-ui-template="metronic"] main .bg-card.border,
+html[data-ui-template="metronic"] main .bg-white.border.rounded-xl,
+html[data-ui-template="metronic"] main .bg-white.border.rounded-lg {
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: 0 3px 4px 0 rgba(0, 0, 0, 0.03) !important;
+}
