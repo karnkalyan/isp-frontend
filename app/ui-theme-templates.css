@@ -1879,3 +1879,527 @@ html[data-ui-template="materialize"] footer[data-ui="license-ticker"][data-sever
   color: #ffffff !important;
   border-top: none !important;
 }
+
+
+/* ============================================================================
+   BRAND-LEVEL STRUCTURAL ARCHITECTURE ACROSS ALL PAGES & CUSTOMER PROFILE
+   1) Strip Simul's hardcoded slate gradients (`bg-gradient-to-br from-slate-50...`)
+      so every theme truly owns card, toolbar, and tab surfaces!
+   2) Transform PageHeader into 8 distinct brand header styles on EVERY page
+   3) Restructure Customer Profile (/customers/[id]) into 8 genuinely distinct
+      brand layouts (2-col split sticky profile vs dark cover banner vs unified
+      Metronic header vs editorial hairline) + rearranged cards & brand buttons!
+   4) Visually restyle & subtly reorder Dashboard/Module KPI cards per brand
+   ============================================================================ */
+
+/* Strip hardcoded Simul slate gradients on cards, action bars, and tab lists */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) [data-ui="card"],
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .card-container,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-profile-actions,
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-profile-tabs {
+  background-image: none !important;
+}
+
+/* ============================================================================
+   PAGE HEADER — 8 DISTINCT BRAND ARCHITECTURES (APPLIES TO EVERY PAGE!)
+   ============================================================================ */
+html[data-ui-template="skote"] .app-page-header {
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--theme-border);
+}
+html[data-ui-template="skote"] .app-page-header h1 {
+  font-size: 1.15rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+  font-weight: 600 !important;
+}
+
+html[data-ui-template="oneui"] .app-page-header {
+  background: var(--theme-card);
+  border: 1px solid var(--theme-border);
+  border-left: 4px solid #0665d0;
+  border-radius: 4px;
+  padding: 1rem 1.25rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+html[data-ui-template="oneui"] .app-page-header h1 {
+  font-size: 1.25rem !important;
+  font-weight: 700 !important;
+}
+
+html[data-ui-template="isomorphic"] .app-page-header {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--theme-border);
+}
+html[data-ui-template="isomorphic"] .app-page-header h1 {
+  font-size: 1.65rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+}
+
+html[data-ui-template="materialize"] .app-page-header {
+  background: var(--theme-card);
+  border-radius: 0.625rem;
+  padding: 1rem 1.5rem;
+  box-shadow: 0 2px 10px 0 rgba(76, 78, 100, 0.12);
+}
+html[data-ui-template="materialize"] .app-page-header h1 {
+  font-size: 1.35rem !important;
+  color: #666cff !important;
+}
+
+html[data-ui-template="velzon"] .app-page-header {
+  background: var(--theme-card);
+  border-top: 1px solid var(--theme-border);
+  border-bottom: 1px solid var(--theme-border);
+  border-radius: 4px;
+  padding: 0.85rem 1.25rem;
+  box-shadow: 0 1px 2px rgba(56, 65, 74, 0.1);
+}
+html[data-ui-template="velzon"] .app-page-header h1 {
+  font-size: 1.05rem !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  font-weight: 700 !important;
+}
+
+html[data-ui-template="vuexy"] .app-page-header {
+  background: linear-gradient(135deg, rgba(115, 103, 240, 0.08) 0%, rgba(115, 103, 240, 0.02) 100%);
+  border: 1px solid rgba(115, 103, 240, 0.18);
+  border-radius: 0.5rem;
+  padding: 1rem 1.35rem;
+}
+html[data-ui-template="vuexy"] .app-page-header h1 {
+  font-size: 1.35rem !important;
+  font-weight: 600 !important;
+}
+
+html[data-ui-template="metronic"] .app-page-header {
+  padding-bottom: 0.85rem;
+  border-bottom: 1px dashed var(--theme-border);
+}
+html[data-ui-template="metronic"] .app-page-header h1 {
+  font-size: 1.35rem !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.015em !important;
+}
+
+/* ============================================================================
+   CUSTOMER PROFILE (/customers/[id]) — 8 COMPLETE BRAND LAYOUTS & CARD REORDERING
+   ============================================================================ */
+
+/* Strip Simul rainbow gradients on profile action buttons across non-default brands */
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-profile-actions {
+  background: var(--theme-card) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: var(--radius) !important;
+  padding: 0.75rem !important;
+}
+html[data-ui-template]:not([data-ui-template="simul-oss-bss"]) .app-profile-actions button {
+  background-image: none !important;
+  box-shadow: none !important;
+  transition: all 150ms ease !important;
+}
+
+/* ---- SKOTE PROFILE: Left Sticky Cobalt-Header Identity Rail + Right Tabs & Reordered Cards ---- */
+@media (min-width: 1200px) {
+  html[data-ui-template="skote"] .app-profile-shell {
+    display: grid !important;
+    grid-template-columns: 340px minmax(0, 1fr) !important;
+    gap: 1.5rem !important;
+    align-items: start !important;
+  }
+  html[data-ui-template="skote"] .app-profile-shell > * {
+    margin-top: 0 !important;
+  }
+  html[data-ui-template="skote"] .app-profile-rail {
+    position: sticky;
+    top: 1rem;
+  }
+  html[data-ui-template="skote"] .app-profile-hero .flex-col.sm\:flex-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+  html[data-ui-template="skote"] .app-profile-actions {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 0.5rem !important;
+  }
+  html[data-ui-template="skote"] .app-profile-actions button {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+  html[data-ui-template="skote"] .app-profile-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+html[data-ui-template="skote"] .app-profile-hero [data-ui="card-header"] {
+  background: rgba(85, 110, 230, 0.16) !important;
+  border-bottom: 1px solid rgba(85, 110, 230, 0.2) !important;
+}
+html[data-ui-template="skote"] .app-profile-hero [data-ui="card-title"] {
+  color: #556ee6 !important;
+}
+html[data-ui-template="skote"] .app-profile-actions button {
+  background-color: #eff2f7 !important;
+  color: #495057 !important;
+  border: 1px solid #e2e6ef !important;
+}
+html.dark[data-ui-template="skote"] .app-profile-actions button {
+  background-color: #32394e !important;
+  color: #e9ecef !important;
+  border-color: #3d455e !important;
+}
+html[data-ui-template="skote"] .app-profile-actions button:first-child,
+html[data-ui-template="skote"] .app-profile-actions button:nth-child(2) {
+  background-color: #556ee6 !important;
+  color: #ffffff !important;
+  border-color: #556ee6 !important;
+}
+html[data-ui-template="skote"] .app-profile-actions button:hover {
+  background-color: #556ee6 !important;
+  color: #ffffff !important;
+  border-color: #556ee6 !important;
+}
+/* Skote Overview Section & Card Reordering (Billing & Subscription First!) */
+html[data-ui-template="skote"] [data-profile-section="row-1"] { order: 1; }
+html[data-ui-template="skote"] [data-profile-section="network"] { order: 2; }
+html[data-ui-template="skote"] [data-profile-section="row-2"] { order: 3; }
+html[data-ui-template="skote"] [data-profile-section="credentials"] { order: 4; }
+html[data-ui-template="skote"] [data-profile-section="location"] { order: 5; }
+html[data-ui-template="skote"] [data-profile-section="billing-controls"] { order: 6; }
+html[data-ui-template="skote"] [data-profile-section="row-1"] > :nth-child(3) { order: -1; }
+
+/* ---- ONEUI PROFILE: Dark Slate Hero Cover + Infrastructure-First Structured Blocks ---- */
+html[data-ui-template="oneui"] .app-profile-hero {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-bottom: 3px solid #0665d0 !important;
+}
+html[data-ui-template="oneui"] .app-profile-hero [data-ui="card-header"] {
+  background: rgba(255, 255, 255, 0.04) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+html[data-ui-template="oneui"] .app-profile-hero [data-ui="card-title"],
+html[data-ui-template="oneui"] .app-profile-hero h2 {
+  color: #ffffff !important;
+}
+html[data-ui-template="oneui"] .app-profile-hero .text-muted-foreground,
+html[data-ui-template="oneui"] .app-profile-hero button {
+  color: #cbd5e1 !important;
+}
+html[data-ui-template="oneui"] .app-profile-actions button {
+  background-color: var(--theme-muted) !important;
+  color: var(--theme-text) !important;
+  border: 1px solid var(--theme-border) !important;
+  font-size: 12px !important;
+}
+html[data-ui-template="oneui"] .app-profile-actions button:first-child {
+  background-color: #0665d0 !important;
+  color: #ffffff !important;
+  border-color: #0665d0 !important;
+}
+html[data-ui-template="oneui"] .app-profile-actions button:hover {
+  border-color: #0665d0 !important;
+  color: #0665d0 !important;
+}
+html[data-ui-template="oneui"] .app-profile-actions button:first-child:hover {
+  color: #ffffff !important;
+  background-color: #0553ad !important;
+}
+/* OneUI Overview Section Reordering (Network Infrastructure & Connection First!) */
+html[data-ui-template="oneui"] [data-profile-section="network"] { order: 1; }
+html[data-ui-template="oneui"] [data-profile-section="row-2"] { order: 2; }
+html[data-ui-template="oneui"] [data-profile-section="credentials"] { order: 3; }
+html[data-ui-template="oneui"] [data-profile-section="row-1"] { order: 4; }
+html[data-ui-template="oneui"] [data-profile-section="location"] { order: 5; }
+html[data-ui-template="oneui"] [data-profile-section="billing-controls"] { order: 6; }
+
+/* ---- ISOMORPHIC PROFILE: Pure White Minimalist Monochrome Editorial + Pill Actions ---- */
+html[data-ui-template="isomorphic"] .app-profile-hero {
+  border: 1px solid var(--theme-border) !important;
+  box-shadow: none !important;
+  border-radius: 0.75rem !important;
+}
+html[data-ui-template="isomorphic"] .app-profile-actions {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+}
+html[data-ui-template="isomorphic"] .app-profile-actions button {
+  background-color: var(--theme-card) !important;
+  color: var(--theme-text) !important;
+  border: 1px solid var(--theme-border) !important;
+  border-radius: 9999px !important;
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+}
+html[data-ui-template="isomorphic"] .app-profile-actions button:first-child,
+html[data-ui-template="isomorphic"] .app-profile-actions button:nth-child(2) {
+  background-color: var(--theme-text) !important;
+  color: var(--theme-card) !important;
+  border-color: var(--theme-text) !important;
+}
+html[data-ui-template="isomorphic"] .app-profile-actions button:hover {
+  border-color: var(--theme-text) !important;
+}
+/* Isomorphic Overview Reordering */
+html[data-ui-template="isomorphic"] [data-profile-section="billing-controls"] { order: 1; }
+html[data-ui-template="isomorphic"] [data-profile-section="row-1"] { order: 2; }
+html[data-ui-template="isomorphic"] [data-profile-section="row-2"] { order: 3; }
+html[data-ui-template="isomorphic"] [data-profile-section="location"] { order: 4; }
+html[data-ui-template="isomorphic"] [data-profile-section="network"] { order: 5; }
+html[data-ui-template="isomorphic"] [data-profile-section="credentials"] { order: 6; }
+html[data-ui-template="isomorphic"] [data-profile-section="row-1"] > :nth-child(2) { order: 3; }
+html[data-ui-template="isomorphic"] [data-profile-section="row-1"] > :nth-child(3) { order: 1; }
+
+/* ---- MATERIALIZE PROFILE: Left Sticky Elevated CRM User View + Material Ink Tabs ---- */
+@media (min-width: 1200px) {
+  html[data-ui-template="materialize"] .app-profile-shell {
+    display: grid !important;
+    grid-template-columns: 360px minmax(0, 1fr) !important;
+    gap: 1.5rem !important;
+    align-items: start !important;
+  }
+  html[data-ui-template="materialize"] .app-profile-shell > * {
+    margin-top: 0 !important;
+  }
+  html[data-ui-template="materialize"] .app-profile-rail {
+    position: sticky;
+    top: 1rem;
+  }
+  html[data-ui-template="materialize"] .app-profile-hero .flex-col.sm\:flex-row {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+  html[data-ui-template="materialize"] .app-profile-hero .flex.items-center.gap-2,
+  html[data-ui-template="materialize"] .app-profile-hero .flex.flex-col.sm\:flex-row.gap-2 {
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+  }
+  html[data-ui-template="materialize"] .app-profile-actions {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.5rem !important;
+  }
+  html[data-ui-template="materialize"] .app-profile-actions button {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+  html[data-ui-template="materialize"] .app-profile-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+html[data-ui-template="materialize"] .app-profile-actions button {
+  background-color: rgba(102, 108, 255, 0.1) !important;
+  color: #666cff !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html[data-ui-template="materialize"] .app-profile-actions button:first-child,
+html[data-ui-template="materialize"] .app-profile-actions button:nth-child(2) {
+  background-color: #666cff !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 10px rgba(102, 108, 255, 0.35) !important;
+}
+html[data-ui-template="materialize"] [data-profile-section="row-1"] { order: 1; }
+html[data-ui-template="materialize"] [data-profile-section="billing-controls"] { order: 2; }
+html[data-ui-template="materialize"] [data-profile-section="row-2"] { order: 3; }
+html[data-ui-template="materialize"] [data-profile-section="location"] { order: 4; }
+html[data-ui-template="materialize"] [data-profile-section="network"] { order: 5; }
+html[data-ui-template="materialize"] [data-profile-section="credentials"] { order: 6; }
+html[data-ui-template="materialize"] [data-profile-section="row-1"] > :nth-child(2) { order: -1; }
+
+/* ---- VELZON PROFILE: Deep Royal Navy Cover Banner + Overlapping Corporate Ribbon ---- */
+html[data-ui-template="velzon"] .app-profile-hero {
+  background: linear-gradient(135deg, #405189 0%, #2b3863 65%, #0ab39c 145%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-top: none !important;
+}
+html[data-ui-template="velzon"] .app-profile-hero [data-ui="card-header"] {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+html[data-ui-template="velzon"] .app-profile-hero [data-ui="card-title"],
+html[data-ui-template="velzon"] .app-profile-hero h2 {
+  color: #ffffff !important;
+}
+html[data-ui-template="velzon"] .app-profile-hero .text-muted-foreground,
+html[data-ui-template="velzon"] .app-profile-hero button {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+html[data-ui-template="velzon"] .app-profile-actions button {
+  background-color: #f3f6f9 !important;
+  color: #405189 !important;
+  border: 1px solid #e2e6ef !important;
+}
+html.dark[data-ui-template="velzon"] .app-profile-actions button {
+  background-color: #292e32 !important;
+  color: #ced4da !important;
+  border-color: #363c42 !important;
+}
+html[data-ui-template="velzon"] .app-profile-actions button:first-child {
+  background-color: #405189 !important;
+  color: #ffffff !important;
+  border-color: #405189 !important;
+}
+html[data-ui-template="velzon"] .app-profile-actions button:nth-child(2) {
+  background-color: #0ab39c !important;
+  color: #ffffff !important;
+  border-color: #0ab39c !important;
+}
+/* Velzon Alternate Card Top Accent: Navy / Teal Rhythm */
+html[data-ui-template="velzon"] .app-profile-grid-3 > :nth-child(even),
+html[data-ui-template="velzon"] .app-profile-grid-2 > :nth-child(even),
+html[data-ui-template="velzon"] main .grid > [data-ui="card"]:nth-child(even) {
+  border-top-color: #0ab39c !important;
+}
+html[data-ui-template="velzon"] [data-profile-section="billing-controls"] { order: 1; }
+html[data-ui-template="velzon"] [data-profile-section="row-1"] { order: 2; }
+html[data-ui-template="velzon"] [data-profile-section="network"] { order: 3; }
+html[data-ui-template="velzon"] [data-profile-section="row-2"] { order: 4; }
+html[data-ui-template="velzon"] [data-profile-section="credentials"] { order: 5; }
+html[data-ui-template="velzon"] [data-profile-section="location"] { order: 6; }
+html[data-ui-template="velzon"] [data-profile-section="row-1"] > :nth-child(3) { order: -1; }
+
+/* ---- VUEXY PROFILE: Sticky Left Plush SaaS Column + Right Glowing Purple Pill Tabs ---- */
+@media (min-width: 1200px) {
+  html[data-ui-template="vuexy"] .app-profile-shell {
+    display: grid !important;
+    grid-template-columns: 340px minmax(0, 1fr) !important;
+    gap: 1.5rem !important;
+    align-items: start !important;
+  }
+  html[data-ui-template="vuexy"] .app-profile-shell > * {
+    margin-top: 0 !important;
+  }
+  html[data-ui-template="vuexy"] .app-profile-rail {
+    position: sticky;
+    top: 1rem;
+  }
+  html[data-ui-template="vuexy"] .app-profile-hero .flex-col.sm\:flex-row {
+    flex-direction: column !important;
+    align-items: center !important;
+    text-align: center !important;
+  }
+  html[data-ui-template="vuexy"] .app-profile-hero .flex.items-center.gap-2 {
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+  }
+  html[data-ui-template="vuexy"] .app-profile-actions {
+    display: grid !important;
+    grid-template-columns: 1fr !important;
+    gap: 0.45rem !important;
+  }
+  html[data-ui-template="vuexy"] .app-profile-actions button {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+  html[data-ui-template="vuexy"] .app-profile-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+html[data-ui-template="vuexy"] .app-profile-hero {
+  border-top: 4px solid #7367f0 !important;
+}
+html[data-ui-template="vuexy"] .app-profile-actions button {
+  background-color: rgba(115, 103, 240, 0.1) !important;
+  color: #7367f0 !important;
+  border: none !important;
+}
+html[data-ui-template="vuexy"] .app-profile-actions button:first-child {
+  background: linear-gradient(72.47deg, #7367f0 22.16%, #9e95f5 76.47%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(115, 103, 240, 0.42) !important;
+}
+html[data-ui-template="vuexy"] .app-profile-actions button:hover {
+  background-color: #7367f0 !important;
+  color: #ffffff !important;
+}
+html[data-ui-template="vuexy"] [data-profile-section="row-1"] { order: 1; }
+html[data-ui-template="vuexy"] [data-profile-section="network"] { order: 2; }
+html[data-ui-template="vuexy"] [data-profile-section="row-2"] { order: 3; }
+html[data-ui-template="vuexy"] [data-profile-section="location"] { order: 4; }
+html[data-ui-template="vuexy"] [data-profile-section="credentials"] { order: 5; }
+html[data-ui-template="vuexy"] [data-profile-section="billing-controls"] { order: 6; }
+
+/* ---- METRONIC TAILWIND DEMO 1 PROFILE: Unified Account Card + Dashed Key-Value Rows ---- */
+html[data-ui-template="metronic"] .app-profile-actions button {
+  background-color: var(--theme-muted) !important;
+  color: var(--theme-text) !important;
+  border: 1px solid var(--theme-border) !important;
+  font-size: 12.5px !important;
+}
+html[data-ui-template="metronic"] .app-profile-actions button:first-child,
+html[data-ui-template="metronic"] .app-profile-actions button:nth-child(2) {
+  background-color: #1b84ff !important;
+  color: #ffffff !important;
+  border-color: #1b84ff !important;
+}
+html[data-ui-template="metronic"] .app-profile-actions button:hover {
+  background-color: #eff6ff !important;
+  color: #1b84ff !important;
+  border-color: #bfdbfe !important;
+}
+html[data-ui-template="metronic"] .app-profile-actions button:first-child:hover,
+html[data-ui-template="metronic"] .app-profile-actions button:nth-child(2):hover {
+  background-color: #006ae6 !important;
+  color: #ffffff !important;
+}
+/* Metronic Signature: Dashed Dividers on Key-Value Info Rows Inside Cards */
+html[data-ui-template="metronic"] .app-profile-overview [data-ui="card-content"] .flex.justify-between {
+  border-bottom: 1px dashed var(--theme-border) !important;
+  border-radius: 0 !important;
+  padding-left: 0.25rem !important;
+  padding-right: 0.25rem !important;
+}
+html[data-ui-template="metronic"] .app-profile-overview [data-ui="card-content"] .flex.justify-between:last-child {
+  border-bottom: none !important;
+}
+html[data-ui-template="metronic"] [data-profile-section="row-1"] { order: 1; }
+html[data-ui-template="metronic"] [data-profile-section="network"] { order: 2; }
+html[data-ui-template="metronic"] [data-profile-section="row-2"] { order: 3; }
+html[data-ui-template="metronic"] [data-profile-section="credentials"] { order: 4; }
+html[data-ui-template="metronic"] [data-profile-section="location"] { order: 5; }
+html[data-ui-template="metronic"] [data-profile-section="billing-controls"] { order: 6; }
+
+/* ============================================================================
+   GLOBAL CROSS-PAGE KPI & MULTI-CARD VISUAL SIGNATURE (ALL DASHBOARDS & MODULES)
+   ============================================================================ */
+/* OneUI left-accented stat cards on all pages */
+html[data-ui-template="oneui"] main .grid > [data-ui="card"] {
+  border-left: 3px solid #0665d0 !important;
+}
+html[data-ui-template="oneui"] main .grid > [data-ui="card"]:nth-child(2n) {
+  border-left-color: #10b981 !important;
+}
+html[data-ui-template="oneui"] main .grid > [data-ui="card"]:nth-child(3n) {
+  border-left-color: #f59e0b !important;
+}
+
+/* Materialize smooth hover lift on all cards */
+html[data-ui-template="materialize"] main [data-ui="card"]:hover,
+html[data-ui-template="materialize"] main .card-container:hover {
+  box-shadow: 0 6px 18px 0 rgba(76, 78, 100, 0.18) !important;
+  transform: translateY(-1px);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+/* Global KPI 4-column card order variations per brand (makes every dashboard feel uniquely laid out!) */
+html[data-ui-template="skote"] main .grid.lg\:grid-cols-4 > :nth-child(1),
+html[data-ui-template="skote"] main .grid.md\:grid-cols-4 > :nth-child(1) { order: 2; }
+html[data-ui-template="skote"] main .grid.lg\:grid-cols-4 > :nth-child(2),
+html[data-ui-template="skote"] main .grid.md\:grid-cols-4 > :nth-child(2) { order: 1; }
+
+html[data-ui-template="oneui"] main .grid.lg\:grid-cols-4 > :nth-child(4),
+html[data-ui-template="oneui"] main .grid.md\:grid-cols-4 > :nth-child(4) { order: -1; }
+
+html[data-ui-template="velzon"] main .grid.lg\:grid-cols-4 > :nth-child(3),
+html[data-ui-template="velzon"] main .grid.md\:grid-cols-4 > :nth-child(3) { order: -1; }
+
+html[data-ui-template="vuexy"] main .grid.lg\:grid-cols-4 > :nth-child(2),
+html[data-ui-template="vuexy"] main .grid.md\:grid-cols-4 > :nth-child(2) { order: 4; }
+html[data-ui-template="vuexy"] main .grid.lg\:grid-cols-4 > :nth-child(4),
+html[data-ui-template="vuexy"] main .grid.md\:grid-cols-4 > :nth-child(4) { order: 2; }

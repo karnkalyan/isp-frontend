@@ -44,7 +44,7 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="space-y-4">
+    <div data-ui="page-header" className="app-page-header space-y-4">
       {/* Breadcrumbs */}
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav className="flex items-center text-sm text-muted-foreground">
@@ -79,7 +79,7 @@ export function PageHeader({
           )}
 
           {/* Title + Description */}
-          <div>
+          <div data-ui="page-title">
             <div className="flex items-center gap-2">
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {title}
@@ -102,7 +102,7 @@ export function PageHeader({
 
         {/* Actions */}
         {actions && actions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
+          <div data-ui="page-actions" className="flex flex-wrap gap-2">
             {actions.map((action, index) =>
               action.component ? (
                 <React.Fragment key={index}>

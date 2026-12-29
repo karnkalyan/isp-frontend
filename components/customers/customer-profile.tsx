@@ -6591,7 +6591,9 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
         </DialogContent>
       </Dialog>
 
-      <CardContainer title="Customer Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+      <div data-profile-shell="true" className="app-profile-shell space-y-5">
+      <div data-profile-rail="true" className="app-profile-rail space-y-4">
+      <CardContainer title="Customer Information" className="app-profile-hero bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
             <Avatar className="h-16 w-16 ring-2 ring-primary/20 ring-offset-2">
@@ -6652,7 +6654,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
         </div>
       </CardContainer>
 
-      <div className="flex flex-wrap gap-2 p-2 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-lg shadow-sm">
+      <div data-profile-actions="true" className="app-profile-actions flex flex-wrap gap-2 p-2 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-lg shadow-sm">
         {canProvisionServices && (
           <Button size="sm" className="h-9 bg-gradient-to-r from-violet-600 to-purple-600 text-white border-0 shadow-sm" onClick={() => setProvisionServicesOpen(true)}>
             <Zap className="mr-2 h-4 w-4" /> Activate / Provision Services
@@ -6795,9 +6797,11 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           </Button>
         )}
       </div>
+      </div>
 
+      <div data-profile-workspace="true" className="app-profile-workspace min-w-0">
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="w-full flex overflow-x-auto justify-start h-auto p-1 rounded-lg bg-gradient-to-r from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 scrollbar-none">
+        <TabsList className="app-profile-tabs w-full flex overflow-x-auto justify-start h-auto p-1 rounded-lg bg-gradient-to-r from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 scrollbar-none">
           {canSeeTabOverview && <TabsTrigger value="overview" className="flex-1 flex-shrink-0"><User className="mr-2 h-4 w-4" />Overview</TabsTrigger>}
           {canSeeTabBilling && <TabsTrigger value="billing" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Billing</TabsTrigger>}
           {canSeeTabDevices && <TabsTrigger value="devices" className="flex-1 flex-shrink-0"><Wifi className="mr-2 h-4 w-4" />Devices</TabsTrigger>}
@@ -6813,8 +6817,8 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           {canSeeTabSmsLogs && <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>}
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <TabsContent value="overview" className="app-profile-overview flex flex-col gap-4">
+          <div data-profile-section="row-1" className="app-profile-grid-3 grid grid-cols-1 md:grid-cols-3 gap-4">
             <CardContainer title="Account Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-2">
@@ -7053,7 +7057,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
             </CardContainer>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div data-profile-section="row-2" className="app-profile-grid-3 grid grid-cols-1 md:grid-cols-3 gap-4">
             <CardContainer title="Connection Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-2">
@@ -7273,6 +7277,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
 
           {/* Network Infrastructure Card */}
           {serviceDetail && (
+            <div data-profile-section="network">
             <CardContainer title="Network Infrastructure" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
               <div className="space-y-4">
                 {olt && (
@@ -7347,9 +7352,10 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
                 )}
               </div>
             </CardContainer>
+            </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div data-profile-section="location" className="app-profile-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4">
             <CardContainer title="Location Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
               <div className="space-y-3">
                 <div className="grid grid-cols-1 gap-2">
@@ -7432,9 +7438,11 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
             </CardContainer>
           </div>
 
-          <CustomerBillingManagement customer={customer} refreshCustomer={fetchCustomerData} controlsOnly />
+          <div data-profile-section="billing-controls">
+            <CustomerBillingManagement customer={customer} refreshCustomer={fetchCustomerData} controlsOnly />
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <div data-profile-section="credentials" className="app-profile-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4">
             <CardContainer title="RADIUS / PPPoE Credentials" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
               <div className="space-y-3">
                 {customer.connectionUsers.length > 0 ? (
@@ -9948,6 +9956,8 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           </TabsContent>
         )}
       </Tabs>
+      </div>
+      </div>
     </div>
   )
 }
