@@ -26,6 +26,7 @@ import {
   RefreshCw,
   Globe,
   Mail,
+  KeyRound,
 } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { usePlatformCustomization } from "@/contexts/PlatformCustomizationContext"
@@ -563,6 +564,7 @@ export function useResolvedNavigation(): NavMenuCategory[] {
           { title: "Dynamic Custom Reports", canonicalTitle: "Dynamic Custom Reports", icon: FileText, href: "/reports/custom" },
           { title: "Support Email Setup", canonicalTitle: "Support Email Setup", icon: Mail, href: "/super-admin/software-email" },
           { title: "Secure Settings", canonicalTitle: "Secure Settings", icon: Shield, href: "/secure-settings" },
+          { title: "License Generator", canonicalTitle: "License Generator", icon: KeyRound, href: "/license-generator" },
         ],
       })
     }

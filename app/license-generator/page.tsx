@@ -33,7 +33,7 @@ import { toast } from "react-hot-toast"
 
 export default function LicenseGeneratorPage() {
   const router = useRouter()
-  const { user, loading } = useAuth()
+  const { user, loading, isPlatformSuperAdmin } = useAuth()
   const [secret, setSecret] = useState("")
   const [unlocked, setUnlocked] = useState(false)
   const [accessLoading, setAccessLoading] = useState(false)
@@ -48,10 +48,13 @@ export default function LicenseGeneratorPage() {
 
   const isAdmin = useMemo(() => {
     if (!user) return false
+    if (isPlatformSuperAdmin) return true
     const roleStr = typeof user.role === "string" ? user.role : user.role?.name || ""
     const roleName = roleStr.toLowerCase()
     return roleName === "administrator" || roleName === "admin"
-  }, [user])
+  }, [user, isPlatformSuperAdmin])
+
+  const isUnlocked = isPlatformSuperAdmin || unlocked
 
   useEffect(() => {
     if (!loading && !isAdmin) {
@@ -89,10 +92,10 @@ export default function LicenseGeneratorPage() {
   }
 
   useEffect(() => {
-    if (unlocked) {
+    if (isUnlocked) {
       loadLicenses().catch((error) => toast.error(error.message || "Failed to load generated licenses"))
     }
-  }, [unlocked])
+  }, [isUnlocked])
 
   const updateStatus = async (license: GeneratedLicense, status: "DEACTIVATED" | "STOLEN") => {
     const reason = status === "STOLEN" ? "Marked as stolen by administrator" : "Deactivated by administrator"
@@ -145,7 +148,7 @@ export default function LicenseGeneratorPage() {
           title="License Generator"
           description="Generate hardware-bound license keys for approved installations"
         />
-        {unlocked && (
+        {isUnlocked && (
           <>
             <LicenseGenerator
               onGenerated={(license) => {
@@ -228,7 +231,7 @@ export default function LicenseGeneratorPage() {
         )}
       </div>
 
-      <Dialog open={!unlocked} onOpenChange={(nextOpen) => !nextOpen && router.replace("/")}>
+      <Dialog open={!isUnlocked} onOpenChange={(nextOpen) => !nextOpen && router.replace("/")}>
         <DialogContent>
           <form onSubmit={unlock} className="space-y-4">
             <DialogHeader>
