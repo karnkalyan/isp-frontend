@@ -66,6 +66,22 @@ interface CatalogItem {
   sourceStockQty: number
 }
 
+interface AvailableBatchItem {
+  accountingBatchId: number
+  batchNo: string
+  serialNumber?: string | null
+  ponSerialNumber?: string | null
+  stockQty: number
+  inventoryItemId: number | null
+  accountingItemId?: string | null
+  itemName: string
+  itemCode?: string | null
+  itemGroup?: string | null
+  unit: string
+  unitSymbol: string
+  unitPrice: number
+}
+
 interface IssueLineDraft {
   key: string
   requisitionItemId: number | null
@@ -75,6 +91,8 @@ interface IssueLineDraft {
   itemGroup?: string | null
   batchInfo: string
   accountingBatchId?: number | null
+  batchSerialNumber?: string | null
+  batchPonSerial?: string | null
   unit: string
   unitSymbol: string
   onHandQty: number
@@ -126,6 +144,7 @@ function StockOutContent() {
   // Context metadata
   const [branches, setBranches] = useState<BranchItem[]>([])
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([])
+  const [availableBatches, setAvailableBatches] = useState<AvailableBatchItem[]>([])
   const [staffUsers, setStaffUsers] = useState<Array<{ id: number; name?: string | null; email?: string | null; branchId?: number | null }>>([])
   const [companyInfo, setCompanyInfo] = useState<any>(null)
   const [todayAd, setTodayAd] = useState("")
@@ -173,6 +192,7 @@ function StockOutContent() {
     ])
     setBranches(Array.isArray(ctx?.branches) ? ctx.branches : [])
     setCatalogItems(Array.isArray(ctx?.catalogItems) ? ctx.catalogItems : [])
+    setAvailableBatches(Array.isArray(ctx?.availableBatches) ? ctx.availableBatches : [])
     setStaffUsers(Array.isArray(ctx?.users) ? ctx.users : [])
     setCompanyInfo(ctx?.companyInfo || null)
     setTodayAd(ctx?.todayAd || "")
@@ -300,15 +320,141 @@ function StockOutContent() {
     }))
   }, [requisitionChoices])
 
-  const catalogOptions = useMemo(() => {
-    return catalogItems.map((c) => ({
-      value: String(c.inventoryItemId),
+  const itemAndBatchOptions = useMemo(() => {
+    const parentOpts = catalogItems.map((c) => ({
+      value: `item:${c.inventoryItemId}`,
       label: c.name,
       description: [c.itemGroup, c.itemCode, `On Hand: ${fromTag?.branchId ? c.sourceStockQty : c.totalStockQty} ${c.unitSymbol || c.unit}`]
         .filter(Boolean)
         .join(" • "),
+      keywords: [c.name, c.itemCode, c.itemGroup].filter(Boolean).join(" "),
     }))
-  }, [catalogItems, fromTag])
+
+    const batchOpts = availableBatches.map((b) => {
+      const compactBatch = String(b.batchNo || "").replace(/[^a-zA-Z0-9]/g, "")
+      const metaParts = [
+        `Batch: ${b.batchNo} (#${b.accountingBatchId})`,
+        b.serialNumber ? `SNO: ${b.serialNumber}` : null,
+        b.ponSerialNumber ? `PON: ${b.ponSerialNumber}` : null,
+        `Avail: ${b.stockQty} ${b.unitSymbol || b.unit}`,
+      ].filter(Boolean)
+      return {
+        value: `batch:${b.accountingBatchId}`,
+        label: b.itemName,
+        description: metaParts.join(" • "),
+        keywords: [
+          b.batchNo,
+          compactBatch,
+          b.serialNumber,
+          b.ponSerialNumber,
+          `#${b.accountingBatchId}`,
+          String(b.accountingBatchId),
+          b.itemName,
+          b.itemCode,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        searchOnly: true,
+      }
+    })
+
+    return [...parentOpts, ...batchOpts]
+  }, [catalogItems, availableBatches, fromTag])
+
+  const getBatchOptionsForRow = useCallback(
+    (row: IssueLineDraft) => {
+      const scoped = row.inventoryItemId
+        ? availableBatches.filter(
+            (b) =>
+              Number(b.inventoryItemId || 0) === Number(row.inventoryItemId) ||
+              (row.itemName && b.itemName.trim().toLowerCase() === row.itemName.trim().toLowerCase())
+          )
+        : availableBatches
+
+      const opts = scoped.map((b) => {
+        const compactBatch = String(b.batchNo || "").replace(/[^a-zA-Z0-9]/g, "")
+        const details = [
+          !row.inventoryItemId ? b.itemName : null,
+          b.serialNumber ? `SNO: ${b.serialNumber}` : null,
+          b.ponSerialNumber ? `PON: ${b.ponSerialNumber}` : null,
+          `Avail: ${b.stockQty} ${b.unitSymbol || b.unit}`,
+        ].filter(Boolean)
+        return {
+          value: String(b.accountingBatchId),
+          label: `${b.batchNo} (#${b.accountingBatchId})`,
+          description: details.join(" • "),
+          keywords: [
+            b.batchNo,
+            compactBatch,
+            b.serialNumber,
+            b.ponSerialNumber,
+            `#${b.accountingBatchId}`,
+            String(b.accountingBatchId),
+            b.itemName,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        }
+      })
+
+      // Keep already-attached batch visible even if imported via CSV
+      if (row.accountingBatchId && !opts.some((o) => o.value === String(row.accountingBatchId))) {
+        opts.unshift({
+          value: String(row.accountingBatchId),
+          label: `${row.batchInfo || row.accountingBatchId} (#${row.accountingBatchId})`,
+          description: `Avail: ${row.onHandQty} ${row.unitSymbol || row.unit || "Pcs"}`,
+          keywords: `${row.batchInfo} ${row.accountingBatchId}`,
+        })
+      }
+
+      return opts
+    },
+    [availableBatches]
+  )
+
+  const applyBatchToRow = useCallback(
+    (rowIndex: number, batch: AvailableBatchItem) => {
+      const matchedCat = catalogItems.find(
+        (c) =>
+          (batch.inventoryItemId && c.inventoryItemId === batch.inventoryItemId) ||
+          (batch.itemCode && c.itemCode && c.itemCode.trim().toLowerCase() === batch.itemCode.trim().toLowerCase()) ||
+          c.name.trim().toLowerCase() === String(batch.itemName || "").trim().toLowerCase()
+      )
+      const resolvedInvId = matchedCat?.inventoryItemId ?? batch.inventoryItemId
+      const resolvedName = matchedCat?.name || batch.itemName
+      const matchedReq = requestedLines.find(
+        (r) =>
+          (r.inventoryItemId && resolvedInvId && r.inventoryItemId === resolvedInvId) ||
+          r.itemName.trim().toLowerCase() === String(resolvedName || "").trim().toLowerCase()
+      )
+      const batchAvail = Number(batch.stockQty ?? 0)
+      setLines((prev) =>
+        prev.map((row, idx) =>
+          idx === rowIndex
+            ? {
+                ...row,
+                requisitionItemId: matchedReq?.id ?? row.requisitionItemId,
+                inventoryItemId: resolvedInvId || row.inventoryItemId,
+                itemName: resolvedName || row.itemName,
+                itemCode: matchedCat?.itemCode || batch.itemCode || row.itemCode,
+                itemGroup: matchedCat?.itemGroup || batch.itemGroup || row.itemGroup,
+                batchInfo: batch.batchNo,
+                accountingBatchId: batch.accountingBatchId,
+                batchSerialNumber: batch.serialNumber || null,
+                batchPonSerial: batch.ponSerialNumber || null,
+                unit: matchedCat?.unit || batch.unit || "Pieces",
+                unitSymbol: matchedCat?.unitSymbol || batch.unitSymbol || batch.unit || "Pcs",
+                onHandQty: batchAvail,
+                requestedQty: matchedReq?.remainingQty ?? row.requestedQty,
+                issueQty: batchAvail > 0 ? Math.min(batchAvail, row.issueQty > 0 ? row.issueQty : 1) : 1,
+                unitPrice: Number(batch.unitPrice || matchedCat?.salesRate || matchedCat?.purchaseRate || 0),
+              }
+            : row
+        )
+      )
+    },
+    [catalogItems, requestedLines]
+  )
 
   const userOptions = useMemo(() => {
     return staffUsers.map((u) => ({
@@ -413,26 +559,36 @@ function StockOutContent() {
 
       if (matched.length > 0) {
         const importedLines: IssueLineDraft[] = matched.map((m: any) => {
+          const matchedCat = catalogItems.find(
+            (c) =>
+              (m.inventoryItemId && c.inventoryItemId === m.inventoryItemId) ||
+              (m.itemCode && c.itemCode && c.itemCode.trim().toLowerCase() === String(m.itemCode).trim().toLowerCase()) ||
+              c.name.trim().toLowerCase() === String(m.itemName || "").trim().toLowerCase()
+          )
+          const resolvedInvId = matchedCat?.inventoryItemId ?? m.inventoryItemId ?? null
+          const resolvedName = matchedCat?.name || m.itemName || ""
           const matchedReq = requestedLines.find(
             (r) =>
-              (r.inventoryItemId && m.inventoryItemId && r.inventoryItemId === m.inventoryItemId) ||
-              r.itemName.trim().toLowerCase() === String(m.itemName || "").trim().toLowerCase()
+              (r.inventoryItemId && resolvedInvId && r.inventoryItemId === resolvedInvId) ||
+              r.itemName.trim().toLowerCase() === resolvedName.trim().toLowerCase()
           )
           return {
             key: `imp-${m.accountingBatchId}-${Math.random().toString(36).slice(2, 6)}`,
             requisitionItemId: matchedReq?.id ?? null,
-            inventoryItemId: m.inventoryItemId || null,
-            itemName: m.itemName || "",
-            itemCode: m.itemCode || null,
-            itemGroup: m.itemGroup || null,
+            inventoryItemId: resolvedInvId,
+            itemName: resolvedName,
+            itemCode: matchedCat?.itemCode || m.itemCode || null,
+            itemGroup: matchedCat?.itemGroup || m.itemGroup || null,
             batchInfo: m.batchNo || m.inputBatchNumber || "",
             accountingBatchId: m.accountingBatchId || null,
-            unit: m.unit || "Pieces",
-            unitSymbol: m.unitSymbol || m.unit || "Pcs",
+            batchSerialNumber: m.serialNumber || null,
+            batchPonSerial: m.ponSerialNumber || null,
+            unit: matchedCat?.unit || m.unit || "Pieces",
+            unitSymbol: matchedCat?.unitSymbol || m.unitSymbol || m.unit || "Pcs",
             onHandQty: Number(m.stockQty ?? m.onHandQty ?? 0),
             requestedQty: matchedReq?.remainingQty ?? 0,
             issueQty: Number(m.issueQty || 1),
-            unitPrice: Number(m.unitPrice || 0),
+            unitPrice: Number(m.unitPrice || matchedCat?.salesRate || matchedCat?.purchaseRate || 0),
           }
         })
         setLines((prev) => {
@@ -482,9 +638,36 @@ function StockOutContent() {
     return Array.from(map.values())
   }, [requestedLines, lines])
 
-  const handleSelectItemOnRow = (rowIndex: number, invIdStr: string) => {
+  const handleSelectItemOnRow = (rowIndex: number, rawVal: string) => {
+    if (!rawVal) {
+      setLines((prev) => prev.map((row, idx) => (idx === rowIndex ? makeEmptyIssueLine() : row)))
+      return
+    }
+
+    if (rawVal.startsWith("batch:")) {
+      const batchId = Number(rawVal.slice(6))
+      const batch = availableBatches.find((b) => b.accountingBatchId === batchId)
+      if (batch) {
+        applyBatchToRow(rowIndex, batch)
+      }
+      return
+    }
+
+    const invIdStr = rawVal.startsWith("item:") ? rawVal.slice(5) : rawVal
     const cat = catalogItems.find((c) => String(c.inventoryItemId) === invIdStr)
     if (!cat) return
+
+    const itemBatches = availableBatches.filter(
+      (b) =>
+        Number(b.inventoryItemId || 0) === Number(cat.inventoryItemId) ||
+        b.itemName.trim().toLowerCase() === cat.name.trim().toLowerCase()
+    )
+    // If this parent item has exactly 1 available batch, auto-attach it so Batch Number & On Hand populate immediately
+    if (itemBatches.length === 1) {
+      applyBatchToRow(rowIndex, itemBatches[0])
+      return
+    }
+
     const matchedReq = requestedLines.find(
       (r) =>
         (r.inventoryItemId && r.inventoryItemId === cat.inventoryItemId) ||
@@ -500,7 +683,10 @@ function StockOutContent() {
               itemName: cat.name,
               itemCode: cat.itemCode || null,
               itemGroup: cat.itemGroup || null,
-              batchInfo: row.accountingBatchId ? row.batchInfo : (cat.itemCode || ""),
+              batchInfo: "",
+              accountingBatchId: null,
+              batchSerialNumber: null,
+              batchPonSerial: null,
               unit: cat.unit || "Pieces",
               unitSymbol: cat.unitSymbol || cat.unit || "Pcs",
               onHandQty: fromTag?.branchId ? cat.sourceStockQty : cat.totalStockQty,
@@ -510,6 +696,30 @@ function StockOutContent() {
           : row
       )
     )
+  }
+
+  const handleSelectBatchOnRow = (rowIndex: number, batchIdStr: string) => {
+    if (!batchIdStr) {
+      setLines((prev) =>
+        prev.map((row, idx) => {
+          if (idx !== rowIndex) return row
+          const cat = catalogItems.find((c) => c.inventoryItemId === row.inventoryItemId)
+          return {
+            ...row,
+            batchInfo: "",
+            accountingBatchId: null,
+            batchSerialNumber: null,
+            batchPonSerial: null,
+            onHandQty: cat ? (fromTag?.branchId ? cat.sourceStockQty : cat.totalStockQty) : 0,
+          }
+        })
+      )
+      return
+    }
+    const batch = availableBatches.find((b) => String(b.accountingBatchId) === batchIdStr)
+    if (batch) {
+      applyBatchToRow(rowIndex, batch)
+    }
   }
 
   const handleSaveIssue = async (saveAsDraft: boolean) => {
@@ -925,7 +1135,7 @@ function StockOutContent() {
                 <div>
                   <h3 className="text-sm font-semibold">Issued Stock Items</h3>
                   <p className="text-xs text-muted-foreground">
-                    Select an item OR type/scan any Batch Number (e.g. C4CD50D9A753) to auto-select the parent item and attach its batch badge.
+                    Search by Item Name OR Batch Number / MAC / SNO directly inside Name of Items — parent item and batch details auto-fill instantly.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -981,7 +1191,7 @@ function StockOutContent() {
                   <TableHeader className="bg-muted/40">
                     <TableRow>
                       <TableHead className="w-[310px]">Name of Items</TableHead>
-                      <TableHead className="w-[230px]">Batch Number / Lookup</TableHead>
+                      <TableHead className="w-[260px]">Batch Number</TableHead>
                       <TableHead className="w-[100px] text-right">On Hand</TableHead>
                       <TableHead className="w-[120px] text-right">Issue Qty</TableHead>
                       <TableHead className="w-[115px] text-right">Unit Price</TableHead>
@@ -989,27 +1199,33 @@ function StockOutContent() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {lines.map((row, idx) => (
+                    {lines.map((row, idx) => {
+                      const batchOptions = getBatchOptionsForRow(row)
+                      return (
                       <TableRow key={row.key} className="align-top">
-                        <TableCell className="align-top py-3 space-y-1.5">
+                        <TableCell className="align-top py-3 space-y-1">
                           <SearchableSelect
-                            options={catalogOptions}
-                            value={row.inventoryItemId ? String(row.inventoryItemId) : ""}
+                            options={itemAndBatchOptions}
+                            value={row.inventoryItemId ? `item:${row.inventoryItemId}` : ""}
                             onValueChange={(val) => handleSelectItemOnRow(idx, String(val || ""))}
-                            placeholder="Select item..."
-                            searchPlaceholder="Search accounting item..."
+                            placeholder="Select item or search batch..."
+                            searchPlaceholder="Search by item name, batch no, MAC, or SNO..."
+                            emptyMessage="No matching item or available batch found."
                             clearable
                           />
-                          {row.batchInfo && (
-                            <div className="flex flex-wrap items-center gap-1">
-                              <Badge variant="outline" className="font-mono text-[10px] border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300">
-                                Batch: {row.batchInfo}{row.accountingBatchId ? ` (#${row.accountingBatchId})` : ""}
-                              </Badge>
-                            </div>
-                          )}
                         </TableCell>
-                        <TableCell className="align-top py-3">
-                          <div className="flex items-center gap-1">
+                        <TableCell className="align-top py-3 space-y-1">
+                          {batchOptions.length > 0 ? (
+                            <SearchableSelect
+                              options={batchOptions}
+                              value={row.accountingBatchId ? String(row.accountingBatchId) : ""}
+                              onValueChange={(val) => handleSelectBatchOnRow(idx, String(val || ""))}
+                              placeholder={row.inventoryItemId ? "Select batch..." : "Or search batch directly..."}
+                              searchPlaceholder="Search batch no, MAC, SNO, PON..."
+                              emptyMessage="No available batch found."
+                              clearable
+                            />
+                          ) : (
                             <Input
                               value={row.batchInfo}
                               onChange={(e) =>
@@ -1017,27 +1233,20 @@ function StockOutContent() {
                                   prev.map((r, i) => (i === idx ? { ...r, batchInfo: e.target.value } : r))
                                 )
                               }
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault()
-                                  handleResolveBatchOnRow(idx, row.batchInfo)
-                                }
-                              }}
-                              placeholder="Type BatchNo / MAC / SNO + Enter"
+                              placeholder={row.inventoryItemId ? "No tracked batches (optional note)" : "Select item or batch"}
                               className="h-10 font-mono text-xs"
                             />
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="outline"
-                              className="h-10 w-9 shrink-0"
-                              title="Lookup Batch & Auto-Select Item"
-                              disabled={resolvingRowIdx === idx || !row.batchInfo.trim()}
-                              onClick={() => handleResolveBatchOnRow(idx, row.batchInfo)}
-                            >
-                              {resolvingRowIdx === idx ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Search className="h-3.5 w-3.5" />}
-                            </Button>
-                          </div>
+                          )}
+                          {(row.batchSerialNumber || row.batchPonSerial) && (
+                            <div className="text-[10px] font-mono text-muted-foreground truncate">
+                              {[
+                                row.batchSerialNumber ? `SNO: ${row.batchSerialNumber}` : null,
+                                row.batchPonSerial ? `PON: ${row.batchPonSerial}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(" • ")}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="align-top py-3">
                           <div className="h-10 rounded-md border bg-muted/40 px-3 flex items-center justify-end text-xs font-mono font-semibold">
@@ -1097,7 +1306,8 @@ function StockOutContent() {
                           </Button>
                         </TableCell>
                       </TableRow>
-                    ))}
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
