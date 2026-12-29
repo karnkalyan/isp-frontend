@@ -4208,15 +4208,20 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const handleReprovisionAccount = async () => {
     try {
       setServiceActionLoading("account")
-      const response = await apiRequest<{ success: boolean; message: string }>(`/customer/${customerId}/reprovision/account`, {
+      const response = await apiRequest<{ success: boolean; message?: string; error?: string; services?: Array<{ service: string; success: boolean; message?: string }> }>(`/customer/${customerId}/reprovision/account`, {
         method: 'POST',
         headers: { "Content-Type": "application/json" },
       })
       if (response.success) {
         toast.success(response.message || "Account reprovisioned successfully")
-        fetchCustomerData()
+        setProvisionServicesOpen(false)
+        await Promise.all([
+          fetchCustomerData(),
+          fetchAccountingProfile(Number(customerId)),
+        ])
       } else {
-        toast.error(response.message || "Account reprovisioning failed")
+        const svcErr = response.services?.find((s) => !s.success)?.message
+        toast.error(response.error || svcErr || response.message || "Account reprovisioning failed")
       }
     } catch (error: any) {
       console.error("Error reprovisioning Account:", error)
