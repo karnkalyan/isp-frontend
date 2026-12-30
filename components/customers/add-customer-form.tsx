@@ -3267,13 +3267,24 @@ export function AddCustomerForm() {
           setIsProvisioning(false)
           return
         }
+        const fullCustomerName = [formValues.firstName, formValues.middleName, formValues.lastName]
+          .map((s) => String(s || "").trim())
+          .filter(Boolean)
+          .join(" ")
+        const validRadiusCred = wirelessCredentials.find(c => c.username)
+        const addressText = [formValues.streetAddress, formValues.city, formValues.state, formValues.zipCode]
+          .map((s) => String(s || "").trim())
+          .filter(Boolean)
+          .join(", ")
         servicesPayload.push({
           service: accountingService.code,
           data: {
-            Name: `${formValues.firstName} ${formValues.lastName}`,
+            Name: fullCustomerName,
+            name: fullCustomerName,
+            username: validRadiusCred?.username || createdCustomer.customerUniqueId || "",
             ReferenceId: createdCustomer.customerUniqueId,
             PanNo: formValues.panNumber,
-            Address: `${formValues.streetAddress}, ${formValues.city}, ${formValues.state}, ${formValues.zipCode}`,
+            Address: addressText,
             City: formValues.city,
             Province: formValues.state,
             PostalCode: formValues.zipCode,
@@ -3281,7 +3292,7 @@ export function AddCustomerForm() {
             Phone: formValues.phoneNumber,
             Email: formValues.email,
             Website: '',
-            ContactPerson: `${formValues.firstName} ${formValues.lastName}`,
+            ContactPerson: fullCustomerName,
             ContactPersonPhone: formValues.phoneNumber,
             Bank: '',
             AcNo: '',
