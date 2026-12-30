@@ -32,6 +32,7 @@ export function InventoryLifecycle() {
   const [pageSize, setPageSize] = useState(25)
   const [selectedItem, setSelectedItem] = useState<any | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [loadingBatchHistory, setLoadingBatchHistory] = useState(false)
   const { selectedBranchId } = useBranch()
 
   useEffect(() => {
@@ -110,9 +111,21 @@ export function InventoryLifecycle() {
     return filteredItems.slice(start, start + pageSize)
   }, [filteredItems, safePage, pageSize])
 
-  const handleOpenHistory = (item: any) => {
+  const handleOpenHistory = async (item: any) => {
     setSelectedItem(item)
     setDialogOpen(true)
+    if (item?.recordKind === "BATCH" && item?.batchId) {
+      setLoadingBatchHistory(true)
+      try {
+        const res: any = await apiRequest(`/inventory/batches/${item.batchId}/logs`)
+        if (Array.isArray(res?.logs)) {
+          setSelectedItem((prev: any) => prev && prev.id === item.id ? { ...prev, logs: res.logs } : prev)
+        }
+      } catch {
+      } finally {
+        setLoadingBatchHistory(false)
+      }
+    }
   }
 
   return (
@@ -294,7 +307,11 @@ export function InventoryLifecycle() {
 
           <div className="py-4">
             <div className="max-h-[380px] overflow-y-auto pr-2 space-y-6 relative pl-6 before:absolute before:inset-y-0 before:left-2.5 before:w-0.5 before:bg-slate-200 dark:before:bg-slate-700">
-              {selectedItem?.logs && selectedItem.logs.length > 0 ? (
+              {loadingBatchHistory ? (
+                <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Loading full batch history...
+                </div>
+              ) : selectedItem?.logs && selectedItem.logs.length > 0 ? (
                 selectedItem.logs.map((log: any, idx: number) => (
                   <div key={log.id} className="relative flex flex-col gap-1">
                     <div className="absolute -left-[20px] top-1.5 flex items-center justify-center w-3 h-3 rounded-full border border-background bg-primary">
