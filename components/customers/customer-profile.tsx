@@ -4318,7 +4318,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           }))
         setStaffReceivers(filtered)
       })
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setStaffReceiversLoading(false))
   }, [deleteDeviceOpen, returnHardwareOpen, staffReceivers.length])
 
@@ -5662,7 +5662,7 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
           }
         }}
       >
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               Adjust / Discount Invoice #{adjustOrderTarget?.invoiceId || adjustOrderTarget?.id}
@@ -5671,18 +5671,18 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
               Edit item names &amp; amounts, add custom charges, apply a flat or percentage discount, or remove items. Taxes &amp; VAT recalculate automatically.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="space-y-5 py-2">
             <div>
-              <h4 className="text-sm font-semibold mb-2">Current Items & Adjustments</h4>
+              <h4 className="text-sm font-semibold mb-2">Current Items &amp; Adjustments</h4>
               {adjustOrderTarget?.items && adjustOrderTarget.items.length > 0 ? (
-                <div className="border rounded-lg divide-y max-h-64 overflow-y-auto">
+                <div className="border rounded-lg divide-y max-h-80 overflow-y-auto">
                   {adjustOrderTarget.items.map((item: any) => {
                     const isDiscount = Number(item.itemPrice) < 0
                     const isEditing = editingAdjustItemId === item.id
                     return (
-                      <div key={item.id} className="flex justify-between items-center gap-2 p-2.5 text-sm">
-                        <div className="min-w-0 flex-1 pr-2">
-                          {!isEditing && <div className="font-medium truncate">{item.itemName}</div>}
+                      <div key={item.id} className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2 p-3 text-sm">
+                        <div className="min-w-0 flex-1">
+                          {!isEditing && <div className="font-medium break-words">{item.itemName}</div>}
                           {isEditing ? (
                             <div className="space-y-1.5 mt-0.5">
                               <InvoiceItemSelector
@@ -6722,3431 +6722,3431 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
       </Dialog>
 
       <div data-profile-shell="true" className="app-profile-shell space-y-5">
-      <div data-profile-rail="true" className="app-profile-rail space-y-4">
-      <CardContainer title="Customer Information" className="app-profile-hero bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-            <Avatar className="h-16 w-16 ring-2 ring-primary/20 ring-offset-2">
-              {getCustomerProfilePictureUrl() && (
-                <AvatarImage src={getCustomerProfilePictureUrl()} alt={getCustomerFullName()} />
-              )}
-              <AvatarFallback className="bg-gradient-to-br from-primary to-primary/70 text-white">
-                {getCustomerInitials()}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-bold">{getCustomerFullName()}</h2>
-                <div className="flex items-center gap-2">
-                  {getStatusBadge(customer.status)}
-                  {latestSubscription?.isTrial && (
-                    <Badge className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0">TRIAL</Badge>
+        <div data-profile-rail="true" className="app-profile-rail space-y-4">
+          <CardContainer title="Customer Information" className="app-profile-hero bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                <Avatar className="h-16 w-16 ring-2 ring-primary/20 ring-offset-2">
+                  {getCustomerProfilePictureUrl() && (
+                    <AvatarImage src={getCustomerProfilePictureUrl()} alt={getCustomerFullName()} />
                   )}
-                  {customer.isRechargeable && (
-                    <Badge className="bg-gradient-to-r from-purple-500 to-pink-600 text-white border-0">RECHARGEABLE</Badge>
-                  )}
-                  {customer.referencedById && (
-                    <Badge className="bg-gradient-to-r from-cyan-500 to-teal-600 text-white border-0">REFERRED</Badge>
-                  )}
-                  <Badge className={String(customer.ontRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
-                    ACS {String(customer.ontRealtimeStatus || 'offline').toUpperCase()}
-                  </Badge>
-                  <Badge className={(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
-                    RADIUS {(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'ONLINE' : String(customer.radiusRealtimeStatus || 'offline').toUpperCase()}
-                  </Badge>
+                  <AvatarFallback className="bg-gradient-to-br from-primary to-primary/70 text-white">
+                    {getCustomerInitials()}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-2xl font-bold">{getCustomerFullName()}</h2>
+                    <div className="flex items-center gap-2">
+                      {getStatusBadge(customer.status)}
+                      {latestSubscription?.isTrial && (
+                        <Badge className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0">TRIAL</Badge>
+                      )}
+                      {customer.isRechargeable && (
+                        <Badge className="bg-gradient-to-r from-purple-500 to-pink-600 text-white border-0">RECHARGEABLE</Badge>
+                      )}
+                      {customer.referencedById && (
+                        <Badge className="bg-gradient-to-r from-cyan-500 to-teal-600 text-white border-0">REFERRED</Badge>
+                      )}
+                      <Badge className={String(customer.ontRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
+                        ACS {String(customer.ontRealtimeStatus || 'offline').toUpperCase()}
+                      </Badge>
+                      <Badge className={(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'bg-green-600 text-white' : 'bg-red-600 text-white'}>
+                        RADIUS {(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'ONLINE' : String(customer.radiusRealtimeStatus || 'offline').toUpperCase()}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 text-sm text-muted-foreground mt-1">
+                    <div className="flex items-center"><Shield className="mr-1 h-4 w-4" /> ID Number: {customer.idNumber || "N/A"}</div>
+                    <button type="button" className={`flex items-center hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.phoneNumber)}>
+                      <Phone className="mr-1 h-4 w-4" /> Mobile: {customer.phoneNumber}
+                    </button>
+                    {customer.secondaryPhone && (
+                      <button type="button" className={`flex items-center hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.secondaryPhone)}>
+                        <Phone className="mr-1 h-4 w-4" /> Secondary: {customer.secondaryPhone}
+                      </button>
+                    )}
+                    <div className="flex items-center"><Mail className="mr-1 h-4 w-4" /> Email: {customer.email}</div>
+                    <div className="flex items-center"><Calendar className="mr-1 h-4 w-4" /> Member Since: {formatDate(customer.createdAt)}</div>
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-2">
+                    Customer ID: {customer.customerUniqueId || `CUST-${customer.id.toString().padStart(3, '0')}`} | ISP: {customer.isp.companyName}
+                    {((customer as any).organizationName || (customer as any).branch?.parent?.name || (customer as any).branch?.name) && (
+                      <> | Org: {(customer as any).organizationName || (customer as any).branch?.parent?.name || (customer as any).branch?.name}</>
+                    )}
+                    {((customer as any).branchName || (customer as any).subBranch?.name || (customer as any).branch?.name) && (
+                      <> | Branch: {(customer as any).branchName || (customer as any).subBranch?.name || (customer as any).branch?.name}</>
+                    )}
+                    {" "}| Lead ID: {customer.leadId || "N/A"}
+                  </div>
                 </div>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-2 sm:gap-4 text-sm text-muted-foreground mt-1">
-                <div className="flex items-center"><Shield className="mr-1 h-4 w-4" /> ID Number: {customer.idNumber || "N/A"}</div>
-                <button type="button" className={`flex items-center hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.phoneNumber)}>
-                  <Phone className="mr-1 h-4 w-4" /> Mobile: {customer.phoneNumber}
-                </button>
-                {customer.secondaryPhone && (
-                  <button type="button" className={`flex items-center hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.secondaryPhone)}>
-                    <Phone className="mr-1 h-4 w-4" /> Secondary: {customer.secondaryPhone}
-                  </button>
-                )}
-                <div className="flex items-center"><Mail className="mr-1 h-4 w-4" /> Email: {customer.email}</div>
-                <div className="flex items-center"><Calendar className="mr-1 h-4 w-4" /> Member Since: {formatDate(customer.createdAt)}</div>
-              </div>
-              <div className="text-xs text-muted-foreground mt-2">
-                Customer ID: {customer.customerUniqueId || `CUST-${customer.id.toString().padStart(3, '0')}`} | ISP: {customer.isp.companyName}
-                {((customer as any).organizationName || (customer as any).branch?.parent?.name || (customer as any).branch?.name) && (
-                  <> | Org: {(customer as any).organizationName || (customer as any).branch?.parent?.name || (customer as any).branch?.name}</>
-                )}
-                {((customer as any).branchName || (customer as any).subBranch?.name || (customer as any).branch?.name) && (
-                  <> | Branch: {(customer as any).branchName || (customer as any).subBranch?.name || (customer as any).branch?.name}</>
-                )}
-                {" "}| Lead ID: {customer.leadId || "N/A"}
               </div>
             </div>
+          </CardContainer>
+
+          <div data-profile-actions="true" className="app-profile-actions flex flex-wrap gap-2 p-2 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-lg shadow-sm">
+            {canProvisionServices && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-violet-600 to-purple-600 text-white border-0 shadow-sm" onClick={() => setProvisionServicesOpen(true)}>
+                <Zap className="mr-2 h-4 w-4" /> Activate / Provision Services
+              </Button>
+            )}
+            {canProvisionServices && (customer.serviceDetails?.some(service => service.status !== "active") || customer.devices?.some(device => device.deviceType === "ONT" && device.provisioningStatus !== "active")) && (
+              <Button size="sm" variant="outline" className="h-9 border-emerald-600 text-emerald-700" onClick={markProvisioningComplete} disabled={provisioningStatusSaving}>
+                {provisioningStatusSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />} Mark Provisioning Complete
+              </Button>
+            )}
+            {canRenewPackage && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setRenewPackageOpen(true)}>
+                <RefreshCw className="mr-2 h-4 w-4" /> Renew Package
+              </Button>
+            )}
+            {canCreateInvoice && (
+              <Button size="sm" variant="outline" className="h-9" onClick={() => setCreateInvoiceOpen(true)}>
+                <FileText className="mr-2 h-4 w-4" /> Create Invoice
+              </Button>
+            )}
+            {canSyncAcs && (
+              <Button size="sm" variant="outline" className="h-9" onClick={syncAcsDevice} disabled={acsSyncing}>
+                {acsSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />} Sync ACS
+              </Button>
+            )}
+            {canChangeRadiusUsername && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangeUsernameOpen(true)}>
+                <User className="mr-2 h-4 w-4" /> Change Radius Username
+              </Button>
+            )}
+            {canChangeRadiusPassword && (
+              <Button
+                size="sm"
+                className="h-9 bg-gradient-to-r from-sky-500 to-cyan-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
+                onClick={() => {
+                  const selected = customer.connectionUsers.find((item) => String(item.id) === selectedConnectionUser) || customer.connectionUsers[0]
+                  if (selected) openRadiusPasswordDialog(selected)
+                  else toast.error("No connection user is available")
+                }}
+              >
+                <Key className="mr-2 h-4 w-4" /> Change Radius Password
+              </Button>
+            )}
+            {canChangePackage && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-amber-500 to-orange-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangePackageOpen(true)}>
+                <Package className="mr-2 h-4 w-4" /> Change Packages
+              </Button>
+            )}
+            {canMacReset && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setResetMacOpen(true)}>
+                <RefreshCw className="mr-2 h-4 w-4" /> MAC RESET
+              </Button>
+            )}
+            {canReprovisionRadius && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={openReprovisionRadiusDialog} disabled={serviceActionLoading === "radius"}>
+                {serviceActionLoading === "radius" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
+                Reprovision Radius
+              </Button>
+            )}
+            {canSyncRadiusExpiry && (
+              <Button
+                size="sm"
+                className="h-9 bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
+                onClick={async () => {
+                  setSyncingRadiusExpiry(true)
+                  try {
+                    const res = await apiRequest<{ success: boolean; message?: string; expiryDate?: string }>(`/customer/${customerId}/radius/sync-expiry`, {
+                      method: "POST",
+                    })
+                    toast.success(res?.message || "RADIUS expiration synced")
+                    fetchRadiusAuthLogs()
+                  } catch (err: any) {
+                    toast.error(err?.message || "Failed to sync RADIUS expiration")
+                  } finally {
+                    setSyncingRadiusExpiry(false)
+                  }
+                }}
+                disabled={syncingRadiusExpiry}
+              >
+                {syncingRadiusExpiry ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                Sync Expiration to RADIUS
+              </Button>
+            )}
+            {canReprovisionNettv && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-pink-500 to-purple-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setNettvProvisionOpen(true)} disabled={serviceActionLoading === "nettv"}>
+                {serviceActionLoading === "nettv" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Tv className="mr-2 h-4 w-4" />}
+                Reprovision NetTV
+              </Button>
+            )}
+            {canOpenNettv && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9"
+                onClick={() => {
+                  const username = getLinkedNettvUsername(customer)
+                  if (username) router.push(`/nettv?subscriber=${encodeURIComponent(username)}`)
+                }}
+                disabled={!getLinkedNettvUsername(customer) || !isNettvProvisioned}
+              >
+                <ExternalLink className="mr-2 h-4 w-4" /> Open NetTV Details
+              </Button>
+            )}
+            {canReprovisionAccount && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleReprovisionAccount} disabled={serviceActionLoading === "account"}>
+                {serviceActionLoading === "account" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
+                Reprovision Account
+              </Button>
+            )}
+            {canDisconnectSession && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-yellow-500 to-amber-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDisconnectSession} disabled={serviceActionLoading === "disconnect"}>
+                {serviceActionLoading === "disconnect" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WifiOff className="mr-2 h-4 w-4" />}
+                Disconnect Session
+              </Button>
+            )}
+            {canDeleteCustomer && (
+              <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDeleteCustomer} disabled={actionLoading}>
+                {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
+                Delete Customer
+              </Button>
+            )}
+            {canEditCustomerDetails && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 border-blue-300 hover:bg-blue-50 hover:text-blue-800 dark:hover:bg-blue-950/20"
+                onClick={openEditCustomerDialog}
+              >
+                <Pencil className="mr-2 h-4 w-4 text-blue-500" /> Edit Customer
+              </Button>
+            )}
+            {canEditLead && customer?.leadId && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:bg-amber-950/20"
+                onClick={() => router.push(`/leads/edit/${customer.leadId}`)}
+              >
+                <Pencil className="mr-2 h-4 w-4 text-amber-500" /> Edit Lead Details
+              </Button>
+            )}
           </div>
         </div>
-      </CardContainer>
 
-      <div data-profile-actions="true" className="app-profile-actions flex flex-wrap gap-2 p-2 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 rounded-lg shadow-sm">
-        {canProvisionServices && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-violet-600 to-purple-600 text-white border-0 shadow-sm" onClick={() => setProvisionServicesOpen(true)}>
-            <Zap className="mr-2 h-4 w-4" /> Activate / Provision Services
-          </Button>
-        )}
-        {canProvisionServices && (customer.serviceDetails?.some(service => service.status !== "active") || customer.devices?.some(device => device.deviceType === "ONT" && device.provisioningStatus !== "active")) && (
-          <Button size="sm" variant="outline" className="h-9 border-emerald-600 text-emerald-700" onClick={markProvisioningComplete} disabled={provisioningStatusSaving}>
-            {provisioningStatusSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-2 h-4 w-4" />} Mark Provisioning Complete
-          </Button>
-        )}
-        {canRenewPackage && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-green-500 to-emerald-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setRenewPackageOpen(true)}>
-            <RefreshCw className="mr-2 h-4 w-4" /> Renew Package
-          </Button>
-        )}
-        {canCreateInvoice && (
-          <Button size="sm" variant="outline" className="h-9" onClick={() => setCreateInvoiceOpen(true)}>
-            <FileText className="mr-2 h-4 w-4" /> Create Invoice
-          </Button>
-        )}
-        {canSyncAcs && (
-          <Button size="sm" variant="outline" className="h-9" onClick={syncAcsDevice} disabled={acsSyncing}>
-            {acsSyncing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />} Sync ACS
-          </Button>
-        )}
-        {canChangeRadiusUsername && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-blue-500 to-indigo-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangeUsernameOpen(true)}>
-            <User className="mr-2 h-4 w-4" /> Change Radius Username
-          </Button>
-        )}
-        {canChangeRadiusPassword && (
-          <Button
-            size="sm"
-            className="h-9 bg-gradient-to-r from-sky-500 to-cyan-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
-            onClick={() => {
-              const selected = customer.connectionUsers.find((item) => String(item.id) === selectedConnectionUser) || customer.connectionUsers[0]
-              if (selected) openRadiusPasswordDialog(selected)
-              else toast.error("No connection user is available")
-            }}
-          >
-            <Key className="mr-2 h-4 w-4" /> Change Radius Password
-          </Button>
-        )}
-        {canChangePackage && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-amber-500 to-orange-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setChangePackageOpen(true)}>
-            <Package className="mr-2 h-4 w-4" /> Change Packages
-          </Button>
-        )}
-        {canMacReset && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setResetMacOpen(true)}>
-            <RefreshCw className="mr-2 h-4 w-4" /> MAC RESET
-          </Button>
-        )}
-        {canReprovisionRadius && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-indigo-500 to-violet-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={openReprovisionRadiusDialog} disabled={serviceActionLoading === "radius"}>
-            {serviceActionLoading === "radius" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Key className="mr-2 h-4 w-4" />}
-            Reprovision Radius
-          </Button>
-        )}
-        {canSyncRadiusExpiry && (
-          <Button
-            size="sm"
-            className="h-9 bg-gradient-to-r from-cyan-600 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all"
-            onClick={async () => {
-              setSyncingRadiusExpiry(true)
-              try {
-                const res = await apiRequest<{ success: boolean; message?: string; expiryDate?: string }>(`/customer/${customerId}/radius/sync-expiry`, {
-                  method: "POST",
-                })
-                toast.success(res?.message || "RADIUS expiration synced")
-                fetchRadiusAuthLogs()
-              } catch (err: any) {
-                toast.error(err?.message || "Failed to sync RADIUS expiration")
-              } finally {
-                setSyncingRadiusExpiry(false)
-              }
-            }}
-            disabled={syncingRadiusExpiry}
-          >
-            {syncingRadiusExpiry ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-            Sync Expiration to RADIUS
-          </Button>
-        )}
-        {canReprovisionNettv && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-pink-500 to-purple-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={() => setNettvProvisionOpen(true)} disabled={serviceActionLoading === "nettv"}>
-            {serviceActionLoading === "nettv" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Tv className="mr-2 h-4 w-4" />}
-            Reprovision NetTV
-          </Button>
-        )}
-        {canOpenNettv && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-9"
-            onClick={() => {
-              const username = getLinkedNettvUsername(customer)
-              if (username) router.push(`/nettv?subscriber=${encodeURIComponent(username)}`)
-            }}
-            disabled={!getLinkedNettvUsername(customer) || !isNettvProvisioned}
-          >
-            <ExternalLink className="mr-2 h-4 w-4" /> Open NetTV Details
-          </Button>
-        )}
-        {canReprovisionAccount && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-cyan-500 to-blue-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleReprovisionAccount} disabled={serviceActionLoading === "account"}>
-            {serviceActionLoading === "account" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <CreditCard className="mr-2 h-4 w-4" />}
-            Reprovision Account
-          </Button>
-        )}
-        {canDisconnectSession && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-yellow-500 to-amber-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDisconnectSession} disabled={serviceActionLoading === "disconnect"}>
-            {serviceActionLoading === "disconnect" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <WifiOff className="mr-2 h-4 w-4" />}
-            Disconnect Session
-          </Button>
-        )}
-        {canDeleteCustomer && (
-          <Button size="sm" className="h-9 bg-gradient-to-r from-red-500 to-rose-600 text-white border-0 shadow-sm hover:shadow-md transition-all" onClick={handleDeleteCustomer} disabled={actionLoading}>
-            {actionLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Trash2 className="mr-2 h-4 w-4" />}
-            Delete Customer
-          </Button>
-        )}
-        {canEditCustomerDetails && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-9 border-blue-300 hover:bg-blue-50 hover:text-blue-800 dark:hover:bg-blue-950/20"
-            onClick={openEditCustomerDialog}
-          >
-            <Pencil className="mr-2 h-4 w-4 text-blue-500" /> Edit Customer
-          </Button>
-        )}
-        {canEditLead && customer?.leadId && (
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-9 border-amber-300 hover:bg-amber-50 hover:text-amber-800 dark:hover:bg-amber-950/20"
-            onClick={() => router.push(`/leads/edit/${customer.leadId}`)}
-          >
-            <Pencil className="mr-2 h-4 w-4 text-amber-500" /> Edit Lead Details
-          </Button>
-        )}
-      </div>
-      </div>
+        <div data-profile-workspace="true" className="app-profile-workspace min-w-0">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+            <TabsList className="app-profile-tabs w-full flex overflow-x-auto justify-start h-auto p-1 rounded-lg bg-gradient-to-r from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 scrollbar-none">
+              {canSeeTabOverview && <TabsTrigger value="overview" className="flex-1 flex-shrink-0"><User className="mr-2 h-4 w-4" />Overview</TabsTrigger>}
+              {canSeeTabBilling && <TabsTrigger value="billing" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Billing</TabsTrigger>}
+              {canSeeTabDevices && <TabsTrigger value="devices" className="flex-1 flex-shrink-0"><Wifi className="mr-2 h-4 w-4" />Devices</TabsTrigger>}
+              {canSeeTabUsage && <TabsTrigger value="usage" className="flex-1 flex-shrink-0"><BarChart className="mr-2 h-4 w-4" />Usage</TabsTrigger>}
+              {canSeeTabRealtime && <TabsTrigger value="realtime" className="flex-1 flex-shrink-0"><Activity className="mr-2 h-4 w-4" />Realtime Usage</TabsTrigger>}
+              {canSeeTabDocuments && <TabsTrigger value="documents" className="flex-1 flex-shrink-0"><FileText className="mr-2 h-4 w-4" />Documents</TabsTrigger>}
+              {canSeeTabRadius && <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>}
+              {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
+              {canSeeTabAccounting && <TabsTrigger value="accounting" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Accounting</TabsTrigger>}
+              {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
+              {canSeeTabNotes && <TabsTrigger value="notes" className="flex-1 flex-shrink-0"><StickyNote className="mr-2 h-4 w-4" />Notes{customerNotes.length > 0 ? ` (${customerNotes.length})` : ""}</TabsTrigger>}
+              {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
+              {canSeeTabSmsLogs && <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>}
+            </TabsList>
 
-      <div data-profile-workspace="true" className="app-profile-workspace min-w-0">
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="app-profile-tabs w-full flex overflow-x-auto justify-start h-auto p-1 rounded-lg bg-gradient-to-r from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-700 scrollbar-none">
-          {canSeeTabOverview && <TabsTrigger value="overview" className="flex-1 flex-shrink-0"><User className="mr-2 h-4 w-4" />Overview</TabsTrigger>}
-          {canSeeTabBilling && <TabsTrigger value="billing" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Billing</TabsTrigger>}
-          {canSeeTabDevices && <TabsTrigger value="devices" className="flex-1 flex-shrink-0"><Wifi className="mr-2 h-4 w-4" />Devices</TabsTrigger>}
-          {canSeeTabUsage && <TabsTrigger value="usage" className="flex-1 flex-shrink-0"><BarChart className="mr-2 h-4 w-4" />Usage</TabsTrigger>}
-          {canSeeTabRealtime && <TabsTrigger value="realtime" className="flex-1 flex-shrink-0"><Activity className="mr-2 h-4 w-4" />Realtime Usage</TabsTrigger>}
-          {canSeeTabDocuments && <TabsTrigger value="documents" className="flex-1 flex-shrink-0"><FileText className="mr-2 h-4 w-4" />Documents</TabsTrigger>}
-          {canSeeTabRadius && <TabsTrigger value="radius" className="flex-1 flex-shrink-0"><Key className="mr-2 h-4 w-4" />Radius Login</TabsTrigger>}
-          {canSeeTabNettv && <TabsTrigger value="nettv" className="flex-1 flex-shrink-0"><Tv className="mr-2 h-4 w-4" />NetTV</TabsTrigger>}
-          {canSeeTabAccounting && <TabsTrigger value="accounting" className="flex-1 flex-shrink-0"><CreditCard className="mr-2 h-4 w-4" />Accounting</TabsTrigger>}
-          {canSeeTabSupport && <TabsTrigger value="support" className="flex-1 flex-shrink-0"><LifeBuoy className="mr-2 h-4 w-4" />Support</TabsTrigger>}
-          {canSeeTabNotes && <TabsTrigger value="notes" className="flex-1 flex-shrink-0"><StickyNote className="mr-2 h-4 w-4" />Notes{customerNotes.length > 0 ? ` (${customerNotes.length})` : ""}</TabsTrigger>}
-          {canSeeTabAudit && <TabsTrigger value="audit" className="flex-1 flex-shrink-0"><History className="mr-2 h-4 w-4" />Audit Logs</TabsTrigger>}
-          {canSeeTabSmsLogs && <TabsTrigger value="sms-logs" className="flex-1 flex-shrink-0"><Mail className="mr-2 h-4 w-4" />SMS Logs</TabsTrigger>}
-        </TabsList>
-
-        <TabsContent value="overview" className="app-profile-overview flex flex-col gap-4">
-          <div data-profile-section="row-1" className="app-profile-grid-3 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <CardContainer title="Account Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Customer ID:</span>
-                    <span className="font-medium">{customer.customerUniqueId || `CUST-${customer.id.toString().padStart(3, '0')}`}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Primary Username:</span>
-                    <span className="font-medium">{customer.connectionUsers.length > 0 ? customer.connectionUsers[0].username : "N/A"}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">ID Number:</span>
-                    <span className="font-medium">{customer.idNumber || "N/A"}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">PAN Number:</span>
-                    <span className="font-medium">{customer.panNo || "N/A"}</span>
-                  </div>
-                  {canEditProfile && (
-                    <Button type="button" size="sm" variant="outline" className="mt-1 w-full" onClick={openIdentityDialog}>
-                      <Pencil className="mr-2 h-4 w-4" /> Update ID & PAN
-                    </Button>
-                  )}
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Full Name:</span>
-                    <span className="font-medium">{getCustomerFullName()}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Email Address:</span>
-                    <span className="font-medium text-blue-500">{customer.email}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Phone Number:</span>
-                    <button type="button" className={`font-medium hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.phoneNumber)}>{customer.phoneNumber}</button>
-                  </div>
-                  {customer.secondaryPhone && (
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Secondary Phone:</span>
-                      <button type="button" className={`font-medium hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.secondaryPhone)}>{customer.secondaryPhone}</button>
-                    </div>
-                  )}
-                  <div className="flex justify-between gap-4 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground shrink-0">Address:</span>
-                    <span className="font-medium text-right">
-                      {customer.fullAddress || customer.address || [customer.street, (customer as any).city, customer.district, customer.state].filter(Boolean).join(", ") || "N/A"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Account Status:</span>
-                    <span className="font-medium">{getStatusBadge(customer.status)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Registration Date:</span>
-                    <span className="font-medium">{formatDate(customer.createdAt)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Last Updated:</span>
-                    <span className="font-medium">{formatDate(customer.updatedAt)}</span>
-                  </div>
-                </div>
-              </div>
-            </CardContainer>
-
-            <CardContainer title="Service Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">ISP Provider:</span>
-                    <span className="font-medium">{customer.isp.companyName}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Organization:</span>
-                    <div className="text-right">
-                      <div className="font-medium">
-                        {(customer as any).organizationName ||
-                          (customer as any).subBranch?.parent?.name ||
-                          (customer as any).branch?.parent?.name ||
-                          (customer as any).branch?.name ||
-                          "N/A"}
-                      </div>
-                      {((customer as any).organizationCode || (customer as any).branch?.parent?.code || (customer as any).branch?.code) && (
-                        <div className="text-xs text-muted-foreground">
-                          Code: {(customer as any).organizationCode || (customer as any).branch?.parent?.code || (customer as any).branch?.code}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Branch:</span>
-                    <div className="text-right">
-                      <div className="font-medium">
-                        {(customer as any).branchName ||
-                          (customer as any).subBranch?.name ||
-                          (customer as any).branch?.name ||
-                          "N/A"}
-                      </div>
-                      {((customer as any).branchCode || (customer as any).subBranch?.code || (customer as any).branch?.code) && (
-                        <div className="text-xs text-muted-foreground">
-                          Code: {(customer as any).branchCode || (customer as any).subBranch?.code || (customer as any).branch?.code}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {customer.membership && (
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Membership:</span>
-                      <div className="text-right">
-                        <div className="font-medium">{customer.membership.name}</div>
-                        <div className="text-xs text-muted-foreground">Code: {customer.membership.code}</div>
-                      </div>
-                    </div>
-                  )}
-                  {customer.installedBy && (
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Installed By:</span>
-                      <div className="text-right">
-                        <div className="font-medium">{customer.installedBy.name}</div>
-                        <div className="text-xs text-muted-foreground">{customer.installedBy.email}</div>
-                      </div>
-                    </div>
-                  )}
-                  {customer.referencedBy && (
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Referred By:</span>
-                      <div className="text-right">
-                        <div className="font-medium">{customer.referencedBy.firstName} {customer.referencedBy.lastName}</div>
-                        <div className="text-xs text-muted-foreground">{customer.referencedBy.email}</div>
-                      </div>
-                    </div>
-                  )}
-                  {customer.existingISP && (
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Previous ISP:</span>
-                      <div className="text-right">
-                        <div className="font-medium">{customer.existingISP.name}</div>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Lead ID:</span>
-                    <span className="font-medium flex items-center gap-1.5">
-                      {customer.leadId ? (
-                        <>
-                          <span>{customer.leadId}</span>
-                          <span
-                            className="text-xs text-blue-500 hover:text-blue-600 cursor-pointer hover:underline flex items-center ml-1"
-                            onClick={() => router.push(`/leads/edit/${customer.leadId}`)}
-                          >
-                            (Edit Lead)
-                          </span>
-                        </>
-                      ) : (
-                        "N/A"
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Reference Status:</span>
-                    <span className="font-medium">{customer.referencedById ? "Yes" : "No"}</span>
-                  </div>
-                </div>
-              </div>
-            </CardContainer>
-
-            <CardContainer title="Subscription & Billing" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Current Package:</span>
-                    <span className="font-medium">{customer.subscribedPkg.packageName}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Package Price (Renewal W/ Tax):</span>
-                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                      {formatPrice((customer.subscribedPkg as any).renewAmountWithTax ?? customer.subscribedPkg.price)}
-                    </span>
-                  </div>
-                  {(customer.subscribedPkg as any).initialTotalWithTax != null && (
-                    <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                      <span className="text-muted-foreground">Initial Total (W/ Tax):</span>
-                      <span className="font-medium">{formatPrice((customer.subscribedPkg as any).initialTotalWithTax)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Base Price (Excl. Tax):</span>
-                    <span className="font-medium">{formatPrice(customer.subscribedPkg.price)}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Billing Cycle:</span>
-                    <span className="font-medium capitalize">{customer.subscribedPkg.packageDuration}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Subscription Type:</span>
-                    <span className="font-medium">{customer.isRechargeable ? "Rechargeable" : "Standard"}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Payment Method:</span>
-                    <span className="font-medium">Not set</span>
-                  </div>
-                  {latestSubscription && (
-                    <>
-                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Current Status:</span>
-                        <Badge className={latestSubscription.isPaused ? "bg-amber-600 text-white" : "bg-green-600 text-white"}>{latestSubscription.isPaused ? "PAUSED" : latestSubscription.isTrial ? "TRIAL" : "ACTIVE"}</Badge>
-                      </div>
-                      {latestSubscription.isPaused && latestSubscription.pauseReason && (
-                        <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-amber-800 dark:text-amber-200">Pause Comment:</span>
-                            {latestSubscription.pausedByName && (
-                              <span className="text-[11px] text-amber-700 dark:text-amber-300">By {latestSubscription.pausedByName}</span>
-                            )}
-                          </div>
-                          <span className="text-amber-950 dark:text-amber-100 break-words">{latestSubscription.pauseReason}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Plan Start:</span>
-                        <span className="font-medium">{formatDate(latestSubscription.planStart)}</span>
-                      </div>
-                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Plan End:</span>
-                        <span className="font-medium">{formatDate(latestSubscription.planEnd)}</span>
-                      </div>
-                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Days Remaining:</span>
-                        <span className={`font-medium ${daysUntilExpiry < 7 ? "text-red-500" : daysUntilExpiry < 30 ? "text-amber-500" : "text-green-500"}`}>
-                          {daysUntilExpiry} days
-                        </span>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </CardContainer>
-          </div>
-
-          <div data-profile-section="row-2" className="app-profile-grid-3 grid grid-cols-1 md:grid-cols-3 gap-4">
-            <CardContainer title="Connection Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Connection Type:</span>
-                    <span className="font-medium">{getConnectionType()}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Provisioning Status:</span>
-                    <Badge className={String(getProvisioningStatus()).toLowerCase() === 'active' ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'}>
-                      {String(getProvisioningStatus()).toUpperCase()}
-                    </Badge>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Device Model:</span>
-                    <span className="font-medium">{getDeviceModel()}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">MAC Address:</span>
-                    <span className="font-medium">{getMacAddress()}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Assigned Package:</span>
-                    <span className="font-medium">{customer.packagePrice?.packageName || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Subscribed Package:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packageName || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">ONT Status (ACS):</span>
-                    <Badge className={String(customer.ontRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
-                      {String(customer.ontRealtimeStatus || 'N/A').toUpperCase()}
-                    </Badge>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Optical Power (RX / TX):</span>
-                    <span className="font-mono text-sm font-medium">
-                      {customer.rxPower !== null && customer.rxPower !== undefined
-                        ? `RX ${Number(customer.rxPower).toFixed(2)} dBm`
-                        : "RX N/A"}
-                      {" / "}
-                      {customer.txPower !== null && customer.txPower !== undefined
-                        ? `TX ${Number(customer.txPower).toFixed(2)} dBm`
-                        : "TX N/A"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Radius Link:</span>
-                    <Badge className={(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
-                      {(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'ONLINE' : String(customer.radiusRealtimeStatus || 'N/A').toUpperCase()}
-                    </Badge>
-                  </div>
-                </div>
-              </div>
-            </CardContainer>
-
-            <CardContainer title="Provisioned Services" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="rounded-lg border border-primary/10 bg-primary/5 p-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Connection Type</div>
-                      <div className="mt-1 font-semibold">{formatConnectionType(getConnectionType())}</div>
-                    </div>
-                    <Badge className={String(getProvisioningStatus()).toLowerCase() === 'active' ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'}>
-                      {String(getProvisioningStatus()).toUpperCase()}
-                    </Badge>
-                  </div>
-                </div>
-                {provisionedServices.map((service) => {
-                  const Icon = service.icon
-                  return (
-                    <div key={service.label} className="rounded-lg border border-slate-200 p-3 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${service.provisioned ? "bg-green-500/10 text-green-600" : "bg-amber-500/10 text-amber-600"}`}>
-                            <Icon className="h-4 w-4" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="font-medium">{service.label}</div>
-                            <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{service.detail}</div>
-                          </div>
-                        </div>
-                        <Badge className={service.provisioned ? "bg-green-500 text-white" : "bg-amber-500 text-white"}>
-                          {service.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  )
-                })}
-              </div>
-            </CardContainer>
-
-            <CardContainer title="Package Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Plan Name:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.planName || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Plan Code:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.planCode || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Download Speed:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.downSpeed || 'N/A'} Mbps</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Upload Speed:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.upSpeed || 'N/A'} Mbps</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Data Limit:</span>
-                    <span className="font-medium">
-                      {customer.subscribedPkg?.packagePlanDetails?.dataLimit === 0 ? "Unlimited" : customer.subscribedPkg?.packagePlanDetails?.dataLimit ? `${customer.subscribedPkg.packagePlanDetails.dataLimit} GB` : 'N/A'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Device Limit:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.deviceLimit ?? 'N/A'} devices</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Package Duration:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.packageDuration || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Reference ID:</span>
-                    <span className="font-medium">{customer.subscribedPkg?.referenceId || 'N/A'}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Package Status:</span>
-                    <span className="font-medium">
-                      <Badge className={customer.subscribedPkg?.isActive ? "bg-green-500 text-white" : "bg-red-500 text-white"}>
-                        {customer.subscribedPkg?.isActive ? "Active" : "Inactive"}
-                      </Badge>
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </CardContainer>
-
-            {(customer.radiusAccounting || activeSessions.length > 0) && (() => {
-              const liveSess = activeSessions[0]
-              const isOnline = String(customer.radiusAccounting?.status || '').toLowerCase() === 'online' || Boolean(liveSess)
-              const uploadBytes = Number(customer.radiusAccounting?.sessionUpload || 0) || (Number(liveSess?.acctinputoctets || liveSess?.inputOctets || 0) + Number(liveSess?.acctinputoctets64 || 0))
-              const downloadBytes = Number(customer.radiusAccounting?.sessionDownload || 0) || (Number(liveSess?.acctoutputoctets || liveSess?.outputOctets || 0) + Number(liveSess?.acctoutputoctets64 || 0))
-              const nasIp = (customer.radiusAccounting?.nasIp && customer.radiusAccounting.nasIp !== 'N/A') ? customer.radiusAccounting.nasIp : (liveSess?.nasipaddress || liveSess?.nasIpAddress || 'N/A')
-              const framedIp = (customer.radiusAccounting?.framedIp && customer.radiusAccounting.framedIp !== 'N/A') ? customer.radiusAccounting.framedIp : (liveSess?.framedipaddress || liveSess?.framedIpAddress || 'N/A')
-              const duration = Number(customer.radiusAccounting?.onlineDuration || 0) || Number(liveSess?.acctsessiontime || liveSess?.sessionTime || 0)
-              return (
-                <CardContainer title="Radius Session Info" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+            <TabsContent value="overview" className="app-profile-overview flex flex-col gap-4">
+              <div data-profile-section="row-1" className="app-profile-grid-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <CardContainer title="Account Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 gap-2">
                       <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Session Status:</span>
-                        <Badge className={isOnline ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
-                          {isOnline ? 'ONLINE' : String(customer.radiusAccounting?.status || 'OFFLINE').toUpperCase()}
-                        </Badge>
+                        <span className="text-muted-foreground">Customer ID:</span>
+                        <span className="font-medium">{customer.customerUniqueId || `CUST-${customer.id.toString().padStart(3, '0')}`}</span>
                       </div>
                       <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Upload Traffic:</span>
-                        <span className="font-medium">
-                          {(() => {
-                            const bytes = uploadBytes;
-                            if (!bytes || bytes <= 0) return "0 B";
-                            const sizes = ["B", "KB", "MB", "GB", "TB"];
-                            const i = Math.floor(Math.log(bytes) / Math.log(1024));
-                            return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
-                          })()}
+                        <span className="text-muted-foreground">Primary Username:</span>
+                        <span className="font-medium">{customer.connectionUsers.length > 0 ? customer.connectionUsers[0].username : "N/A"}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">ID Number:</span>
+                        <span className="font-medium">{customer.idNumber || "N/A"}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">PAN Number:</span>
+                        <span className="font-medium">{customer.panNo || "N/A"}</span>
+                      </div>
+                      {canEditProfile && (
+                        <Button type="button" size="sm" variant="outline" className="mt-1 w-full" onClick={openIdentityDialog}>
+                          <Pencil className="mr-2 h-4 w-4" /> Update ID & PAN
+                        </Button>
+                      )}
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Full Name:</span>
+                        <span className="font-medium">{getCustomerFullName()}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Email Address:</span>
+                        <span className="font-medium text-blue-500">{customer.email}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Phone Number:</span>
+                        <button type="button" className={`font-medium hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.phoneNumber)}>{customer.phoneNumber}</button>
+                      </div>
+                      {customer.secondaryPhone && (
+                        <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          <span className="text-muted-foreground">Secondary Phone:</span>
+                          <button type="button" className={`font-medium hover:text-green-600 ${!voipEnabled ? "cursor-not-allowed opacity-50 hover:text-muted-foreground" : ""}`} onClick={() => handleOutboundCall(customer.secondaryPhone)}>{customer.secondaryPhone}</button>
+                        </div>
+                      )}
+                      <div className="flex justify-between gap-4 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground shrink-0">Address:</span>
+                        <span className="font-medium text-right">
+                          {customer.fullAddress || customer.address || [customer.street, (customer as any).city, customer.district, customer.state].filter(Boolean).join(", ") || "N/A"}
                         </span>
                       </div>
                       <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Download Traffic:</span>
-                        <span className="font-medium">
-                          {(() => {
-                            const bytes = downloadBytes;
-                            if (!bytes || bytes <= 0) return "0 B";
-                            const sizes = ["B", "KB", "MB", "GB", "TB"];
-                            const i = Math.floor(Math.log(bytes) / Math.log(1024));
-                            return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
-                          })()}
-                        </span>
+                        <span className="text-muted-foreground">Account Status:</span>
+                        <span className="font-medium">{getStatusBadge(customer.status)}</span>
                       </div>
                       <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">NAS IP:</span>
-                        <span className="font-medium font-mono">{nasIp}</span>
+                        <span className="text-muted-foreground">Registration Date:</span>
+                        <span className="font-medium">{formatDate(customer.createdAt)}</span>
                       </div>
                       <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Framed IP:</span>
-                        {framedIp && framedIp !== 'N/A' ? (
-                          <a
-                            href={`http://${framedIp}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium font-mono text-blue-600 hover:underline dark:text-blue-400"
-                            title={`Open http://${framedIp} in new tab`}
-                          >
-                            {framedIp}
-                            <ExternalLink className="h-3 w-3" />
-                          </a>
-                        ) : (
-                          <span className="font-medium font-mono">N/A</span>
-                        )}
-                      </div>
-                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <span className="text-muted-foreground">Online Duration:</span>
-                        <span className="font-medium">{formatDuration(duration)}</span>
+                        <span className="text-muted-foreground">Last Updated:</span>
+                        <span className="font-medium">{formatDate(customer.updatedAt)}</span>
                       </div>
                     </div>
                   </div>
                 </CardContainer>
-              )
-            })()}
-          </div>
 
-          {/* Network Infrastructure Card */}
-          {serviceDetail && (
-            <div data-profile-section="network">
-            <CardContainer title="Network Infrastructure" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-4">
-                {olt && (
-                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Server className="h-5 w-5 text-primary" />
-                      <h4 className="font-medium">OLT: {olt.name}</h4>
-                      <Badge className={String(olt.status || '').toLowerCase() === "online" ? "bg-green-500" : "bg-red-500"}>{olt.status}</Badge>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>Model:</div><div className="font-medium">{olt.model}</div>
-                      <div>IP Address:</div><div className="font-mono">{olt.ipAddress}</div>
-                      <div>Vendor:</div><div>{olt.vendor}</div>
-                      <div>PON Ports:</div><div>{olt.totalPorts > 0 ? Math.min(olt.usedPorts || 0, olt.totalPorts) : (olt.usedPorts || 0)}/{olt.totalPorts || 0} used</div>
-                      {Number(olt.totalSubscribers || 0) > 0 && (
-                        <>
-                          <div>ONTs:</div><div>{olt.activeSubscribers || 0} online / {olt.totalSubscribers} total</div>
-                        </>
-                      )}
-                      {serviceDetail.oltPort && (
-                        <>
-                          <div>OLT Port:</div><div>{serviceDetail.oltPort}</div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {splitter && (
-                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Split className="h-5 w-5 text-primary" />
-                      <h4 className="font-medium">Splitter: {splitter.name}</h4>
-                      <Badge className={splitter.status === "active" ? "bg-green-500" : "bg-red-500"}>{splitter.status}</Badge>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>Splitter ID:</div><div className="font-mono">{splitter.splitterId}</div>
-                      <div>Ratio:</div><div>{splitter.splitRatio}</div>
-                      <div>Type:</div><div>{splitter.splitterType || "N/A"}</div>
-                      <div>Ports:</div><div>{splitter.availablePorts}/{splitter.portCount} available</div>
-                      <div>Location:</div><div>{splitter.location?.site || "N/A"}</div>
-                      {serviceDetail.splitterPort && (
-                        <>
-                          <div>Splitter Port:</div><div>{serviceDetail.splitterPort}</div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {vlanDetails.length > 0 && (
-                  <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Network className="h-5 w-5 text-primary" />
-                      <h4 className="font-medium">VLANs</h4>
-                    </div>
-                    <div className="space-y-2">
-                      {vlanDetails.map((vlan) => (
-                        <div key={vlan.id} className="flex items-center justify-between text-sm p-2 bg-slate-100 dark:bg-slate-800 rounded">
-                          <div>
-                            <span className="font-medium">VLAN {vlan.vlanId}</span> - {vlan.name}
-                            {vlan.description && <span className="text-xs text-muted-foreground ml-1">({vlan.description})</span>}
+                <CardContainer title="Service Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">ISP Provider:</span>
+                        <span className="font-medium">{customer.isp.companyName}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Organization:</span>
+                        <div className="text-right">
+                          <div className="font-medium">
+                            {(customer as any).organizationName ||
+                              (customer as any).subBranch?.parent?.name ||
+                              (customer as any).branch?.parent?.name ||
+                              (customer as any).branch?.name ||
+                              "N/A"}
                           </div>
-                          <div className="flex gap-4">
-                            {vlan.gemIndex && <span>GEM: {vlan.gemIndex}</span>}
-                            <Badge className={vlan.status === "active" ? "bg-green-500" : "bg-red-500"}>{vlan.status}</Badge>
+                          {((customer as any).organizationCode || (customer as any).branch?.parent?.code || (customer as any).branch?.code) && (
+                            <div className="text-xs text-muted-foreground">
+                              Code: {(customer as any).organizationCode || (customer as any).branch?.parent?.code || (customer as any).branch?.code}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Branch:</span>
+                        <div className="text-right">
+                          <div className="font-medium">
+                            {(customer as any).branchName ||
+                              (customer as any).subBranch?.name ||
+                              (customer as any).branch?.name ||
+                              "N/A"}
+                          </div>
+                          {((customer as any).branchCode || (customer as any).subBranch?.code || (customer as any).branch?.code) && (
+                            <div className="text-xs text-muted-foreground">
+                              Code: {(customer as any).branchCode || (customer as any).subBranch?.code || (customer as any).branch?.code}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {customer.membership && (
+                        <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          <span className="text-muted-foreground">Membership:</span>
+                          <div className="text-right">
+                            <div className="font-medium">{customer.membership.name}</div>
+                            <div className="text-xs text-muted-foreground">Code: {customer.membership.code}</div>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContainer>
-            </div>
-          )}
-
-          <div data-profile-section="location" className="app-profile-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <CardContainer title="Location Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">Street:</span>
-                    <span className="font-medium">{customer.street || "N/A"}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">District:</span>
-                    <span className="font-medium">{customer.district || "N/A"}</span>
-                  </div>
-                  <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <span className="text-muted-foreground">State:</span>
-                    <span className="font-medium">{customer.state || "N/A"}</span>
-                  </div>
-                </div>
-              </div>
-            </CardContainer>
-
-            <CardContainer title="Subscriber Portal Login Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <span className="font-medium">Portal Account</span>
-                  </div>
-                  <Badge variant={customer.portalUser ? (customer.portalUser.status === 'active' ? 'default' : 'secondary') : 'secondary'}>
-                    {customer.portalUser ? (customer.portalUser.status === 'active' ? 'Active' : 'Inactive') : 'No Login account'}
-                  </Badge>
-                </div>
-                <div className="grid grid-cols-1 gap-2 text-sm">
-                  <div className="flex justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/40">
-                    <span className="text-muted-foreground">Portal Username/Email:</span>
-                    <span className="font-mono font-medium">{getPortalLoginIdentifier(customer.portalUser?.email || getFallbackPortalEmail(customer))}</span>
-                  </div>
-                  {customer.portalUser ? (
-                    <div className="flex items-center justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/40">
-                      <span className="text-muted-foreground">Password Hash:</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {showPortalPassword ? "Hashed in database" : "••••••••"}
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
-                          onClick={() => setShowPortalPassword(prev => !prev)}
-                        >
-                          {showPortalPassword ? (
-                            <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                      )}
+                      {customer.installedBy && (
+                        <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          <span className="text-muted-foreground">Installed By:</span>
+                          <div className="text-right">
+                            <div className="font-medium">{customer.installedBy.name}</div>
+                            <div className="text-xs text-muted-foreground">{customer.installedBy.email}</div>
+                          </div>
+                        </div>
+                      )}
+                      {customer.referencedBy && (
+                        <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          <span className="text-muted-foreground">Referred By:</span>
+                          <div className="text-right">
+                            <div className="font-medium">{customer.referencedBy.firstName} {customer.referencedBy.lastName}</div>
+                            <div className="text-xs text-muted-foreground">{customer.referencedBy.email}</div>
+                          </div>
+                        </div>
+                      )}
+                      {customer.existingISP && (
+                        <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          <span className="text-muted-foreground">Previous ISP:</span>
+                          <div className="text-right">
+                            <div className="font-medium">{customer.existingISP.name}</div>
+                          </div>
+                        </div>
+                      )}
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Lead ID:</span>
+                        <span className="font-medium flex items-center gap-1.5">
+                          {customer.leadId ? (
+                            <>
+                              <span>{customer.leadId}</span>
+                              <span
+                                className="text-xs text-blue-500 hover:text-blue-600 cursor-pointer hover:underline flex items-center ml-1"
+                                onClick={() => router.push(`/leads/edit/${customer.leadId}`)}
+                              >
+                                (Edit Lead)
+                              </span>
+                            </>
                           ) : (
-                            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                            "N/A"
                           )}
-                        </Button>
+                        </span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Reference Status:</span>
+                        <span className="font-medium">{customer.referencedById ? "Yes" : "No"}</span>
                       </div>
                     </div>
-                  ) : (
-                    <div className="flex justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/40">
-                      <span className="text-muted-foreground">Default Password (Initial):</span>
-                      <span className="font-mono font-medium">{customer.customerUniqueId?.toLowerCase().replace(/\s+/g, '') || "N/A"}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-end mt-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setNewPortalEmail(getPortalLoginIdentifier(customer.portalUser?.email || getFallbackPortalEmail(customer)))
-                        setNewPortalPassword("")
-                        setPortalPasswordOpen(true)
-                      }}
-                      className="gap-1.5"
-                    >
-                      <Key className="h-3.5 w-3.5" />
-                      {customer.portalUser ? "Edit Portal Login" : "Create Portal Account"}
-                    </Button>
                   </div>
-                </div>
-              </div>
-            </CardContainer>
-          </div>
+                </CardContainer>
 
-          <div data-profile-section="billing-controls">
-            <CustomerBillingManagement customer={customer} refreshCustomer={fetchCustomerData} controlsOnly />
-          </div>
-
-          <div data-profile-section="credentials" className="app-profile-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <CardContainer title="RADIUS / PPPoE Credentials" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-3">
-                {customer.connectionUsers.length > 0 ? (
-                  customer.connectionUsers.map((connectionUser) => (
-                    <div key={connectionUser.id} className="rounded-lg p-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <span className="font-medium">{connectionUser.username}</span>
+                <CardContainer title="Subscription & Billing" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Current Package:</span>
+                        <span className="font-medium">{customer.subscribedPkg.packageName}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Package Price (Renewal W/ Tax):</span>
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                          {formatPrice((customer.subscribedPkg as any).renewAmountWithTax ?? customer.subscribedPkg.price)}
+                        </span>
+                      </div>
+                      {(customer.subscribedPkg as any).initialTotalWithTax != null && (
+                        <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          <span className="text-muted-foreground">Initial Total (W/ Tax):</span>
+                          <span className="font-medium">{formatPrice((customer.subscribedPkg as any).initialTotalWithTax)}</span>
                         </div>
-                        <Badge variant={connectionUser.isActive ? "default" : "secondary"}>
-                          {connectionUser.isActive ? "Active" : "Inactive"}
+                      )}
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Base Price (Excl. Tax):</span>
+                        <span className="font-medium">{formatPrice(customer.subscribedPkg.price)}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Billing Cycle:</span>
+                        <span className="font-medium capitalize">{customer.subscribedPkg.packageDuration}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Subscription Type:</span>
+                        <span className="font-medium">{customer.isRechargeable ? "Rechargeable" : "Standard"}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Payment Method:</span>
+                        <span className="font-medium">Not set</span>
+                      </div>
+                      {latestSubscription && (
+                        <>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Current Status:</span>
+                            <Badge className={latestSubscription.isPaused ? "bg-amber-600 text-white" : "bg-green-600 text-white"}>{latestSubscription.isPaused ? "PAUSED" : latestSubscription.isTrial ? "TRIAL" : "ACTIVE"}</Badge>
+                          </div>
+                          {latestSubscription.isPaused && latestSubscription.pauseReason && (
+                            <div className="flex flex-col gap-1 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-semibold text-amber-800 dark:text-amber-200">Pause Comment:</span>
+                                {latestSubscription.pausedByName && (
+                                  <span className="text-[11px] text-amber-700 dark:text-amber-300">By {latestSubscription.pausedByName}</span>
+                                )}
+                              </div>
+                              <span className="text-amber-950 dark:text-amber-100 break-words">{latestSubscription.pauseReason}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Plan Start:</span>
+                            <span className="font-medium">{formatDate(latestSubscription.planStart)}</span>
+                          </div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Plan End:</span>
+                            <span className="font-medium">{formatDate(latestSubscription.planEnd)}</span>
+                          </div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Days Remaining:</span>
+                            <span className={`font-medium ${daysUntilExpiry < 7 ? "text-red-500" : daysUntilExpiry < 30 ? "text-amber-500" : "text-green-500"}`}>
+                              {daysUntilExpiry} days
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </CardContainer>
+              </div>
+
+              <div data-profile-section="row-2" className="app-profile-grid-3 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <CardContainer title="Connection Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Connection Type:</span>
+                        <span className="font-medium">{getConnectionType()}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Provisioning Status:</span>
+                        <Badge className={String(getProvisioningStatus()).toLowerCase() === 'active' ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'}>
+                          {String(getProvisioningStatus()).toUpperCase()}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-2 text-sm">
-                        <Key className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span className="text-muted-foreground">Password:</span>
-                        <span className="font-mono text-xs bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
-                          {visiblePasswords[connectionUser.id] ? connectionUser.password : "••••••••"}
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Device Model:</span>
+                        <span className="font-medium">{getDeviceModel()}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">MAC Address:</span>
+                        <span className="font-medium">{getMacAddress()}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Assigned Package:</span>
+                        <span className="font-medium">{customer.packagePrice?.packageName || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Subscribed Package:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packageName || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">ONT Status (ACS):</span>
+                        <Badge className={String(customer.ontRealtimeStatus || '').toLowerCase() === 'online' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
+                          {String(customer.ontRealtimeStatus || 'N/A').toUpperCase()}
+                        </Badge>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Optical Power (RX / TX):</span>
+                        <span className="font-mono text-sm font-medium">
+                          {customer.rxPower !== null && customer.rxPower !== undefined
+                            ? `RX ${Number(customer.rxPower).toFixed(2)} dBm`
+                            : "RX N/A"}
+                          {" / "}
+                          {customer.txPower !== null && customer.txPower !== undefined
+                            ? `TX ${Number(customer.txPower).toFixed(2)} dBm`
+                            : "TX N/A"}
                         </span>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 w-6 p-0"
-                          onClick={() => setVisiblePasswords(prev => ({
-                            ...prev,
-                            [connectionUser.id]: !prev[connectionUser.id]
-                          }))}
-                        >
-                          {visiblePasswords[connectionUser.id] ? (
-                            <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-                          ) : (
-                            <Eye className="h-3.5 w-3.5 text-muted-foreground" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => openRadiusPasswordDialog(connectionUser)}
-                        >
-                          Change
-                        </Button>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Radius Link:</span>
+                        <Badge className={(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
+                          {(String(customer.radiusRealtimeStatus || '').toLowerCase() === 'online' || activeSessions.length > 0) ? 'ONLINE' : String(customer.radiusRealtimeStatus || 'N/A').toUpperCase()}
+                        </Badge>
                       </div>
                     </div>
-                  ))
-                ) : (
-                  <div className="text-sm text-muted-foreground">No connection users saved.</div>
-                )}
-              </div>
-            </CardContainer>
-          </div>
-        </TabsContent>
+                  </div>
+                </CardContainer>
 
-        <TabsContent value="billing" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <CardContainer title="Billing Summary" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div className="w-full">
-                      <div className="flex justify-between">
-                        <div className="font-medium">Invoice Amount:</div>
-                        <div className="font-bold">{formatPrice(invoiceAmount)}</div>
-                      </div>
-                      <div className="flex justify-between text-sm text-muted-foreground mt-1">
-                        <div>Total Paid:</div>
-                        <div>{formatPrice(totalPaid)}</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <AlertCircle className="mr-2 h-5 w-5 text-red-500" />
-                    <div className="w-full">
-                      <div className="flex justify-between">
-                        <div className="font-medium text-red-500">Due Amount:</div>
-                        <div className="font-bold text-red-500">{formatPrice(dueAmount)}</div>
-                      </div>
-                      {latestOrder && (
-                        <div className="text-sm text-muted-foreground mt-1">
-                          Due Date: {formatDate(latestOrder.packageEnd)}
+                <CardContainer title="Provisioned Services" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="rounded-lg border border-primary/10 bg-primary/5 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Connection Type</div>
+                          <div className="mt-1 font-semibold">{formatConnectionType(getConnectionType())}</div>
                         </div>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <Calendar className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div className="w-full">
-                      <div className="flex justify-between">
-                        <div className="font-medium">Expiry Date:</div>
-                        <div>{latestSubscription ? formatDate(latestSubscription.planEnd) : "N/A"}</div>
-                      </div>
-                      <div className="text-sm text-muted-foreground mt-1">
-                        Last Renewal: {formatDate(customer.updatedAt)}
+                        <Badge className={String(getProvisioningStatus()).toLowerCase() === 'active' ? 'bg-green-500 text-white' : 'bg-amber-500 text-white'}>
+                          {String(getProvisioningStatus()).toUpperCase()}
+                        </Badge>
                       </div>
                     </div>
-                  </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <CreditCard className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div className="w-full">
-                      <div className="flex justify-between">
-                        <div className="font-medium">Payment Method:</div>
-                        <div>Not set</div>
-                      </div>
-                      <div className="text-sm text-muted-foreground mt-1">
-                        Auto Renew: {networkSettings.autoRenew ? "Enabled" : "Disabled"}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                {billingPackageItems.length > 0 && (
-                  <div className="border-t pt-3">
-                    <div className="mb-2 text-sm font-semibold">Current Package Items</div>
-                    <div className="space-y-2">
-                      {billingPackageItems.map((item, index) => (
-                        <div key={`${item.referenceId}-${index}`} className="flex items-center justify-between gap-4 rounded-md bg-background/60 px-3 py-2 text-sm">
-                          <div className="min-w-0">
-                            <div className="truncate font-medium">{item.name}</div>
-                            <div className="font-mono text-xs text-muted-foreground">{item.referenceId}</div>
-                          </div>
-                          <div className="shrink-0 font-mono font-semibold">{formatPrice(item.amount)}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </CardContainer>
-
-            <CardContainer title="Subscription Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-2">
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <Wifi className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">{customer.subscribedPkg.packagePlanDetails.planName}</div>
-                      <div className="text-sm text-muted-foreground">Package: {customer.subscribedPkg.packageName}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <Clock className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">Billing Cycle: {customer.subscribedPkg.packageDuration}</div>
-                      <div className="text-sm text-muted-foreground">
-                        Type: {customer.isRechargeable ? "Rechargeable" : "Standard"}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">Price: {formatPrice(customer.subscribedPkg.price)}</div>
-                      <div className="text-sm text-muted-foreground">
-                        Duration: {customer.subscribedPkg.packageDuration}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <Award className="mr-2 h-5 w-5 text-muted-foreground" />
-                    <div>
-                      <div className="font-medium">Reference ID: {customer.subscribedPkg.referenceId}</div>
-                      <div className="text-sm text-muted-foreground">
-                        Package Status: {customer.subscribedPkg.isActive ? "Active" : "Inactive"}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-start justify-between gap-2 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                    <div className="flex items-start flex-1 min-w-0">
-                      <Cable className="mr-2 mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="font-medium">
-                            Drop Wire Used: {Number(customer.dropWireMeters || 0) > 0 ? `${customer.dropWireMeters} m` : "Not recorded"}
-                          </div>
-                          {!editingDropWire && (canAdjustInvoice || canEditProfile) && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => {
-                                setDropWireInput(Number(customer.dropWireMeters || 0) > 0 ? String(customer.dropWireMeters) : "")
-                                setEditingDropWire(true)
-                              }}
-                            >
-                              <Pencil className="h-3 w-3 mr-1" />
-                              {Number(customer.dropWireMeters || 0) > 0 ? "Edit" : "Add Drop Wire"}
-                            </Button>
-                          )}
-                        </div>
-                        {editingDropWire ? (
-                          <div className="mt-2 flex flex-wrap items-center gap-2">
-                            <div className="flex items-center gap-1.5">
-                              <Input
-                                type="number"
-                                min={0}
-                                step="1"
-                                placeholder="Meters (e.g. 200)"
-                                value={dropWireInput}
-                                onChange={(e) => setDropWireInput(e.target.value)}
-                                className="h-8 w-36 text-sm"
-                                disabled={savingDropWire}
-                              />
-                              <span className="text-xs text-muted-foreground">m</span>
-                            </div>
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="h-8 px-3 text-xs"
-                              disabled={savingDropWire}
-                              onClick={async () => {
-                                const parsed = dropWireInput.trim() === "" ? 0 : parseFloat(dropWireInput)
-                                if (isNaN(parsed) || parsed < 0) {
-                                  toast.error("Enter a valid non-negative number of meters")
-                                  return
-                                }
-                                try {
-                                  setSavingDropWire(true)
-                                  const res = await apiRequest<{ success: boolean; dropWireMeters: number | null; order?: any }>(
-                                    `/billing/customers/${customerId}/drop-wire`,
-                                    {
-                                      method: "POST",
-                                      body: JSON.stringify({ dropWireMeters: parsed > 0 ? parsed : null }),
-                                    }
-                                  )
-                                  toast.success(
-                                    res?.order
-                                      ? `Drop wire updated to ${parsed > 0 ? `${parsed} m` : "0 m"} & unpaid invoice recalculated`
-                                      : `Drop wire updated to ${parsed > 0 ? `${parsed} m` : "0 m"}`
-                                  )
-                                  setEditingDropWire(false)
-                                  const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                  if (updatedCustomer) setCustomer(updatedCustomer)
-                                } catch (err: any) {
-                                  toast.error(err?.message || "Failed to update drop wire")
-                                } finally {
-                                  setSavingDropWire(false)
-                                }
-                              }}
-                            >
-                              {savingDropWire ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Check className="h-3.5 w-3.5 mr-1" />}
-                              Save
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              className="h-8 px-2 text-xs"
-                              disabled={savingDropWire}
-                              onClick={() => setEditingDropWire(false)}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="text-sm text-muted-foreground">
-                            {Number(customer.dropWireMeters || 0) > 0
-                              ? "Applied to initial installation billing"
-                              : "No drop wire length entered — click Add Drop Wire to update billing"}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </CardContainer>
-          </div>
-
-          <CardContainer title="Order History" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <div className="space-y-4">
-              {customer.orders.length > 0 ? (
-                <div className="space-y-3">
-                  {customer.orders.map((order) => {
-                    const configuredItems = order.packageItems || []
-                    const configuredByReference = new Map(configuredItems.filter(item => item.referenceId).map(item => [String(item.referenceId).trim().toUpperCase(), item]))
-                    const configuredByName = new Map(configuredItems.filter(item => item.name).map(item => [String(item.name).trim().toLowerCase(), item]))
-                    const actualNonTaxItems = (order.items || []).filter((item: any) => !isTaxDetailLine(item.itemName) && !isCancelAuditLine(item))
-                    const isLegacySinglePackageRow =
-                      actualNonTaxItems.length === 1 &&
-                      configuredItems.length > 0 &&
-                      !(actualNonTaxItems[0].referenceId && configuredByReference.has(String(actualNonTaxItems[0].referenceId).trim().toUpperCase())) &&
-                      (
-                        (order.packagePrice?.referenceId && String(actualNonTaxItems[0].referenceId || "").trim().toUpperCase() === String(order.packagePrice.referenceId).trim().toUpperCase()) ||
-                        (order.packagePrice?.packageName && String(actualNonTaxItems[0].itemName || "").trim().toLowerCase() === String(order.packagePrice.packageName).trim().toLowerCase())
-                      )
-                    const parseItemQtyAndRate = (rawName: string, rawTotal: number, fallbackQty = 1, fallbackUnitPrice?: number) => {
-                      const totalNum = Number(rawTotal || 0)
-                      const dwMatch = String(rawName || "").match(/\(\s*([0-9]+(?:\.[0-9]+)?)\s*m\s*(?:x|×|@\s*Rs\.?)\s*([0-9]+(?:\.[0-9]+)?)/i)
-                      if (dwMatch) {
-                        const parsedQty = Number(dwMatch[1])
-                        const parsedRate = Number(dwMatch[2])
-                        if (parsedQty > 0 && parsedRate >= 0) return { qty: parsedQty, unitPrice: parsedRate }
-                      }
-                      const qtyMatch = String(rawName || "").match(/\(\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*\)/i)
-                      if (qtyMatch) {
-                        const parsedQty = Number(qtyMatch[1])
-                        if (parsedQty > 0) return { qty: parsedQty, unitPrice: Math.round((totalNum / parsedQty) * 100) / 100 }
-                      }
-                      if (fallbackQty > 1 && fallbackUnitPrice !== undefined) {
-                        return { qty: fallbackQty, unitPrice: fallbackUnitPrice }
-                      }
-                      return { qty: 1, unitPrice: totalNum }
-                    }
-                    const resolvedItems = order.isTrialOrder
-                      ? [{
-                        sn: 1,
-                        itemName: order.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'Trial Package',
-                        referenceId: order.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
-                        qty: 1,
-                        price: 0,
-                        total: 0,
-                        isTaxable: false,
-                        isTscApplicable: false,
-                      }]
-                      : actualNonTaxItems.length > 0 && !isLegacySinglePackageRow
-                        ? actualNonTaxItems.map((item: any, idx: number) => {
-                          const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
-                          const nameLower = String(item.itemName || "").trim().toLowerCase()
-                          const baseNameLower = nameLower.replace(/\s*\([^)]*\)\s*$/, "").trim()
-                          const configured = (refKey ? configuredByReference.get(refKey) : null)
-                            || configuredByName.get(nameLower)
-                            || configuredByName.get(baseNameLower)
-                            || configuredItems.find((c) => {
-                              const cBase = String(c.name || "").trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim()
-                              return cBase && (nameLower === cBase || nameLower.startsWith(`${cBase} (`))
-                            })
-                            || null
-                          const totalVal = Number(item.itemPrice || 0)
-                          const isExtraAdjustment = refKey === "ADJUSTMENT" || (configuredItems.length > 0 && !configured && !refKey && totalVal > 0)
-                          const { qty, unitPrice } = parseItemQtyAndRate(item.itemName, totalVal)
-                          return {
-                            sn: idx + 1,
-                            itemName: item.itemName,
-                            referenceId: item.referenceId || 'N/A',
-                            qty,
-                            price: unitPrice,
-                            total: totalVal,
-                            discountAmount: Number(item.discountAmount || 0),
-                            allowDiscount: configured ? configured.allowDiscount === true : false,
-                            isTaxable: isExtraAdjustment ? false : (configured ? configured.isTaxable !== false : true),
-                            isTscApplicable: isExtraAdjustment ? false : (configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || "")))),
-                          }
-                        })
-                        : configuredItems.length > 0
-                          ? configuredItems.map((item, idx) => {
-                            const totalVal = Number(item.amount || 0)
-                            const { qty, unitPrice } = parseItemQtyAndRate(item.name || "", totalVal, Number(item.qty || 1), item.unitPrice)
-                            return {
-                              sn: idx + 1,
-                              itemName: item.name || 'Package item',
-                              referenceId: item.referenceId || 'N/A',
-                              qty,
-                              price: unitPrice,
-                              total: totalVal,
-                              discountAmount: 0,
-                              allowDiscount: Boolean((item as any).allowDiscount),
-                              isTaxable: item.isTaxable !== false,
-                              isTscApplicable: item.isTscApplicable === true,
-                            }
-                          })
-                          : [
-                            {
-                              sn: 1,
-                              itemName: order.packagePrice?.packageName || customer.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'ARR-100-MBPS',
-                              referenceId: order.packagePrice?.referenceId || customer.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
-                              qty: 1,
-                              price: order.packagePrice?.price ?? order.totalAmount,
-                              total: order.totalAmount,
-                              isTaxable: true,
-                              isTscApplicable: false,
-                            }
-                          ];
-                    const orderPlanLabel = (() => {
-                      const planName = order.packagePrice?.packagePlanDetails?.planName || order.packagePrice?.packageName || customer.subscribedPkg?.packagePlanDetails?.planName || customer.subscribedPkg?.packageName || ""
-                      const duration = order.packagePrice?.packageDuration || customer.subscribedPkg?.packageDuration || ""
-                      return [planName, duration].filter(Boolean).join(" - ")
-                    })()
-                    const formatDisplayItemName = (rawName: string, refId?: string) => {
-                      const clean = String(rawName || "").trim()
-                      if (orderPlanLabel && (/^internet$/i.test(clean) || (String(refId || "").toUpperCase() === "INT-INT" && !clean.includes("(")))) {
-                        return `${clean} (${orderPlanLabel})`
-                      }
-                      return clean
-                    }
-                    const discountItems = resolvedItems.filter((item) => String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0)
-                    const rawDisplayItems = resolvedItems
-                      .filter((item) => !(String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0))
-                      .map((item, idx) => ({
-                        ...item,
-                        sn: idx + 1,
-                        itemName: formatDisplayItemName(item.itemName, item.referenceId)
-                      }))
-                    const totalDiscountAmount = Math.round(discountItems.reduce((sum, item) => sum + Math.abs(Number(item.total || 0)), 0) * 100) / 100
-                    const lineAlloc = allocateLineDiscountsUI(rawDisplayItems, totalDiscountAmount, billingTscPercentage)
-                    const displayItems = lineAlloc.lines
-                    const grossPositiveSubtotal = lineAlloc.subTotal
-                    const itemsSubtotal = lineAlloc.netSubTotal
-                    const itemsTsc = lineAlloc.tscTotal
-                    const taxableAmount = lineAlloc.taxableAmount
-                    const vatAmount = lineAlloc.vatAmount
-                    const computedTotalAmount = lineAlloc.netTotal
-                    const isCancelledOrder = Boolean(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED")
-                    const hasTotalMismatch = !isCancelledOrder && !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
-                    const needsDropWireSync = !isCancelledOrder && !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))
-                    return (
-                      <div key={order.id} className={`p-4 rounded-lg border transition-colors ${isCancelledOrder ? "border-red-200 dark:border-red-900/60 bg-red-50/40 dark:bg-red-950/10 opacity-85" : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
-                        <div className="flex justify-between items-start mb-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <FileText className="h-4 w-4 text-muted-foreground" />
-                              <span className="font-medium">Order #{order.id}{order.invoiceId ? ` (Inv #${order.invoiceId})` : ""}</span>
-                              {isCancelledOrder ? (
-                                <Badge variant="destructive" className="bg-red-600 text-white">Cancelled</Badge>
-                              ) : order.isPaid ? (
-                                <Badge variant="default" className="bg-green-500">
-                                  Paid{(order as any).paymentMethodName ? ` (${(order as any).paymentMethodName})` : ""}
-                                </Badge>
-                              ) : ((order as any).isCredit || String((order as any).paymentId || "").toUpperCase().includes("CREDIT")) ? (
-                                <Badge variant="secondary" className="bg-amber-500 text-white">
-                                  Credit Invoice{(order as any).paymentMethodName ? ` (${(order as any).paymentMethodName})` : ""}
-                                </Badge>
-                              ) : (
-                                <Badge variant="secondary" className="bg-blue-500 text-white">
-                                  Pending / Unpaid
-                                </Badge>
-                              )}
-                              {!isCancelledOrder && !order.isPaid && (
-                                <>
-                                  {canPayInvoice && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-6 px-2 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
-                                      onClick={async () => {
-                                        setPayOrderTarget(order)
-                                        setPayOrderReceipt("")
-                                        try {
-                                          const [years, methods] = await Promise.all([
-                                            apiRequest<any[]>("/billing/fiscal-years"),
-                                            apiRequest<any[]>("/billing/payment-methods?enabled=true")
-                                          ])
-                                          setRenewFiscalYearId(String((years || []).find(y => y.isActive)?.id || ""))
-                                          setRenewPaymentMethods(methods || [])
-                                          setPayOrderMethodId(String((methods || []).find(m => m.isDefault)?.id || methods?.[0]?.id || ""))
-                                        } catch {
-                                          toast.error("Failed to load payment methods")
-                                        }
-                                      }}
-                                    >
-                                      Pay Invoice
-                                    </Button>
-                                  )}
-                                  {canPayInvoice && !((order as any).isCredit || String((order as any).paymentId || "").toUpperCase().includes("CREDIT")) && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
-                                      onClick={async () => {
-                                        try {
-                                          await apiRequest(`/billing/invoices/${order.id}/mark-credit`, { method: "POST" })
-                                          toast.success("Marked as Credit invoice & synced to accounting")
-                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                          if (updatedCustomer) setCustomer(updatedCustomer)
-                                        } catch (err: any) {
-                                          toast.error(err?.message || "Failed to mark as credit invoice")
-                                        }
-                                      }}
-                                    >
-                                      Mark as Credit
-                                    </Button>
-                                  )}
-                                  {canAdjustInvoice && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-6 px-2 text-xs border-blue-600 text-blue-700 hover:bg-blue-50"
-                                      onClick={() => setAdjustOrderTarget(order)}
-                                    >
-                                      Adjust / Discount
-                                    </Button>
-                                  )}
-                                  {canFullSettleFirstInvoice && (() => {
-                                    const activeOrders = (customer.orders || []).filter((o: any) => o.isActive !== false && !o.isDeleted)
-                                    const earliestId = activeOrders.length > 0 ? Math.min(...activeOrders.map((o: any) => Number(o.id))) : null
-                                    return earliestId !== null && Number(order.id) === earliestId
-                                  })() && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-6 px-2 text-xs border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:border-purple-500 dark:hover:bg-purple-950/40"
-                                      onClick={() => {
-                                        setFullSettleOrderTarget(order)
-                                        setFullSettleReason("")
-                                      }}
-                                    >
-                                      100% Settlement (Set 0)
-                                    </Button>
-                                  )}
-                                  {canApproveGateway && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant={order.approvedForOnlinePayment ? "default" : "outline"}
-                                      disabled={approvingOrderId === order.id}
-                                      className={`h-6 px-2 text-xs ${order.approvedForOnlinePayment ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border-indigo-500 text-indigo-700 hover:bg-indigo-50"}`}
-                                      onClick={async () => {
-                                        try {
-                                          setApprovingOrderId(order.id)
-                                          await apiRequest(`/billing/orders/${order.id}/approve-payment`, {
-                                            method: "POST",
-                                            body: JSON.stringify({ approved: !order.approvedForOnlinePayment }),
-                                          })
-                                          toast.success(!order.approvedForOnlinePayment ? "Approved for online payment gateway" : "Removed from online payment gateway")
-                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                          if (updatedCustomer) setCustomer(updatedCustomer)
-                                        } catch (err: any) {
-                                          toast.error(err?.message || "Failed to update gateway approval")
-                                        } finally {
-                                          setApprovingOrderId(null)
-                                        }
-                                      }}
-                                    >
-                                      {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
-                                    </Button>
-                                  )}
-                                  {canAdjustInvoice && (hasTotalMismatch || needsDropWireSync || isLegacySinglePackageRow) && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={recalculatingOrderId === order.id}
-                                      className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
-                                      onClick={async () => {
-                                        try {
-                                          setRecalculatingOrderId(order.id)
-                                          await apiRequest(`/billing/orders/${order.id}/recalculate`, { method: "POST" })
-                                          toast.success("Invoice drop wire and tax totals recalculated")
-                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                          if (updatedCustomer) setCustomer(updatedCustomer)
-                                        } catch (err: any) {
-                                          toast.error(err?.message || "Failed to recalculate invoice")
-                                        } finally {
-                                          setRecalculatingOrderId(null)
-                                        }
-                                      }}
-                                    >
-                                      <RefreshCw className={`h-3 w-3 mr-1 ${recalculatingOrderId === order.id ? "animate-spin" : ""}`} />
-                                      Recalculate
-                                    </Button>
-                                  )}
-                                </>
-                              )}
-                              {!isCancelledOrder && order.isPaid && !order.isTrialOrder && canPayInvoice && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={syncingBillingOrderId === order.id}
-                                  className="h-6 px-2 text-xs border-teal-600 text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/30"
-                                  title="Sync customer status, package, expiration date & FreeRADIUS from this paid invoice"
-                                  onClick={async () => {
-                                    try {
-                                      setSyncingBillingOrderId(order.id)
-                                      await apiRequest(`/billing/orders/${order.id}/sync-billing`, { method: "POST" })
-                                      toast.success("Billing, package, status & expiration synced")
-                                      const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
-                                      if (updatedCustomer) setCustomer(updatedCustomer)
-                                    } catch (err: any) {
-                                      toast.error(err?.message || "Failed to sync billing")
-                                    } finally {
-                                      setSyncingBillingOrderId(null)
-                                    }
-                                  }}
-                                >
-                                  <RefreshCw className={`h-3 w-3 mr-1 ${syncingBillingOrderId === order.id ? "animate-spin" : ""}`} />
-                                  Sync Billing
-                                </Button>
-                              )}
-                              {!isCancelledOrder && canAdjustOrderDates && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 px-2 text-xs border-indigo-600 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
-                                  onClick={() => {
-                                    setAdjustDatesOrderTarget(order)
-                                    setAdjustStartDate(toNepalDateInput(order.packageStart || order.orderDate))
-                                    setAdjustEndDate(toNepalDateInput(order.packageEnd))
-                                    setAdjustSyncSub(true)
-                                  }}
-                                >
-                                  <Calendar className="h-3 w-3 mr-1" />
-                                  Adjust Dates
-                                </Button>
-                              )}
-                              {!isCancelledOrder && canCancelInvoice && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-6 px-2 text-xs border-red-600 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                  onClick={() => {
-                                    setCancelOrderTarget(order)
-                                    setCancelReason("")
-                                    setCancelReleaseInvoiceNo(true)
-                                  }}
-                                >
-                                  Cancel Invoice
-                                </Button>
-                              )}
-                              <Badge variant="outline" className={isCancelledOrder ? "border-red-500 text-red-500" : (order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500")}>
-                                {isCancelledOrder ? "Cancelled" : (order.isActive ? "Active" : "Inactive")}
-                              </Badge>
-                            </div>
-                            <div className="text-sm text-muted-foreground mt-1">
-                              Order Date: {formatDate(order.orderDate)} | Package: {order.packageStart} to {order.packageEnd}
-                            </div>
-                            {isCancelledOrder && (
-                              <div className="mt-2 rounded-md border border-red-200 dark:border-red-800/70 bg-red-50/80 dark:bg-red-950/35 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-300">
-                                {order.cancelNote || "CANCELLED (No cancellation reason recorded)"}
+                    {provisionedServices.map((service) => {
+                      const Icon = service.icon
+                      return (
+                        <div key={service.label} className="rounded-lg border border-slate-200 p-3 transition-colors hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 items-start gap-3">
+                              <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${service.provisioned ? "bg-green-500/10 text-green-600" : "bg-amber-500/10 text-amber-600"}`}>
+                                <Icon className="h-4 w-4" />
                               </div>
+                              <div className="min-w-0">
+                                <div className="font-medium">{service.label}</div>
+                                <div className="mt-1 line-clamp-2 text-xs text-muted-foreground">{service.detail}</div>
+                              </div>
+                            </div>
+                            <Badge className={service.provisioned ? "bg-green-500 text-white" : "bg-amber-500 text-white"}>
+                              {service.status}
+                            </Badge>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </CardContainer>
+
+                <CardContainer title="Package Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Plan Name:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.planName || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Plan Code:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.planCode || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Download Speed:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.downSpeed || 'N/A'} Mbps</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Upload Speed:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.upSpeed || 'N/A'} Mbps</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Data Limit:</span>
+                        <span className="font-medium">
+                          {customer.subscribedPkg?.packagePlanDetails?.dataLimit === 0 ? "Unlimited" : customer.subscribedPkg?.packagePlanDetails?.dataLimit ? `${customer.subscribedPkg.packagePlanDetails.dataLimit} GB` : 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Device Limit:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packagePlanDetails?.deviceLimit ?? 'N/A'} devices</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Package Duration:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.packageDuration || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Reference ID:</span>
+                        <span className="font-medium">{customer.subscribedPkg?.referenceId || 'N/A'}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Package Status:</span>
+                        <span className="font-medium">
+                          <Badge className={customer.subscribedPkg?.isActive ? "bg-green-500 text-white" : "bg-red-500 text-white"}>
+                            {customer.subscribedPkg?.isActive ? "Active" : "Inactive"}
+                          </Badge>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </CardContainer>
+
+                {(customer.radiusAccounting || activeSessions.length > 0) && (() => {
+                  const liveSess = activeSessions[0]
+                  const isOnline = String(customer.radiusAccounting?.status || '').toLowerCase() === 'online' || Boolean(liveSess)
+                  const uploadBytes = Number(customer.radiusAccounting?.sessionUpload || 0) || (Number(liveSess?.acctinputoctets || liveSess?.inputOctets || 0) + Number(liveSess?.acctinputoctets64 || 0))
+                  const downloadBytes = Number(customer.radiusAccounting?.sessionDownload || 0) || (Number(liveSess?.acctoutputoctets || liveSess?.outputOctets || 0) + Number(liveSess?.acctoutputoctets64 || 0))
+                  const nasIp = (customer.radiusAccounting?.nasIp && customer.radiusAccounting.nasIp !== 'N/A') ? customer.radiusAccounting.nasIp : (liveSess?.nasipaddress || liveSess?.nasIpAddress || 'N/A')
+                  const framedIp = (customer.radiusAccounting?.framedIp && customer.radiusAccounting.framedIp !== 'N/A') ? customer.radiusAccounting.framedIp : (liveSess?.framedipaddress || liveSess?.framedIpAddress || 'N/A')
+                  const duration = Number(customer.radiusAccounting?.onlineDuration || 0) || Number(liveSess?.acctsessiontime || liveSess?.sessionTime || 0)
+                  return (
+                    <CardContainer title="Radius Session Info" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 gap-2">
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Session Status:</span>
+                            <Badge className={isOnline ? 'bg-green-500 text-white' : 'bg-red-500 text-white'}>
+                              {isOnline ? 'ONLINE' : String(customer.radiusAccounting?.status || 'OFFLINE').toUpperCase()}
+                            </Badge>
+                          </div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Upload Traffic:</span>
+                            <span className="font-medium">
+                              {(() => {
+                                const bytes = uploadBytes;
+                                if (!bytes || bytes <= 0) return "0 B";
+                                const sizes = ["B", "KB", "MB", "GB", "TB"];
+                                const i = Math.floor(Math.log(bytes) / Math.log(1024));
+                                return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
+                              })()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Download Traffic:</span>
+                            <span className="font-medium">
+                              {(() => {
+                                const bytes = downloadBytes;
+                                if (!bytes || bytes <= 0) return "0 B";
+                                const sizes = ["B", "KB", "MB", "GB", "TB"];
+                                const i = Math.floor(Math.log(bytes) / Math.log(1024));
+                                return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${sizes[i]}`;
+                              })()}
+                            </span>
+                          </div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">NAS IP:</span>
+                            <span className="font-medium font-mono">{nasIp}</span>
+                          </div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Framed IP:</span>
+                            {framedIp && framedIp !== 'N/A' ? (
+                              <a
+                                href={`http://${framedIp}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium font-mono text-blue-600 hover:underline dark:text-blue-400"
+                                title={`Open http://${framedIp} in new tab`}
+                              >
+                                {framedIp}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : (
+                              <span className="font-medium font-mono">N/A</span>
                             )}
                           </div>
-                          <div className="text-right">
-                            <div className="font-bold text-lg">{formatPrice(order.totalAmount)}</div>
-                            <div className="text-sm text-muted-foreground">{displayItems.length} items</div>
+                          <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                            <span className="text-muted-foreground">Online Duration:</span>
+                            <span className="font-medium">{formatDuration(duration)}</span>
                           </div>
                         </div>
-
-                        <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700">
-                          <div className="text-sm font-medium mb-2">Order Items:</div>
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse">
-                              <thead>
-                                <tr className="border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-muted-foreground uppercase">
-                                  <th className="py-2 px-3 text-center">S.N.</th>
-                                  <th className="py-2 px-3">Item Name</th>
-                                  <th className="py-2 px-3">Reference ID</th>
-                                  <th className="py-2 px-3 text-center">Qty</th>
-                                  <th className="py-2 px-3 text-right">Unit Price</th>
-                                  {totalDiscountAmount > 0 && <th className="py-2 px-3 text-right">Discount</th>}
-                                  <th className="py-2 px-3 text-right">Total</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
-                                {displayItems.map((item) => (
-                                  <tr key={item.sn} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
-                                    <td className="py-2.5 px-3 text-center font-mono text-xs">{item.sn}</td>
-                                    <td className="py-2.5 px-3 font-medium text-foreground">{item.itemName}</td>
-                                    <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{item.referenceId}</td>
-                                    <td className="py-2.5 px-3 text-center">{item.qty}</td>
-                                    <td className="py-2.5 px-3 text-right font-mono">{formatPrice(item.price)}</td>
-                                    {totalDiscountAmount > 0 && (
-                                      <td className="py-2.5 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400">
-                                        {item.lineDiscount > 0 ? `-${formatPrice(item.lineDiscount)}` : "-"}
-                                      </td>
-                                    )}
-                                    <td className="py-2.5 px-3 text-right font-mono font-medium">
-                                      {formatPrice(totalDiscountAmount > 0 ? item.discountedTotal : item.total)}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                          {displayItems.length > 0 && !order.isTrialOrder && (
-                            <div className="ml-auto mt-3 grid max-w-sm grid-cols-2 gap-x-5 gap-y-1 border-t pt-3 text-sm">
-                              <span className="text-muted-foreground">Subtotal</span><span className="text-right font-mono">{formatPrice(grossPositiveSubtotal)}</span>
-                              {totalDiscountAmount > 0 && (
-                                <>
-                                  <span className="text-emerald-600 dark:text-emerald-400">Discount</span>
-                                  <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(totalDiscountAmount)}</span>
-                                </>
-                              )}
-                              <span className="text-muted-foreground">TSC ({billingTscPercentage}%)</span><span className="text-right font-mono">{formatPrice(itemsTsc)}</span>
-                              <span className="text-muted-foreground">Taxable Amount</span><span className="text-right font-mono">{formatPrice(taxableAmount)}</span>
-                              <span className="text-muted-foreground">VAT (13%)</span><span className="text-right font-mono">{formatPrice(vatAmount)}</span>
-                              <span className="font-semibold">Total Amount</span><span className="text-right font-mono font-semibold">{formatPrice(order.totalAmount)}</span>
-                            </div>
-                          )}
-                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center p-4 text-muted-foreground">No order history found</div>
-              )}
-              <div className="text-sm text-muted-foreground">
-                Total Orders: {customer.orders.length} | Total Amount: {formatPrice(invoiceAmount)}
-              </div>
-            </div>
-          </CardContainer>
-        </TabsContent>
-
-        <TabsContent value="devices" className="space-y-4">
-          <Dialog open={assignHardwareOpen} onOpenChange={setAssignHardwareOpen}>
-            <DialogContent className="w-[95vw] sm:w-[90vw] md:max-w-3xl lg:max-w-5xl max-h-[95vh] sm:max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Cpu className="h-5 w-5" />
-                  {hardwareDialogMode === "change-olt" ? "Change OLT / PON" : "Fiber Network Provisioning"}
-                </DialogTitle>
-                <DialogDescription>
-                  {hardwareDialogMode === "change-olt"
-                    ? "Move the existing ONT to another OLT or PON port. Autofind is available to locate the same device."
-                    : "Configure splitter, OLT, VLANs, and add devices. Use Autofind to discover and match ONT."}
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-6 py-4">
-                {/* Connection Method */}
-                <div className="space-y-4">
-                  <Label>Connection Method</Label>
-                  <RadioGroup
-                    value={hwProvisionDetails.useSplitter ? "splitter" : "direct"}
-                    onValueChange={(value) => {
-                      if (value === "splitter") {
-                        setHwProvisionDetails((prev) => ({ ...prev, useSplitter: true, useDirectOLT: false }))
-                      } else {
-                        setHwProvisionDetails((prev) => ({ ...prev, useSplitter: false, useDirectOLT: true }))
-                      }
-                    }}
-                    className="grid grid-cols-1 md:grid-cols-2 gap-4"
-                  >
-                    <div className="flex items-center space-x-2 rounded-lg border p-4 cursor-pointer hover:bg-accent">
-                      <RadioGroupItem value="splitter" id="splitter-method" />
-                      <Label htmlFor="splitter-method" className="flex items-center cursor-pointer font-medium">
-                        <Split className="mr-2 h-5 w-5 text-primary" />
-                        Via Splitter
-                      </Label>
-                    </div>
-                    <div className="flex items-center space-x-2 rounded-lg border p-4 cursor-pointer hover:bg-accent">
-                      <RadioGroupItem value="direct" id="direct-method" />
-                      <Label htmlFor="direct-method" className="flex items-center cursor-pointer font-medium">
-                        <Server className="mr-2 h-5 w-5 text-primary" />
-                        Direct OLT Port
-                      </Label>
-                    </div>
-                  </RadioGroup>
-                </div>
-
-                {/* Splitter selection */}
-                {hwProvisionDetails.useSplitter && (
-                  <div className="space-y-2">
-                    <Label htmlFor="splitterId">Splitter</Label>
-                    <SearchableSelect
-                      options={splitters
-                        .filter(s => (s.availablePorts ?? 0) > 0 || s.id.toString() === hwProvisionDetails.splitterId)
-                        .map((splitter) => ({
-                          value: splitter.id.toString(),
-                          label: `${splitter.name} (${splitter.splitterId})`,
-                          description: `Ratio: ${splitter.splitRatio} | Ports: ${splitter.portCount} | Available: ${splitter.availablePorts ?? 0}`,
-                        }))}
-                      value={hwProvisionDetails.splitterId}
-                      onValueChange={(value) => {
-                        const val = Array.isArray(value) ? value[0] : value
-                        const selectedSplitter = splitters.find(s => s.id.toString() === val)
-                        if (selectedSplitter) {
-                          const ultimateOlt = findUltimateOltForSplitter(val)
-                          setHwProvisionDetails((prev) => ({
-                            ...prev,
-                            splitterId: val,
-                            oltId: ultimateOlt ? ultimateOlt.id.toString() : '',
-                          }))
-                        } else {
-                          setHwProvisionDetails((prev) => ({ ...prev, splitterId: val }))
-                        }
-                      }}
-                      placeholder={loadingSplitters ? "Loading splitters..." : "Select splitter with available ports"}
-                      disabled={loadingSplitters}
-                    />
-                  </div>
-                )}
-
-                {/* Display selected splitter details with hierarchy */}
-                {hwProvisionDetails.splitterId && hwProvisionDetails.useSplitter && (
-                  (() => {
-                    const selectedSplitter = splitters.find(s => s.id.toString() === hwProvisionDetails.splitterId)
-                    if (!selectedSplitter) return null
-                    const path = getSplitterPath(hwProvisionDetails.splitterId)
-                    const ultimateOlt = findUltimateOltForSplitter(hwProvisionDetails.splitterId)
-                    return (
-                      <div className="p-4 border rounded-lg bg-muted/50 space-y-3">
-                        <h4 className="font-medium text-sm">Selected Splitter Details</h4>
-                        <div className="grid grid-cols-2 gap-2 text-xs">
-                          <div>Name:</div><div>{selectedSplitter.name}</div>
-                          <div>ID:</div><div>{selectedSplitter.splitterId}</div>
-                          <div>Ratio:</div><div>{selectedSplitter.splitRatio}</div>
-                          <div>Type:</div><div>{selectedSplitter.splitterType || "N/A"}</div>
-                          <div>Ports:</div><div>{selectedSplitter.portCount} total, {selectedSplitter.availablePorts ?? 0} available</div>
-                          <div>Status:</div><div><Badge variant={selectedSplitter.status === "active" ? "default" : "destructive"}>{selectedSplitter.status}</Badge></div>
-                        </div>
-
-                        {/* Hierarchy Path */}
-                        {path.length > 1 && (
-                          <div className="mt-2">
-                            <Label className="text-[10px] text-muted-foreground uppercase tracking-wider">Splitter Hierarchy</Label>
-                            <div className="flex flex-wrap items-center gap-1 mt-1 text-xs">
-                              {path.map((s, idx) => (
-                                <React.Fragment key={s.id}>
-                                  {idx > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
-                                  <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${s.id === selectedSplitter.id ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200' : 'bg-gray-100 dark:bg-gray-800'}`}>
-                                    {s.name}
-                                  </span>
-                                </React.Fragment>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Ultimate OLT */}
-                        {ultimateOlt && (
-                          <div className="mt-3 p-3 bg-green-50/50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 rounded-lg">
-                            <div className="flex items-center gap-2 mb-1.5">
-                              <Server className="h-4 w-4 text-green-600 dark:text-green-400" />
-                              <span className="font-semibold text-xs text-green-800 dark:text-green-300">Ultimate OLT</span>
-                            </div>
-                            <div className="grid grid-cols-2 gap-1 text-[11px]">
-                              <span className="text-muted-foreground">Name:</span><span className="font-medium">{ultimateOlt.name}</span>
-                              {resolveSplitterBoardPort(path) && (
-                                <>
-                                  <span className="text-muted-foreground">Port:</span><span className="font-mono font-medium">{resolveSplitterBoardPort(path)}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )
-                  })()
-                )}
-
-                {/* OLT selection for direct connection */}
-                {!hwProvisionDetails.useSplitter && (
-                  <div className="space-y-2">
-                    <Label htmlFor="oltId">OLT</Label>
-                    <SearchableSelect
-                      options={olts.map((olt) => ({
-                        value: olt.id.toString(),
-                        label: olt.name,
-                        description: `${olt.model}`,
-                      }))}
-                      value={hwProvisionDetails.oltId}
-                      onValueChange={(value) => {
-                        const val = Array.isArray(value) ? value[0] : value
-                        handleHwProvisionChange("oltId", val)
-                      }}
-                      placeholder={loadingOlts ? "Loading OLTs..." : "Select OLT"}
-                      disabled={loadingOlts}
-                    />
-                  </div>
-                )}
-
-                {/* OLT Port Input – only for direct connection */}
-                {!hwProvisionDetails.useSplitter && (
-                  <div className="space-y-2">
-                    <Label htmlFor="oltPort">OLT Port</Label>
-                    <Input
-                      id="oltPort"
-                      value={hwProvisionDetails.oltPort}
-                      onChange={(e) => handleHwProvisionChange("oltPort", e.target.value)}
-                      placeholder="e.g., 1/1/1"
-                    />
-                  </div>
-                )}
-
-                {hwProvisionDetails.useSplitter && (
-                  <div className="space-y-2">
-                    <Label htmlFor="splitterPort">Splitter Output Port</Label>
-                    <Input
-                      id="splitterPort"
-                      value={hwProvisionDetails.splitterPort}
-                      onChange={(e) => handleHwProvisionChange("splitterPort", e.target.value)}
-                      placeholder="e.g., 1-32"
-                    />
-                  </div>
-                )}
-
-                {/* VLAN Multi-Select */}
-                {hwProvisionDetails.oltId && (
-                  (() => {
-                    const selectedOlt = olts.find(o => o.id.toString() === hwProvisionDetails.oltId)
-                    if (!selectedOlt || !selectedOlt.vlans || selectedOlt.vlans.length === 0) {
-                      return (
-                        <div className="text-sm text-muted-foreground">No VLANs available for this OLT.</div>
-                      )
-                    }
-                    return (
-                      <div className="space-y-2">
-                        <Label>Select VLANs</Label>
-                        <div className="border rounded-lg p-3 space-y-2 max-h-40 overflow-y-auto">
-                          {selectedOlt.vlans.map((vlan) => (
-                            <div key={vlan.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`vlan-${vlan.id}`}
-                                checked={hwProvisionDetails.selectedVlanIds.includes(vlan.id.toString())}
-                                onCheckedChange={(checked) => {
-                                  const newIds = checked
-                                    ? [...hwProvisionDetails.selectedVlanIds, vlan.id.toString()]
-                                    : hwProvisionDetails.selectedVlanIds.filter(id => id !== vlan.id.toString())
-                                  handleHwProvisionChange("selectedVlanIds", newIds)
-                                }}
-                              />
-                              <Label htmlFor={`vlan-${vlan.id}`} className="text-sm cursor-pointer font-normal">
-                                {vlan.vlanId} - {vlan.name} {vlan.description ? `(${vlan.description})` : ''}
-                              </Label>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })()
-                )}
-
-                {/* Profile Multi-Select */}
-                {hwProvisionDetails.oltId && (
-                  (() => {
-                    const selectedOlt = olts.find(o => o.id.toString() === hwProvisionDetails.oltId)
-                    if (!selectedOlt || !selectedOlt.profiles || selectedOlt.profiles.length === 0) {
-                      return (
-                        <div className="text-sm text-muted-foreground">No profiles available for this OLT.</div>
-                      )
-                    }
-                    return (
-                      <div className="space-y-2">
-                        <Label>Select Profiles</Label>
-                        <div className="border rounded-lg p-3 space-y-2 max-h-40 overflow-y-auto">
-                          {selectedOlt.profiles.map((profile) => (
-                            <div key={profile.id} className="flex items-center space-x-2">
-                              <Checkbox
-                                id={`profile-${profile.id}`}
-                                checked={hwProvisionDetails.selectedProfileIds.includes(profile.id.toString())}
-                                onCheckedChange={(checked) => {
-                                  const newIds = checked
-                                    ? [...hwProvisionDetails.selectedProfileIds, profile.id.toString()]
-                                    : hwProvisionDetails.selectedProfileIds.filter(id => id !== profile.id.toString())
-                                  handleHwProvisionChange("selectedProfileIds", newIds)
-                                }}
-                              />
-                              <Label htmlFor={`profile-${profile.id}`} className="text-sm cursor-pointer font-normal">
-                                {profile.name} ({profile.type}) {profile.description ? `- ${profile.description}` : ''}
-                              </Label>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )
-                  })()
-                )}
-
-                {hwProvisionDetails.oltId && (() => {
-                  const selectedOlt = olts.find(o => o.id.toString() === hwProvisionDetails.oltId)
-                  const loadFiles = selectedOlt?.loadFiles || []
-                  return (
-                    <div className="space-y-3 rounded-lg border p-3">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <Label>Load ONT configuration file</Label>
-                          <p className="text-xs text-muted-foreground">Runs after ONT registration and service-port creation.</p>
-                        </div>
-                        <Switch
-                          checked={hwProvisionDetails.loadOntConfig}
-                          disabled={loadFiles.length === 0}
-                          onCheckedChange={(checked) => setHwProvisionDetails(prev => ({
-                            ...prev,
-                            loadOntConfig: checked,
-                            selectedLoadFileId: checked ? (prev.selectedLoadFileId || loadFiles[0]?.id || "") : prev.selectedLoadFileId,
-                          }))}
-                        />
-                      </div>
-                      {hwProvisionDetails.loadOntConfig && (
-                        <Select value={hwProvisionDetails.selectedLoadFileId} onValueChange={(value) => handleHwProvisionChange("selectedLoadFileId", value)}>
-                          <SelectTrigger><SelectValue placeholder="Select ONT file" /></SelectTrigger>
-                          <SelectContent>
-                            {loadFiles.map(file => <SelectItem key={file.id} value={file.id}>{file.filename} ({file.tftpHost})</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      )}
-                      {loadFiles.length === 0 && <p className="text-xs text-muted-foreground">Add a load file in the selected OLT first.</p>}
-                    </div>
+                    </CardContainer>
                   )
                 })()}
-
-                {/* Customer Devices Section */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-base font-semibold">{hardwareDialogMode === "change-olt" ? "Existing Device" : "Customer Devices"}</Label>
-                    {hardwareDialogMode === "add" && (
-                      <Button type="button" variant="outline" size="sm" onClick={() => {
-                        setHwEditingDeviceIndex(null)
-                        setHwDeviceDialogOpen(true)
-                      }}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        Add Device
-                      </Button>
-                    )}
-                  </div>
-
-                  {hwDevices.length === 0 ? (
-                    <p className="text-sm text-muted-foreground italic">No devices added yet.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {hwDevices.map((device, index) => (
-                        <div key={index} className="flex items-start justify-between p-3 border rounded-lg bg-slate-50/50 dark:bg-slate-900/20">
-                          <div>
-                            <div className="font-semibold text-sm">{device.brand} {device.model}</div>
-                            <div className="text-xs text-muted-foreground mt-0.5">
-                              {device.deviceType} • SN: {device.serialNumber} • MAC: {device.macAddress || "N/A"}
-                              {device.ponSerial && <span> • PON-SN: {device.ponSerial}</span>}
-                            </div>
-                            {device.notes && <div className="text-xs text-gray-500 mt-1 italic">Notes: {device.notes}</div>}
-                          </div>
-                          {hardwareDialogMode === "add" && <div className="flex gap-2">
-                            <Button type="button" variant="ghost" size="sm" onClick={() => openDeviceDialogForEdit(index)}>
-                              Edit
-                            </Button>
-                            <Button type="button" variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20" onClick={() => removeDevice(index)}>
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Autofind ONT Section */}
-                {hwProvisionDetails.oltId && (
-                  <div className="space-y-4 border rounded-lg p-4 bg-muted/20">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-sm font-semibold">ONT Discovery</Label>
-                      {isAlreadyProvisioned && hardwareDialogMode !== "change-olt" ? (
-                        <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 hover:bg-green-100">
-                          PROVISIONED & ACTIVE
-                        </Badge>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={handleAutoFindOnt}
-                          disabled={
-                            isAutoFinding ||
-                            !hwProvisionDetails.oltId
-                          }
-                        >
-                          {isAutoFinding ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                          Autofind ONT
-                        </Button>
-                      )}
-                    </div>
-
-                    {isAlreadyProvisioned && hardwareDialogMode !== "change-olt" ? (
-                      <p className="text-xs text-muted-foreground">
-                        The ONT device is already successfully provisioned and active on the OLT network.
-                      </p>
-                    ) : (
-                      <>
-                        {/* Show the board port that will be used */}
-                        {hwProvisionDetails.useSplitter && hwProvisionDetails.splitterId && (
-                          <div className="text-xs text-muted-foreground">
-                            Using board port from splitter:{' '}
-                            <code className="bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded font-mono">
-                              {(() => {
-                                const path = getSplitterPath(hwProvisionDetails.splitterId);
-                                return resolveSplitterBoardPort(path) || 'Not available';
-                              })()}
-                            </code>
-                          </div>
-                        )}
-
-                        {hwProvisionDetails.useDirectOLT && hwProvisionDetails.oltPort ? (
-                          <div className="text-xs text-muted-foreground">
-                            Using entered OLT port:{' '}
-                            <code className="bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded font-mono">
-                              {hwProvisionDetails.oltPort}
-                            </code>
-                          </div>
-                        ) : hwProvisionDetails.useDirectOLT && !hwProvisionDetails.useSplitter ? (
-                          <div className="text-xs text-muted-foreground">
-                            No OLT port specified — Autofind will scan all service boards/ports and auto-fill standard f/s/p when an ONT is selected.
-                          </div>
-                        ) : null}
-
-                        {autoFindError && (
-                          <Alert variant="destructive" className="py-2.5">
-                            <AlertTriangle className="h-4 w-4" />
-                            <AlertDescription className="text-xs">{autoFindError}</AlertDescription>
-                          </Alert>
-                        )}
-
-                        {discoveredOnts.length > 0 && (
-                          <div className="space-y-2">
-                            <Label htmlFor="discoveredOntSelect" className="text-xs font-medium">
-                              Select Discovered ONT ({discoveredOnts.length} found)
-                            </Label>
-                            <SearchableSelect
-                              options={discoveredOnts.map((ont) => {
-                                const availableDevices = hwDevices.length > 0 ? hwDevices : (customer?.devices || [])
-                                const norm = normalizeIdentifier(ont.ont_id_details)
-                                const matched = availableDevices.find((d: any) => {
-                                  if (d.deviceType !== "ONT") return false
-                                  return [
-                                    d.macAddress,
-                                    d.serialNumber,
-                                    d.ponSerial,
-                                    convertToPonHex(d.serialNumber || "", d.brand || d.model),
-                                    convertToPonHex(d.ponSerial || "", d.brand || d.model),
-                                  ]
-                                    .map(normalizeIdentifier)
-                                    .filter(Boolean)
-                                    .includes(norm)
-                                })
-                                return {
-                                  value: ont.ont_id_details,
-                                  label: `${ont.ont_id_details} (on ${ont.interface})`,
-                                  description: matched
-                                    ? `Matched device: ${matched.brand || ""} ${matched.model || ""}`.trim()
-                                    : "Not in customer/assigned devices (cannot register)",
-                                }
-                              })}
-                              value={selectedDiscoveredOnt?.ont_id_details || ''}
-                              onValueChange={(value) => {
-                                const val = Array.isArray(value) ? value[0] : value
-                                handleSelectDiscoveredOnt(val)
-                              }}
-                              placeholder="Choose an ONT from the list"
-                            />
-                          </div>
-                        )}
-
-                        {matchedDeviceForOnt && selectedDiscoveredOnt && (
-                          <Alert className="bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-900/30 py-2.5">
-                            <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-                            <AlertDescription className="text-xs text-green-800 dark:text-green-200">
-                              Matched with device: {matchedDeviceForOnt.brand} {matchedDeviceForOnt.model}
-                              {matchedDeviceForOnt.ponSerial && ` (PON-SN: ${matchedDeviceForOnt.ponSerial})`}
-                            </AlertDescription>
-                          </Alert>
-                        )}
-                        {selectedDiscoveredOnt && !matchedDeviceForOnt && (
-                          <Alert variant="destructive" className="py-2.5">
-                            <AlertTriangle className="h-4 w-4" />
-                            <AlertDescription className="text-xs">
-                              No matching device found. Please add a device with matching serial/MAC/PON-SN.
-                            </AlertDescription>
-                          </Alert>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )}
               </div>
 
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setAssignHardwareOpen(false)}>Cancel</Button>
-                <Button
-                  onClick={handleHwProvisionSave}
-                  disabled={hwProvisionLoading || (discoveredOnts.length > 0 && (!selectedDiscoveredOnt || !matchedDeviceForOnt))}
-                >
-                  {hwProvisionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  {hardwareDialogMode === "change-olt" ? "Save OLT / PON Change" : "Device Provision"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          <DeviceDialog
-            open={hwDeviceDialogOpen}
-            onOpenChange={setHwDeviceDialogOpen}
-            device={hwEditingDeviceIndex !== null ? hwDevices[hwEditingDeviceIndex] : undefined}
-            onSave={handleDeviceSave}
-            customerBranchId={(customer as any)?.subBranchId || (customer as any)?.branchId || null}
-          />
-
-          <EditAssignedDeviceDialog
-            open={editDeviceOpen}
-            onOpenChange={setEditDeviceOpen}
-            device={editingDevice}
-            customerId={customer.id}
-            onSaveSuccess={fetchCustomerData}
-          />
-
-
-
-
-
-          <Dialog
-            open={deleteDeviceOpen}
-            onOpenChange={(open) => {
-              setDeleteDeviceOpen(open)
-              if (!open) {
-                setDeletingDevice(null)
-                setDeviceReceivedByUserId("")
-                setDeviceReturnNote("")
-              }
-            }}
-          >
-            <DialogContent className="w-[95vw] sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <RotateCcw className="h-4 w-4 text-destructive" />
-                  Return &amp; Remove Customer Device
-                </DialogTitle>
-                <DialogDescription>
-                  Remove {deletingDevice?.brand || ""} {deletingDevice?.model || ""} (Serial: {deletingDevice?.serialNumber || "N/A"}) from this customer and assign physical custody to the receiving staff member.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-2">
-                <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
-                  <div>
-                    This will remove the device from the customer (OLT, TR-069 &amp; Profile), unlock its inventory batch, and assign it to the selected staff member&apos;s <strong>My Assigned Devices</strong>.
-                  </div>
-                  <div>
-                    Device history will record both <strong>Return Initiated By</strong> (you) and <strong>Device Received By</strong> (selected staff).
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="delete-device-receiver" className="text-xs font-semibold">
-                    Device Physically Received By (Staff User) <span className="text-destructive">*</span>
-                  </Label>
-                  <Select value={deviceReceivedByUserId} onValueChange={setDeviceReceivedByUserId}>
-                    <SelectTrigger id="delete-device-receiver">
-                      <SelectValue placeholder={staffReceiversLoading ? "Loading staff users..." : "Select staff user who received device *"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {staffReceivers.map((u) => (
-                        <SelectItem key={u.id} value={String(u.id)}>
-                          {u.name}{u.roleName ? ` (${u.roleName})` : ""}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="delete-device-note" className="text-xs font-semibold">Return Remarks (Optional)</Label>
-                  <Textarea
-                    id="delete-device-note"
-                    value={deviceReturnNote}
-                    onChange={(e) => setDeviceReturnNote(e.target.value)}
-                    placeholder="e.g., Customer disconnected / replaced router..."
-                    rows={2}
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setDeleteDeviceOpen(false)} disabled={actionLoading}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={confirmDeleteDevice}
-                  disabled={actionLoading || !deviceReceivedByUserId}
-                >
-                  {actionLoading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1.5 h-4 w-4" />}
-                  Confirm Return &amp; Remove
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-
-
-
-
-          <ConfirmDialog
-            open={Boolean(rebootDevice)}
-            onOpenChange={(open) => { if (!open && !rebootingSerial) setRebootDevice(null) }}
-            title="Reboot ACS device?"
-            description={`Send a TR-069 reboot command to ${rebootDevice?.brand || "the"} ${rebootDevice?.model || "device"} (${rebootDevice?.serialNumber || "unknown serial"})? The customer's connection may be interrupted briefly.`}
-            confirmLabel="Reboot Device"
-            cancelLabel="Cancel"
-            onConfirm={handleRebootAcsDevice}
-          />
-
-          {(() => {
-            const unmatchedInventoryItems = (customer.inventoryItems || []).filter((item: any) =>
-              !customer.devices.some((d) =>
-                (d.inventoryItemId && Number(item.id) === Number(d.inventoryItemId)) ||
-                (d.serialNumber && item.serialNumber && d.serialNumber === item.serialNumber) ||
-                (d.macAddress && item.macAddress && d.macAddress === item.macAddress)
-              )
-            );
-            const totalAssignedCount = customer.devices.length + unmatchedInventoryItems.length;
-            return (
-              <CardContainer title="Assigned Hardware & Items" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="text-sm text-muted-foreground">{totalAssignedCount} item{totalAssignedCount === 1 ? "" : "s"} assigned</div>
-                  <Button onClick={() => { setHardwareDialogMode("add"); setChangeOltDeviceId(null); setAssignHardwareOpen(true) }}>
-                    <Plus className="mr-2 h-4 w-4" /> Add Hardware
-                  </Button>
-                </div>
-                {totalAssignedCount > 0 ? (
-                  <div className="space-y-3">
-                    {customer.devices.map((device, index) => {
-                      const hasInv = hasInventoryItem(device);
-                      const deviceKey = String(device.serialNumber || device.id)
-                      const isRemoving = removingDeviceKey === deviceKey
-                      return (
-                        <div key={`${device.serialNumber || device.macAddress || index}`} className={`flex flex-col gap-3 rounded-lg border p-4 transition-opacity sm:flex-row sm:items-center sm:justify-between ${isRemoving ? "pointer-events-none opacity-60" : ""}`}>
-                          <div className="space-y-1">
-                            <div className="font-medium flex items-center gap-2 flex-wrap">
-                              {device.deviceType || "Device"} {device.brand || ""} {device.model || ""}
-                              <Badge variant={device.provisioningStatus === "active" ? "default" : "secondary"}>
-                                {device.provisioningStatus?.toUpperCase() || "PENDING"}
-                              </Badge>
-                              {hasInv && <Badge variant="outline" className="text-xs">Inventory Linked</Badge>}
-                              {isRemoving && <Badge variant="secondary"><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Removing...</Badge>}
-                            </div>
-                            <div className="text-xs text-muted-foreground">
-                              Serial: <span className="font-mono">{device.serialNumber || "N/A"}</span> | MAC: <span className="font-mono">{device.macAddress || "N/A"}</span>
-                              {device.ponSerial && ` | PON-SN: ${device.ponSerial}`}
-                              {(device as any).quantity !== undefined && (device as any).quantity !== null && (device.deviceType === "DROPWIRE" || Number((device as any).quantity) > 1) && (
-                                <> | Qty: <span className="font-medium">{(device as any).quantity}{device.deviceType === "DROPWIRE" ? " m" : ""}</span></>
-                              )}
-                            </div>
-                            {device.notes && <div className="text-xs text-muted-foreground italic">Note: {device.notes}</div>}
+              {/* Network Infrastructure Card */}
+              {serviceDetail && (
+                <div data-profile-section="network">
+                  <CardContainer title="Network Infrastructure" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                    <div className="space-y-4">
+                      {olt && (
+                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Server className="h-5 w-5 text-primary" />
+                            <h4 className="font-medium">OLT: {olt.name}</h4>
+                            <Badge className={String(olt.status || '').toLowerCase() === "online" ? "bg-green-500" : "bg-red-500"}>{olt.status}</Badge>
                           </div>
-                          <div className="flex items-center gap-2">
-                            {device.deviceType === "ONT" && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 text-xs gap-1.5"
-                                onClick={() => {
-                                  setHardwareDialogMode("change-olt")
-                                  setChangeOltDeviceId(device.id)
-                                  setAssignHardwareOpen(true)
-                                }}
-                                disabled={actionLoading || isRemoving}
-                              >
-                                <Network className="h-3.5 w-3.5" />
-                                Change OLT/PON
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                              onClick={() => {
-                                setEditingDevice(device)
-                                setEditDeviceOpen(true)
-                              }}
-                              disabled={actionLoading || isRemoving}
-                            >
-                              <Pencil className="h-4 w-4" />
-                              <span className="sr-only">Edit</span>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              onClick={() => handleReturnOrDeleteDevice(device)}
-                              disabled={actionLoading || isRemoving}
-                            >
-                              {isRemoving ? <Loader2 className="h-4 w-4 animate-spin" /> : hasInv ? <RotateCcw className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
-                              <span className="sr-only">{hasInv ? "Return" : "Delete"}</span>
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {unmatchedInventoryItems.map((item: any) => (
-                      <div key={`inv-${item.id}`} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="space-y-1">
-                          <div className="font-medium flex items-center gap-2 flex-wrap">
-                            {item.name || item.type || "Inventory Item"} {item.model ? `(${item.model})` : ""}
-                            <Badge variant="outline">Inventory Assigned</Badge>
-                            {item.type && <Badge variant="secondary">{item.type}</Badge>}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            Code: <span className="font-mono">{item.itemCode || `INV-${item.id}`}</span>
-                            {item.serialNumber && <> | SN: <span className="font-mono">{item.serialNumber}</span></>}
-                            {item.macAddress && <> | MAC: <span className="font-mono">{item.macAddress}</span></>}
-                            {item.quantity !== undefined && item.quantity !== null && <> | Qty: {item.quantity} {item.unit || ""}</>}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                        {canReturnToStock && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-8 text-xs text-destructive"
-                            disabled={actionLoading}
-                            onClick={() => {
-                              setReturnHardwareItem(item)
-                              setReturnHardwareOpen(true)
-                            }}
-                          >
-                            <RotateCcw className="mr-1 h-3.5 w-3.5" /> Return
-                          </Button>
-                        )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">No hardware or inventory items assigned yet.</div>
-                )}
-              </CardContainer>
-            );
-          })()}
-
-          {(() => {
-            const acsOntDevices = customer.devices.filter((d) => {
-              if (d.deviceType !== "ONT") return false;
-              const serial = String(d.serialNumber ?? "").trim();
-              return Boolean(
-                serial &&
-                serial.toLowerCase() !== "null" &&
-                serial.toLowerCase() !== "undefined" &&
-                serial.toUpperCase() !== "N/A"
-              );
-            });
-            if (acsOntDevices.length === 0) return null;
-            return (
-              <CardContainer title="ACS Device Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-                <Tabs defaultValue={String(acsOntDevices[0].serialNumber).trim()}>
-                  <TabsList className="w-full flex overflow-x-auto justify-start h-auto scrollbar-none mb-4 bg-muted p-1 rounded-lg">
-                    {acsOntDevices.map((device, idx) => {
-                      const serial = String(device.serialNumber).trim();
-                      const fallbackLabel = [device.brand, device.model].filter(Boolean).join(" ").trim();
-                      const label = serial || fallbackLabel;
-                      return (
-                        <TabsTrigger key={device.id ?? serial ?? idx} value={serial} className="flex-shrink-0">
-                          {label}
-                        </TabsTrigger>
-                      );
-                    })}
-                  </TabsList>
-                  {acsOntDevices.map((device, idx) => {
-                    const serial = String(device.serialNumber).trim();
-                    return (
-                      <TabsContent key={device.id ?? serial ?? idx} value={serial}>
-                        <div className="mb-3 flex justify-end">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="border-amber-500 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/20"
-                            onClick={() => setRebootDevice({ ...device, serialNumber: serial, notes: device.notes || "" })}
-                            disabled={rebootingSerial === serial}
-                          >
-                            {rebootingSerial === serial
-                              ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                              : <RotateCcw className="mr-2 h-4 w-4" />}
-                            Reboot Device
-                          </Button>
-                        </div>
-                        <Tabs defaultValue="basic-info">
-                          <TabsList className="w-full flex overflow-x-auto justify-start h-auto scrollbar-none mb-4 bg-muted p-1 rounded-lg">
-                            <TabsTrigger value="basic-info" className="flex-shrink-0">Basic Info</TabsTrigger>
-                            <TabsTrigger value="wan" className="flex-shrink-0">WAN Connections</TabsTrigger>
-                            <TabsTrigger value="wifi" className="flex-shrink-0">WiFi</TabsTrigger>
-                            <TabsTrigger value="lan" className="flex-shrink-0">LAN</TabsTrigger>
-                            <TabsTrigger value="neighbor-devices" className="flex-shrink-0">Connected Devices</TabsTrigger>
-                          </TabsList>
-                          <TabsContent value="basic-info"><TR069DeviceDetails deviceId={serial} /></TabsContent>
-                          <TabsContent value="wan"><TR069DeviceWanConnections deviceId={serial} /></TabsContent>
-                          <TabsContent value="wifi"><TR069DeviceWifi deviceId={serial} /></TabsContent>
-                          <TabsContent value="lan"><TR069DeviceLanInfo deviceId={serial} /></TabsContent>
-                          <TabsContent value="neighbor-devices"><TR069DeviceNeighbors deviceId={serial} /></TabsContent>
-                        </Tabs>
-                      </TabsContent>
-                    );
-                  })}
-                </Tabs>
-              </CardContainer>
-            );
-          })()}
-        </TabsContent>
-
-        <TabsContent value="usage" className="space-y-4">
-          <CardContainer title="Data Usage History" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <DataUsageHistory usernames={usernames} />
-          </CardContainer>
-        </TabsContent>
-
-        <TabsContent value="realtime" className="space-y-4">
-          <CardContainer title="Realtime Usage" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <RealtimeUsageChart usernames={usernames} />
-          </CardContainer>
-        </TabsContent>
-
-        <TabsContent value="documents" className="space-y-4">
-          <CardContainer title="Customer Documents" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <div className="space-y-4">
-              <div className="flex justify-end">
-                <Button size="sm" type="button" onClick={() => setDocumentUploadOpen(true)}><Upload className="mr-2 h-4 w-4" />Upload Document</Button>
-              </div>
-              {customer.documents.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {customer.documents.map((doc) => {
-                    const vStatus = String(doc.verificationStatus || "PENDING").toUpperCase();
-                    const vBadgeClass =
-                      vStatus === "APPROVED"
-                        ? "border-emerald-500 text-emerald-600 bg-emerald-500/10"
-                        : vStatus === "REJECTED"
-                          ? "border-rose-500 text-rose-600 bg-rose-500/10"
-                          : "border-amber-500 text-amber-600 bg-amber-500/10";
-                    return (
-                      <div key={doc.id} className="overflow-hidden rounded-lg border border-slate-200 bg-background dark:border-slate-700">
-                        <div className="h-40 bg-slate-100 dark:bg-slate-800">
-                          {isImageDocument(doc) && getDocumentPreviewUrl(doc) ? (
-                            <img src={getDocumentPreviewUrl(doc)} alt={doc.fileName} className="h-full w-full object-cover" />
-                          ) : isPdfDocument(doc) ? (
-                            <iframe src={getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true)} title={doc.fileName} className="h-full w-full bg-white" />
-                          ) : (
-                            <div className="flex h-full items-center justify-center text-muted-foreground">
-                              <FileCheck className="h-10 w-10" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="p-4 space-y-2">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2">
-                                {isImageDocument(doc) ? <ImageIcon className="h-4 w-4 text-primary shrink-0" /> : <FileText className="h-4 w-4 text-primary shrink-0" />}
-                                <div className="truncate font-medium">{doc.fileName}</div>
-                              </div>
-                              <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                <Badge variant="secondary" className="text-xs">{doc.documentTag || doc.documentType}</Badge>
-                                <Badge variant="outline" className={`text-xs ${vBadgeClass}`}>{vStatus}</Badge>
-                              </div>
-                            </div>
-                          </div>
-                          {vStatus === "REJECTED" && doc.rejectionReason && (
-                            <div className="rounded bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-600">
-                              Reason: {doc.rejectionReason}
-                            </div>
-                          )}
-                          <div className="text-xs text-muted-foreground">
-                            Uploaded: {formatDate(doc.uploadedAt)} • {formatFileSize(doc.size)}
-                          </div>
-                          <div className="flex gap-2">
-                            <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => window.open(getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true), "_blank")}>
-                              <ExternalLink className="mr-1 h-3.5 w-3.5" /> Preview
-                            </Button>
-                            <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => {
-                              window.open(getDocumentDownloadUrl(doc), "_blank")
-                              toast.success(`Opening ${doc.fileName}`)
-                            }}>
-                              <Download className="mr-1 h-3.5 w-3.5" /> Download
-                            </Button>
-                          </div>
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {vStatus === "REJECTED" && (
-                              <Button
-                                size="sm"
-                                variant="default"
-                                className="h-8 flex-1 text-xs"
-                                onClick={() => {
-                                  setReplaceDocumentId(doc.id);
-                                  const knownTypes = ["Citizenship", "NID", "Voter Card", "Passport", "PAN Card", "Driving License", "idProof", "addressProof", "photo"];
-                                  const tagVal = doc.documentTag || doc.documentType;
-                                  if (knownTypes.includes(tagVal)) {
-                                    setDocumentType(tagVal);
-                                  } else {
-                                    setDocumentType("custom");
-                                    setCustomDocumentTag(tagVal);
-                                  }
-                                  setDocumentUploadOpen(true);
-                                }}
-                              >
-                                <Upload className="mr-1 h-3.5 w-3.5" /> Re-upload
-                              </Button>
-                            )}
-                            {isAdminOrGlobalDocVerifier && (
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div>Model:</div><div className="font-medium">{olt.model}</div>
+                            <div>IP Address:</div><div className="font-mono">{olt.ipAddress}</div>
+                            <div>Vendor:</div><div>{olt.vendor}</div>
+                            <div>PON Ports:</div><div>{olt.totalPorts > 0 ? Math.min(olt.usedPorts || 0, olt.totalPorts) : (olt.usedPorts || 0)}/{olt.totalPorts || 0} used</div>
+                            {Number(olt.totalSubscribers || 0) > 0 && (
                               <>
-                                {vStatus !== "APPROVED" && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 flex-1 text-xs border-emerald-500 text-emerald-600 hover:bg-emerald-500/10"
-                                    disabled={verifyingDocId === doc.id}
-                                    onClick={() => handleVerifyDocument(doc.id, "APPROVED")}
-                                  >
-                                    <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
-                                  </Button>
-                                )}
-                                {vStatus !== "REJECTED" && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 flex-1 text-xs border-rose-500 text-rose-600 hover:bg-rose-500/10"
-                                    disabled={verifyingDocId === doc.id}
-                                    onClick={() => { setRejectDialogDoc(doc); setRejectReason("") }}
-                                  >
-                                    <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
-                                  </Button>
-                                )}
+                                <div>ONTs:</div><div>{olt.activeSubscribers || 0} online / {olt.totalSubscribers} total</div>
+                              </>
+                            )}
+                            {serviceDetail.oltPort && (
+                              <>
+                                <div>OLT Port:</div><div>{serviceDetail.oltPort}</div>
                               </>
                             )}
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center p-4 text-muted-foreground">No documents uploaded for this customer</div>
-              )}
-              <div className="text-sm text-muted-foreground">
-                Total Documents: {customer.documents.length} |
-                ID Proof: {customer.documents.filter(d => d.documentType === "idProof").length} |
-                Address Proof: {customer.documents.filter(d => d.documentType === "addressProof").length} |
-                Photos: {customer.documents.filter(d => d.documentType === "photo").length}
-              </div>
-            </div>
-          </CardContainer>
-        </TabsContent>
+                      )}
 
-        <TabsContent value="radius" className="space-y-4">
-          <CardContainer title="Active RADIUS Sessions" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-sm text-muted-foreground">Currently active PPPoE/Hotspot sessions on the RADIUS server.</p>
-              <Button size="sm" variant="outline" onClick={fetchActiveSessions} disabled={activeSessionsLoading} className="gap-2">
-                <RefreshCw className={`h-4 w-4 ${activeSessionsLoading ? 'animate-spin' : ''}`} />
-                Refresh Sessions
-              </Button>
-            </div>
-            {activeSessionsLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                <span className="ml-2 text-muted-foreground">Loading active sessions...</span>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {activeSessions.length === 0 ? (
-                  <div className="text-center py-6 text-muted-foreground text-sm">
-                    No active sessions found on the RADIUS server.
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-700">
-                          <th className="text-left py-2 px-3 font-medium text-muted-foreground">Username</th>
-                          <th className="text-left py-2 px-3 font-medium text-muted-foreground">IP Address</th>
-                          <th className="text-left py-2 px-3 font-medium text-muted-foreground">NAS IP</th>
-                          <th className="text-left py-2 px-3 font-medium text-muted-foreground">Start Time</th>
-                          <th className="text-left py-2 px-3 font-medium text-muted-foreground">Uptime</th>
-                          <th className="text-left py-2 px-3 font-medium text-muted-foreground">Usage (DL/UL)</th>
-                          <th className="text-right py-2 px-3 font-medium text-muted-foreground">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {activeSessions.map((session: any, idx: number) => {
-                          const usageStr = `${session.data_out || "0 B"} / ${session.data_in || "0 B"}`;
+                      {splitter && (
+                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Split className="h-5 w-5 text-primary" />
+                            <h4 className="font-medium">Splitter: {splitter.name}</h4>
+                            <Badge className={splitter.status === "active" ? "bg-green-500" : "bg-red-500"}>{splitter.status}</Badge>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2 text-sm">
+                            <div>Splitter ID:</div><div className="font-mono">{splitter.splitterId}</div>
+                            <div>Ratio:</div><div>{splitter.splitRatio}</div>
+                            <div>Type:</div><div>{splitter.splitterType || "N/A"}</div>
+                            <div>Ports:</div><div>{splitter.availablePorts}/{splitter.portCount} available</div>
+                            <div>Location:</div><div>{splitter.location?.site || "N/A"}</div>
+                            {serviceDetail.splitterPort && (
+                              <>
+                                <div>Splitter Port:</div><div>{serviceDetail.splitterPort}</div>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
-                          // Compute uptime from acctstarttime (started_at)
-                          let uptimeStr = "N/A";
-                          if (session.acctstarttime) {
-                            const diffSec = Math.floor((Date.now() - new Date(session.acctstarttime).getTime()) / 1000);
-                            uptimeStr = diffSec > 0 ? formatDuration(diffSec) : "00:00:00";
-                          }
-
-                          return (
-                            <tr key={session.acctsessionid || idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                              <td className="py-2 px-3 font-mono text-xs">{session.username}</td>
-                              <td className="py-2 px-3 font-mono text-xs">
-                                {session.framedipaddress && session.framedipaddress !== "N/A" ? (
-                                  <a
-                                    href={`http://${session.framedipaddress}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
-                                    title={`Open http://${session.framedipaddress} in new tab`}
-                                  >
-                                    {session.framedipaddress}
-                                    <ExternalLink className="h-3 w-3" />
-                                  </a>
-                                ) : (
-                                  "N/A"
-                                )}
-                              </td>
-                              <td className="py-2 px-3 font-mono text-xs">{session.nasipaddress || "N/A"}</td>
-                              <td className="py-2 px-3 text-xs">
-                                {session.acctstarttime ? new Date(session.acctstarttime).toLocaleString() : "N/A"}
-                              </td>
-                              <td className="py-2 px-3 text-xs font-mono">
-                                {uptimeStr}
-                              </td>
-                              <td className="py-2 px-3 text-xs font-mono">{usageStr}</td>
-                              <td className="py-2 px-3 text-right">
-                                <div className="flex justify-end gap-2">
-                                  <Button
-                                    size="sm"
-                                    variant="destructive"
-                                    className="h-7 px-2 text-xs"
-                                    onClick={() => handleDisconnectSessionId(session.acctsessionid)}
-                                    disabled={actionLoading}
-                                  >
-                                    Disconnect
-                                  </Button>
+                      {vlanDetails.length > 0 && (
+                        <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Network className="h-5 w-5 text-primary" />
+                            <h4 className="font-medium">VLANs</h4>
+                          </div>
+                          <div className="space-y-2">
+                            {vlanDetails.map((vlan) => (
+                              <div key={vlan.id} className="flex items-center justify-between text-sm p-2 bg-slate-100 dark:bg-slate-800 rounded">
+                                <div>
+                                  <span className="font-medium">VLAN {vlan.vlanId}</span> - {vlan.name}
+                                  {vlan.description && <span className="text-xs text-muted-foreground ml-1">({vlan.description})</span>}
                                 </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                                <div className="flex gap-4">
+                                  {vlan.gemIndex && <span>GEM: {vlan.gemIndex}</span>}
+                                  <Badge className={vlan.status === "active" ? "bg-green-500" : "bg-red-500"}>{vlan.status}</Badge>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </CardContainer>
+                </div>
+              )}
+
+              <div data-profile-section="location" className="app-profile-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <CardContainer title="Location Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">Street:</span>
+                        <span className="font-medium">{customer.street || "N/A"}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">District:</span>
+                        <span className="font-medium">{customer.district || "N/A"}</span>
+                      </div>
+                      <div className="flex justify-between p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <span className="text-muted-foreground">State:</span>
+                        <span className="font-medium">{customer.state || "N/A"}</span>
+                      </div>
+                    </div>
                   </div>
-                )}
-                {customer?.connectionUsers && customer.connectionUsers.length > 0 && activeSessions.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-                    {customer.connectionUsers.map((u) => {
-                      const userHasSession = activeSessions.some(s => s.username === u.username);
-                      if (!userHasSession) return null;
-                      return (
+                </CardContainer>
+
+                <CardContainer title="Subscriber Portal Login Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium">Portal Account</span>
+                      </div>
+                      <Badge variant={customer.portalUser ? (customer.portalUser.status === 'active' ? 'default' : 'secondary') : 'secondary'}>
+                        {customer.portalUser ? (customer.portalUser.status === 'active' ? 'Active' : 'Inactive') : 'No Login account'}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 text-sm">
+                      <div className="flex justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/40">
+                        <span className="text-muted-foreground">Portal Username/Email:</span>
+                        <span className="font-mono font-medium">{getPortalLoginIdentifier(customer.portalUser?.email || getFallbackPortalEmail(customer))}</span>
+                      </div>
+                      {customer.portalUser ? (
+                        <div className="flex items-center justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/40">
+                          <span className="text-muted-foreground">Password Hash:</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs text-muted-foreground">
+                              {showPortalPassword ? "Hashed in database" : "••••••••"}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0"
+                              onClick={() => setShowPortalPassword(prev => !prev)}
+                            >
+                              {showPortalPassword ? (
+                                <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/40">
+                          <span className="text-muted-foreground">Default Password (Initial):</span>
+                          <span className="font-mono font-medium">{customer.customerUniqueId?.toLowerCase().replace(/\s+/g, '') || "N/A"}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-end mt-2">
                         <Button
-                          key={u.id}
                           size="sm"
                           variant="outline"
-                          className="text-xs text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50 dark:border-red-900/30 dark:hover:bg-red-950/20"
-                          onClick={() => handleDisconnectAllSessions(u.username)}
-                          disabled={actionLoading}
+                          onClick={() => {
+                            setNewPortalEmail(getPortalLoginIdentifier(customer.portalUser?.email || getFallbackPortalEmail(customer)))
+                            setNewPortalPassword("")
+                            setPortalPasswordOpen(true)
+                          }}
+                          className="gap-1.5"
                         >
-                          Disconnect All Sessions for {u.username}
+                          <Key className="h-3.5 w-3.5" />
+                          {customer.portalUser ? "Edit Portal Login" : "Create Portal Account"}
                         </Button>
-                      );
-                    })}
+                      </div>
+                    </div>
                   </div>
-                )}
+                </CardContainer>
               </div>
-            )}
-          </CardContainer>
 
-          <CardContainer title="Radius Login Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <div className="flex items-center justify-between mb-4">
-              <p className="text-sm text-muted-foreground">Authentication logs from RADIUS server for all connection users.</p>
-              <Button size="sm" variant="outline" onClick={fetchRadiusAuthLogs} disabled={radiusAuthLoading} className="gap-2">
-                <RefreshCw className={`h-4 w-4 ${radiusAuthLoading ? 'animate-spin' : ''}`} />
-                Refresh
-              </Button>
-            </div>
-            {radiusAuthLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                <span className="ml-2 text-muted-foreground">Loading auth logs...</span>
+              <div data-profile-section="billing-controls">
+                <CustomerBillingManagement customer={customer} refreshCustomer={fetchCustomerData} controlsOnly />
               </div>
-            ) : (() => {
-              const logsToRender = (radiusAuthLogs && radiusAuthLogs.length > 0)
-                ? radiusAuthLogs
-                : (customer?.connectionUsers && customer.connectionUsers.length > 0)
-                  ? customer.connectionUsers.map((user: any) => ({
-                    id: `virtual-${user.id}`,
-                    date: null,
-                    username: user.username,
-                    password: "N/A",
-                    mac: "N/A",
-                    calledId: "N/A",
-                    framedIp: "N/A",
-                    nasIp: "N/A",
-                    nasPort: "N/A",
-                    reply: "N/A",
-                    reason: "No radius logs found (using database profile)"
-                  }))
-                  : [];
 
-              return (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-700">
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Date</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Disconnect Time</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Usage (DL / UL)</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Username</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Password</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">MAC</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Called ID</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Framed IP</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">NAS IP</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">NAS Port</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Reply</th>
-                        <th className="text-left py-2 px-3 font-medium text-muted-foreground">Reason</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {logsToRender.length === 0 ? (
-                        <tr>
-                          <td colSpan={12} className="text-center py-8 text-muted-foreground">
-                            No connection user saved for this customer.
-                          </td>
-                        </tr>
-                      ) : (
-                        logsToRender.map((log: any, idx: number) => (
-                          <tr key={log.id || idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                            <td className="py-2 px-3 whitespace-nowrap text-xs">
-                              {log.date ? new Date(log.date).toLocaleString() : "N/A"}
-                            </td>
-                            <td className="py-2 px-3 whitespace-nowrap text-xs text-muted-foreground">
-                              {log.disconnectTime ? new Date(log.disconnectTime).toLocaleString() : "—"}
-                            </td>
-                            <td className="py-2 px-3 whitespace-nowrap font-mono text-xs">
-                              {log.downloadBytes || log.uploadBytes
-                                ? `${((Number(log.downloadBytes || 0)) / (1024 * 1024)).toFixed(2)} MB / ${((Number(log.uploadBytes || 0)) / (1024 * 1024)).toFixed(2)} MB`
-                                : "—"}
-                            </td>
-                            <td className="py-2 px-3 font-mono text-xs">{log.username}</td>
-                            <td className="py-2 px-3">
-                              {log.reply === 'Access-Reject' ? (
-                                <span className="font-mono text-xs bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-2 py-0.5 rounded">
-                                  {log.password}
-                                </span>
-                              ) : log.password === 'N/A' ? (
-                                <span className="font-mono text-xs text-muted-foreground">N/A</span>
-                              ) : (
-                                <span className="font-mono text-xs text-muted-foreground">••••••••</span>
-                              )}
-                            </td>
-                            <td className="py-2 px-3">
-                              <div className="flex items-center gap-2 whitespace-nowrap">
-                                <span className="font-mono text-xs">{log.mac || "N/A"}</span>
-                                {log.macMismatch && (
-                                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MAC Mismatch</Badge>
-                                )}
-                                {canMacReset &&
-                                  log.reply === "Access-Accept" &&
-                                  (log.boundMac || /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(log.mac || ""))) &&
-                                  log.username && (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      className="h-7 gap-1 px-2 text-xs"
-                                      disabled={bindingRadiusMac !== null}
-                                      onClick={() => bindRadiusMac(log.username, log.boundMac || log.mac, !log.boundMac)}
-                                      title={log.boundMac
-                                        ? `Remove Calling-Station-Id ${log.boundMac} from ${log.username}`
-                                        : `Bind ${log.mac} to ${log.username} as Calling-Station-Id`}
-                                    >
-                                      {bindingRadiusMac === `${log.username}:${log.boundMac ? "unbind" : "bind"}` ? (
-                                        <Loader2 className="h-3 w-3 animate-spin" />
-                                      ) : (
-                                        <Link className="h-3 w-3" />
-                                      )}
-                                      {log.boundMac ? "Unbind MAC" : "Bind MAC"}
-                                    </Button>
-                                  )}
-                              </div>
-                            </td>
-                            <td className="py-2 px-3 font-mono text-xs">{log.calledId || "N/A"}</td>
-                            <td className="py-2 px-3 font-mono text-xs">
-                              {log.framedIp && log.framedIp !== "N/A" ? (
-                                <a
-                                  href={`http://${log.framedIp}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
-                                  title={`Open http://${log.framedIp} in new tab`}
-                                >
-                                  {log.framedIp}
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              ) : (
-                                "N/A"
-                              )}
-                            </td>
-                            <td className="py-2 px-3 font-mono text-xs">{log.nasIp || "N/A"}</td>
-                            <td className="py-2 px-3 font-mono text-xs">{log.nasPort || "N/A"}</td>
-                            <td className="py-2 px-3">
-                              {(() => {
-                                const replyText = String(log.reply || "N/A").trim();
-                                const replyLower = replyText.toLowerCase();
-                                const badgeClass =
-                                  replyLower === "access-accept" || replyLower === "accounting (active)"
-                                    ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
-                                    : replyLower === "access-reject" || replyLower === "expired" || replyLower === "disabled" || replyLower === "session ended"
-                                      ? "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800 hover:bg-red-100"
-                                      : replyLower === "not dialed" || replyLower === "not provisioned" || replyLower.includes("stale")
-                                        ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800 hover:bg-amber-100"
-                                        : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
-                                return (
-                                  <Badge variant="outline" className={`text-xs whitespace-nowrap font-medium ${badgeClass}`}>
-                                    {replyText}
-                                  </Badge>
-                                );
-                              })()}
-                            </td>
-                            <td className="py-2 px-3 text-xs text-foreground">{log.reason || "N/A"}</td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })()}
-          </CardContainer>
-        </TabsContent>
-
-        <TabsContent value="nettv" className="space-y-4">
-          <div className="flex justify-between items-center">
-            <div>
-              <h3 className="text-lg font-semibold dark:text-white">NetTV Service Details</h3>
-              <p className="text-sm text-muted-foreground">Linked username: <span className="font-mono font-medium text-foreground">{getLinkedNettvUsername(customer) || "Not linked"}</span></p>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setNettvProvisionUsername(getLinkedNettvUsername(customer))
-                  setNettvDeviceOrderOpen(true)
-                }}
-                disabled={!getLinkedNettvUsername(customer)}
-              >
-                <Tv className="mr-2 h-4 w-4" /> Manage STB & Package
-              </Button>
-              {nettvDetails && (
-                <Button
-                  onClick={() => {
-                    setNettvPasswordForm({ password: "", conf_password: "" });
-                    setNettvPasswordOpen(true);
-                  }}
-                  className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-sm border-0"
-                >
-                  <Key className="mr-2 h-4 w-4" />
-                  Change Password
-                </Button>
-              )}
-              <Button
-                onClick={handleSyncNettv}
-                disabled={syncingNettv || loadingNettv || !getLinkedNettvUsername(customer)}
-                className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white shadow-sm border-0"
-              >
-                {syncingNettv ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
-                Sync NetTV Details
-              </Button>
-            </div>
-          </div>
-
-          {loadingNettv ? (
-            <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-100 dark:border-slate-800">
-              <Loader2 className="h-8 w-8 animate-spin text-purple-600 mb-2" />
-              <p className="text-slate-500 dark:text-slate-400">Loading NetTV subscriber details...</p>
-            </div>
-          ) : nettvMessage ? (
-            <div className="p-6 bg-amber-50 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900/50 flex items-center space-x-3">
-              <AlertTriangle className="h-6 w-6 flex-shrink-0" />
-              <div>
-                <p className="font-medium">NetTV Info</p>
-                <p className="text-sm opacity-90">{nettvMessage}</p>
-              </div>
-            </div>
-          ) : nettvDetails ? (
-            (() => {
-              const sub = nettvDetails.subscriber || {};
-              const details = sub.details || {};
-
-              // Construct full name
-              const fullName = details.fname
-                ? `${details.fname || ""} ${details.mname || ""} ${details.lname || ""}`.trim()
-                : sub.fname
-                  ? `${sub.fname} ${sub.lname || ""}`.trim()
-                  : "N/A";
-
-              // Construct phone/mobile
-              const phone = details.phone_no || details.mobile_no || sub.phone_no || sub.mobile_no || "N/A";
-
-              // Construct address
-              const address = details.address || sub.address || "N/A";
-              const city = details.city || "N/A";
-              const district = details.district || "N/A";
-              const province = details.province_info?.name || details.province || "N/A";
-              const country = details.country_info?.name || "Nepal";
-
-              // Reseller info
-              const reseller = sub.reseller || {};
-
-              // User STBs list
-              const userStbs = sub.user_stbs || nettvDetails.stbs || [];
-
-              return (
-                <div className="space-y-6">
-                  {/* Grid of basic info */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                    {/* Subscriber Account Details */}
-                    <CardContainer title="Subscriber Account Details" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-1">
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Username</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.username || "N/A"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">ERP ID</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.erp_id || "N/A"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Registration Type</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">{sub.registration_type || "N/A"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Status</span>
-                          <Badge variant={sub.status === 1 ? "default" : "destructive"}>
-                            {sub.status === 1 ? "Active" : "Inactive"}
-                          </Badge>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Wallet Enabled</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.is_wallet_enable ? "Yes" : "No"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Remote Enabled</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.is_remote_enable ? "Yes" : "No"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Balance</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">NPR {sub.balance ?? 0}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Due Amount</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">NPR {sub.due_amount ?? 0}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg col-span-1 md:col-span-2">
-                          <span className="text-xs text-muted-foreground block mb-1">Created / Updated</span>
-                          <span className="font-medium text-slate-600 dark:text-slate-400 text-xs">
-                            Created: {sub.created_at || "N/A"} | Updated: {sub.updated_at || "N/A"}
-                          </span>
-                        </div>
-                      </div>
-                    </CardContainer>
-
-                    {/* Subscriber Contact Details */}
-                    <CardContainer title="Subscriber Contact & Address" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-1">
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg col-span-1 md:col-span-2">
-                          <span className="text-xs text-muted-foreground block mb-1">Full Name</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{fullName}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Email</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">{sub.email || "N/A"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Phone Number</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{phone}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg col-span-1 md:col-span-2">
-                          <span className="text-xs text-muted-foreground block mb-1">Address</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{address}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">City / District</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{city} / {district}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Province / Country</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{province} / {country}</span>
-                        </div>
-                      </div>
-                    </CardContainer>
-
-                  </div>
-
-                  {/* Reseller Details */}
-                  {reseller.id && (
-                    <CardContainer title="Reseller Details" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-1">
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Reseller ID & Name</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{reseller.name} (#{reseller.id})</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Username / Profile</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{reseller.username} ({reseller.profile || "N/A"})</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Contact Info</span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs">{reseller.mobile_no || "N/A"} | {reseller.email || "N/A"}</span>
-                        </div>
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                          <span className="text-xs text-muted-foreground block mb-1">Reseller Balance</span>
-                          <Badge variant="secondary" className="font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-                            NPR {reseller.credit_balance ?? 0}
-                          </Badge>
-                        </div>
-                      </div>
-                    </CardContainer>
-                  )}
-
-                  {/* Set Top Box List card */}
-                  <CardContainer title="Provisioned Set Top Boxes (STBs)" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
-                    {(!userStbs || userStbs.length === 0) ? (
-                      <p className="text-slate-500 dark:text-slate-400 p-4 text-center">No STBs provisioned for this subscriber.</p>
-                    ) : (
-                      <div className="space-y-6">
-                        {userStbs.map((stbItem: any, index: number) => {
-                          const mainStb = stbItem.stb || stbItem || {};
-                          const stbStatus = stbItem.status || mainStb.status || "N/A";
-                          const isActive = String(stbStatus) === "1" || String(stbStatus).toLowerCase() === "active";
-                          const pkgs = stbItem.stb_packages || mainStb.subscribed_packages || stbItem.subscribed_packages || stbItem.active_package || [];
-
-                          let maxExpiry = "N/A";
-                          pkgs.forEach((pkg: any) => {
-                            const exp = pkg.expiry_date || pkg.package_subscription_details?.[0]?.expiry_date;
-                            if (exp) {
-                              if (maxExpiry === "N/A" || new Date(exp) > new Date(maxExpiry)) {
-                                maxExpiry = exp;
-                              }
-                            }
-                          });
-
-                          return (
-                            <div key={index} className="p-4 bg-slate-50/50 dark:bg-slate-800/30 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm space-y-4">
-                              <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-2">
-                                <div className="flex items-center space-x-2">
-                                  <Tv className="h-5 w-5 text-purple-600" />
-                                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                                    STB #{index + 1} ({stbItem.stb_label || stbItem.type || mainStb.model?.name || "OTT"})
-                                  </span>
-                                </div>
-                                <Badge variant={isActive ? "default" : "destructive"}>
-                                  {isActive ? "Active" : "Inactive"}
-                                </Badge>
-                              </div>
-
-                              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
-                                <div>
-                                  <span className="text-xs text-muted-foreground block mb-1">Serial Number</span>
-                                  <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{mainStb.serial || "N/A"}</span>
-                                </div>
-                                <div>
-                                  <span className="text-xs text-muted-foreground block mb-1">MAC Address</span>
-                                  <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{mainStb.mac || "N/A"}</span>
-                                </div>
-                                <div>
-                                  <span className="text-xs text-muted-foreground block mb-1">Chip ID</span>
-                                  <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{mainStb.chip_id || "N/A"}</span>
-                                </div>
-                                <div>
-                                  <span className="text-xs text-muted-foreground block mb-1">Expiry Date</span>
-                                  <span className="font-medium text-slate-800 dark:text-slate-200">
-                                    {maxExpiry !== "N/A" ? new Date(maxExpiry).toLocaleDateString() : "N/A"}
-                                  </span>
-                                </div>
-                              </div>
-
-                              {/* STB Packages list */}
-                              <div className="space-y-2 pt-2">
-                                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">STB Packages</h4>
-                                {pkgs.length === 0 ? (
-                                  <p className="text-xs text-slate-500 dark:text-slate-400">No active packages on this STB.</p>
-                                ) : (
-                                  <div className="overflow-x-auto rounded-lg border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-                                    <table className="w-full text-left text-xs border-collapse">
-                                      <thead>
-                                        <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40">
-                                          <th className="py-2.5 px-3 font-semibold">Package Name</th>
-                                          <th className="py-2.5 px-3 font-semibold">Price</th>
-                                          <th className="py-2.5 px-3 font-semibold">Expiry Date</th>
-                                          <th className="py-2.5 px-3 font-semibold">Status</th>
-                                        </tr>
-                                      </thead>
-                                      <tbody>
-                                        {pkgs.map((pkg: any, pkgIdx: number) => {
-                                          const expStr = pkg.expiry_date || pkg.package_subscription_details?.[0]?.expiry_date;
-                                          const isPkgActive = expStr ? new Date(expStr) > new Date() : (pkg.status === "Active" || pkg.status === 1);
-                                          return (
-                                            <tr key={pkgIdx} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/20">
-                                              <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">
-                                                {pkg.package_config_name || pkg.name || `Pkg ID: ${pkg.package_id || pkg.id}`}
-                                              </td>
-                                              <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                                                Rs. {pkg.price || pkg.package_price || 0}
-                                              </td>
-                                              <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                                                {expStr ? new Date(expStr).toLocaleDateString() : "N/A"}
-                                              </td>
-                                              <td className="py-2.5 px-3">
-                                                <Badge variant={isPkgActive ? "default" : "secondary"} className="text-[10px]">
-                                                  {isPkgActive ? "Active" : "Expired"}
-                                                </Badge>
-                                              </td>
-                                            </tr>
-                                          );
-                                        })}
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                )}
-                              </div>
+              <div data-profile-section="credentials" className="app-profile-grid-2 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <CardContainer title="RADIUS / PPPoE Credentials" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-3">
+                    {customer.connectionUsers.length > 0 ? (
+                      customer.connectionUsers.map((connectionUser) => (
+                        <div key={connectionUser.id} className="rounded-lg p-3 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors border border-slate-200 dark:border-slate-700">
+                          <div className="flex items-center justify-between mb-2">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-muted-foreground" />
+                              <span className="font-medium">{connectionUser.username}</span>
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </CardContainer>
-                  <CardContainer title="NetTV Orders" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
-                    {nettvOrders.length === 0 ? <p className="p-4 text-center text-sm text-muted-foreground">No NetTV orders found for this subscriber.</p> : <div className="space-y-2 p-1">
-                      {nettvOrders.map((order: any, index: number) => <div key={order.id || index} className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-sm sm:grid-cols-4">
-                        <div><span className="block text-xs text-muted-foreground">Order</span>#{order.id || order.order_id || index + 1}</div>
-                        <div><span className="block text-xs text-muted-foreground">Package</span>{order.package_name || order.name || order.package?.name || "N/A"}</div>
-                        <div><span className="block text-xs text-muted-foreground">Quantity / Amount</span>{order.qty || order.quantity || 1} · Rs. {order.amount || order.total || order.price || 0}</div>
-                        <div><span className="block text-xs text-muted-foreground">Status</span><Badge variant="secondary">{order.status || "Active"}</Badge></div>
-                      </div>)}
-                    </div>}
-                  </CardContainer>
-                </div>
-              );
-            })()
-          ) : (
-            <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-100 dark:border-slate-800">
-              <p className="text-slate-500 dark:text-slate-400">No NetTV details available. Click sync to retrieve.</p>
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="support" className="space-y-4">
-          <CustomerTickets
-            customerId={customer.id}
-            customerName={[customer.lead?.firstName, customer.lead?.middleName, customer.lead?.lastName].filter(Boolean).join(" ").trim() || customer.customerUniqueId || `Customer #${customer.id}`}
-            customerUniqueId={customer.customerUniqueId}
-            branchId={customer.branchId}
-            subBranchId={customer.subBranchId}
-            branchName={customer.subBranch?.name || customer.branch?.name || null}
-          />
-        </TabsContent>
-
-        <TabsContent value="audit" className="space-y-4">
-          <CardContainer title="Customer & Lead Activity History" className="border border-slate-200/80 shadow-md">
-            <div className="p-4">
-              <div className="flex justify-between items-center mb-6">
-                <span className="text-xs text-slate-500">
-                  Complete audit trail of actions taken for this account by users and automated systems
-                </span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchAuditLogs}
-                  disabled={loadingAudit}
-                  className="bg-white border-slate-200"
-                >
-                  <RotateCcw className={`h-3.5 w-3.5 mr-1.5 ${loadingAudit ? 'animate-spin' : ''}`} />
-                  Refresh
-                </Button>
-              </div>
-
-              {loadingAudit ? (
-                <div className="space-y-3 py-6">
-                  <div className="h-4 bg-slate-100 rounded w-1/4 animate-pulse"></div>
-                  <div className="h-4 bg-slate-100 rounded w-3/4 animate-pulse"></div>
-                  <div className="h-4 bg-slate-100 rounded w-1/2 animate-pulse"></div>
-                </div>
-              ) : auditLogs.length === 0 ? (
-                <div className="text-center py-12 text-slate-500 border border-dashed rounded-lg">
-                  No activity log history recorded for this customer.
-                </div>
-              ) : (
-                <div className="relative border-l border-slate-200 ml-3 pl-6 space-y-6">
-                  {auditLogs.map((log: any) => {
-                    let logDetails = {};
-                    try {
-                      logDetails = typeof log.details === 'string' ? JSON.parse(log.details) : log.details || {};
-                    } catch (e) {
-                      logDetails = { message: log.details };
-                    }
-                    return (
-                      <div key={log.id} className="relative group">
-                        <div className="absolute -left-[31px] top-1.5 w-3 h-3 rounded-full bg-indigo-500 border-2 border-white ring-4 ring-indigo-50 dark:ring-indigo-950/20 group-hover:bg-indigo-600 transition-colors" />
-
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-                          <div>
-                            <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 uppercase">
-                              {String(log.action).replace(/_/g, ' ')}
-                            </span>
-                            <span className="text-xs text-slate-400 ml-2">
-                              by {log.user?.name || 'System'} ({log.user?.email || 'automated'})
-                            </span>
+                            <Badge variant={connectionUser.isActive ? "default" : "secondary"}>
+                              {connectionUser.isActive ? "Active" : "Inactive"}
+                            </Badge>
                           </div>
-                          <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
-                            {new Date(log.timestamp).toLocaleString()}
-                          </span>
+                          <div className="flex items-center gap-2 text-sm">
+                            <Key className="h-3.5 w-3.5 text-muted-foreground" />
+                            <span className="text-muted-foreground">Password:</span>
+                            <span className="font-mono text-xs bg-slate-100 dark:bg-slate-700 px-2 py-0.5 rounded">
+                              {visiblePasswords[connectionUser.id] ? connectionUser.password : "••••••••"}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0"
+                              onClick={() => setVisiblePasswords(prev => ({
+                                ...prev,
+                                [connectionUser.id]: !prev[connectionUser.id]
+                              }))}
+                            >
+                              {visiblePasswords[connectionUser.id] ? (
+                                <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                              )}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => openRadiusPasswordDialog(connectionUser)}
+                            >
+                              Change
+                            </Button>
+                          </div>
                         </div>
+                      ))
+                    ) : (
+                      <div className="text-sm text-muted-foreground">No connection users saved.</div>
+                    )}
+                  </div>
+                </CardContainer>
+              </div>
+            </TabsContent>
 
-                        <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 font-mono overflow-x-auto max-w-full">
-                          <div className="font-bold text-slate-500 mb-1">Details:</div>
-                          <pre className="text-[11px] font-sans leading-relaxed whitespace-pre-wrap">
-                            {JSON.stringify(logDetails, null, 2)}
-                          </pre>
-                          {(log.ip || log.browser) && (
-                            <div className="mt-2 pt-1 border-t border-slate-200/50 text-[10px] text-slate-400 dark:text-slate-500 flex flex-wrap gap-x-4">
-                              {log.ip && <span>IP: {log.ip}</span>}
-                              {log.browser && <span className="truncate max-w-xs">Browser: {log.browser}</span>}
+            <TabsContent value="billing" className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <CardContainer title="Billing Summary" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div className="w-full">
+                          <div className="flex justify-between">
+                            <div className="font-medium">Invoice Amount:</div>
+                            <div className="font-bold">{formatPrice(invoiceAmount)}</div>
+                          </div>
+                          <div className="flex justify-between text-sm text-muted-foreground mt-1">
+                            <div>Total Paid:</div>
+                            <div>{formatPrice(totalPaid)}</div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <AlertCircle className="mr-2 h-5 w-5 text-red-500" />
+                        <div className="w-full">
+                          <div className="flex justify-between">
+                            <div className="font-medium text-red-500">Due Amount:</div>
+                            <div className="font-bold text-red-500">{formatPrice(dueAmount)}</div>
+                          </div>
+                          {latestOrder && (
+                            <div className="text-sm text-muted-foreground mt-1">
+                              Due Date: {formatDate(latestOrder.packageEnd)}
                             </div>
                           )}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </CardContainer>
-        </TabsContent>
-
-        <TabsContent value="notes" className="space-y-4">
-          <CardContainer title="Sticky Notes" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
-            <div className="space-y-6">
-              <div className="rounded-xl border border-amber-200/70 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-950/15 p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-semibold text-sm">
-                    <StickyNote className="h-4 w-4 text-amber-600" />
-                    {editingNoteId ? "Edit Sticky Note" : "Add New Sticky Note"}
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <Calendar className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div className="w-full">
+                          <div className="flex justify-between">
+                            <div className="font-medium">Expiry Date:</div>
+                            <div>{latestSubscription ? formatDate(latestSubscription.planEnd) : "N/A"}</div>
+                          </div>
+                          <div className="text-sm text-muted-foreground mt-1">
+                            Last Renewal: {formatDate(customer.updatedAt)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <CreditCard className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div className="w-full">
+                          <div className="flex justify-between">
+                            <div className="font-medium">Payment Method:</div>
+                            <div>Not set</div>
+                          </div>
+                          <div className="text-sm text-muted-foreground mt-1">
+                            Auto Renew: {networkSettings.autoRenew ? "Enabled" : "Disabled"}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    {billingPackageItems.length > 0 && (
+                      <div className="border-t pt-3">
+                        <div className="mb-2 text-sm font-semibold">Current Package Items</div>
+                        <div className="space-y-2">
+                          {billingPackageItems.map((item, index) => (
+                            <div key={`${item.referenceId}-${index}`} className="flex items-center justify-between gap-4 rounded-md bg-background/60 px-3 py-2 text-sm">
+                              <div className="min-w-0">
+                                <div className="truncate font-medium">{item.name}</div>
+                                <div className="font-mono text-xs text-muted-foreground">{item.referenceId}</div>
+                              </div>
+                              <div className="shrink-0 font-mono font-semibold">{formatPrice(item.amount)}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    {(["yellow", "amber", "blue", "green", "pink", "purple"] as const).map((clr) => {
-                      const dotClasses: Record<string, string> = {
-                        yellow: "bg-yellow-300 border-yellow-500",
-                        amber: "bg-amber-300 border-amber-500",
-                        blue: "bg-sky-300 border-sky-500",
-                        green: "bg-emerald-300 border-emerald-500",
-                        pink: "bg-rose-300 border-rose-500",
-                        purple: "bg-violet-300 border-violet-500",
-                      }
-                      return (
-                        <button
-                          key={clr}
-                          type="button"
-                          onClick={() => setNoteColor(clr)}
-                          className={`h-5 w-5 rounded-full border-2 transition-transform ${dotClasses[clr]} ${noteColor === clr ? "scale-125 ring-2 ring-offset-1 ring-slate-600" : "opacity-70 hover:opacity-100"}`}
-                          title={`Color: ${clr}`}
+                </CardContainer>
+
+                <CardContainer title="Subscription Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-2">
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <Wifi className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div>
+                          <div className="font-medium">{customer.subscribedPkg.packagePlanDetails.planName}</div>
+                          <div className="text-sm text-muted-foreground">Package: {customer.subscribedPkg.packageName}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <Clock className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div>
+                          <div className="font-medium">Billing Cycle: {customer.subscribedPkg.packageDuration}</div>
+                          <div className="text-sm text-muted-foreground">
+                            Type: {customer.isRechargeable ? "Rechargeable" : "Standard"}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <FileText className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div>
+                          <div className="font-medium">Price: {formatPrice(customer.subscribedPkg.price)}</div>
+                          <div className="text-sm text-muted-foreground">
+                            Duration: {customer.subscribedPkg.packageDuration}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-start p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <Award className="mr-2 h-5 w-5 text-muted-foreground" />
+                        <div>
+                          <div className="font-medium">Reference ID: {customer.subscribedPkg.referenceId}</div>
+                          <div className="text-sm text-muted-foreground">
+                            Package Status: {customer.subscribedPkg.isActive ? "Active" : "Inactive"}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-start justify-between gap-2 p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                        <div className="flex items-start flex-1 min-w-0">
+                          <Cable className="mr-2 mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="font-medium">
+                                Drop Wire Used: {Number(customer.dropWireMeters || 0) > 0 ? `${customer.dropWireMeters} m` : "Not recorded"}
+                              </div>
+                              {!editingDropWire && (canAdjustInvoice || canEditProfile) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-6 px-2 text-xs"
+                                  onClick={() => {
+                                    setDropWireInput(Number(customer.dropWireMeters || 0) > 0 ? String(customer.dropWireMeters) : "")
+                                    setEditingDropWire(true)
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3 mr-1" />
+                                  {Number(customer.dropWireMeters || 0) > 0 ? "Edit" : "Add Drop Wire"}
+                                </Button>
+                              )}
+                            </div>
+                            {editingDropWire ? (
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <div className="flex items-center gap-1.5">
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    step="1"
+                                    placeholder="Meters (e.g. 200)"
+                                    value={dropWireInput}
+                                    onChange={(e) => setDropWireInput(e.target.value)}
+                                    className="h-8 w-36 text-sm"
+                                    disabled={savingDropWire}
+                                  />
+                                  <span className="text-xs text-muted-foreground">m</span>
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-8 px-3 text-xs"
+                                  disabled={savingDropWire}
+                                  onClick={async () => {
+                                    const parsed = dropWireInput.trim() === "" ? 0 : parseFloat(dropWireInput)
+                                    if (isNaN(parsed) || parsed < 0) {
+                                      toast.error("Enter a valid non-negative number of meters")
+                                      return
+                                    }
+                                    try {
+                                      setSavingDropWire(true)
+                                      const res = await apiRequest<{ success: boolean; dropWireMeters: number | null; order?: any }>(
+                                        `/billing/customers/${customerId}/drop-wire`,
+                                        {
+                                          method: "POST",
+                                          body: JSON.stringify({ dropWireMeters: parsed > 0 ? parsed : null }),
+                                        }
+                                      )
+                                      toast.success(
+                                        res?.order
+                                          ? `Drop wire updated to ${parsed > 0 ? `${parsed} m` : "0 m"} & unpaid invoice recalculated`
+                                          : `Drop wire updated to ${parsed > 0 ? `${parsed} m` : "0 m"}`
+                                      )
+                                      setEditingDropWire(false)
+                                      const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                      if (updatedCustomer) setCustomer(updatedCustomer)
+                                    } catch (err: any) {
+                                      toast.error(err?.message || "Failed to update drop wire")
+                                    } finally {
+                                      setSavingDropWire(false)
+                                    }
+                                  }}
+                                >
+                                  {savingDropWire ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+                                  Save
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-8 px-2 text-xs"
+                                  disabled={savingDropWire}
+                                  onClick={() => setEditingDropWire(false)}
+                                >
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="text-sm text-muted-foreground">
+                                {Number(customer.dropWireMeters || 0) > 0
+                                  ? "Applied to initial installation billing"
+                                  : "No drop wire length entered — click Add Drop Wire to update billing"}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </CardContainer>
+              </div>
+
+              <CardContainer title="Order History" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <div className="space-y-4">
+                  {customer.orders.length > 0 ? (
+                    <div className="space-y-3">
+                      {customer.orders.map((order) => {
+                        const configuredItems = order.packageItems || []
+                        const configuredByReference = new Map(configuredItems.filter(item => item.referenceId).map(item => [String(item.referenceId).trim().toUpperCase(), item]))
+                        const configuredByName = new Map(configuredItems.filter(item => item.name).map(item => [String(item.name).trim().toLowerCase(), item]))
+                        const actualNonTaxItems = (order.items || []).filter((item: any) => !isTaxDetailLine(item.itemName) && !isCancelAuditLine(item))
+                        const isLegacySinglePackageRow =
+                          actualNonTaxItems.length === 1 &&
+                          configuredItems.length > 0 &&
+                          !(actualNonTaxItems[0].referenceId && configuredByReference.has(String(actualNonTaxItems[0].referenceId).trim().toUpperCase())) &&
+                          (
+                            (order.packagePrice?.referenceId && String(actualNonTaxItems[0].referenceId || "").trim().toUpperCase() === String(order.packagePrice.referenceId).trim().toUpperCase()) ||
+                            (order.packagePrice?.packageName && String(actualNonTaxItems[0].itemName || "").trim().toLowerCase() === String(order.packagePrice.packageName).trim().toLowerCase())
+                          )
+                        const parseItemQtyAndRate = (rawName: string, rawTotal: number, fallbackQty = 1, fallbackUnitPrice?: number) => {
+                          const totalNum = Number(rawTotal || 0)
+                          const dwMatch = String(rawName || "").match(/\(\s*([0-9]+(?:\.[0-9]+)?)\s*m\s*(?:x|×|@\s*Rs\.?)\s*([0-9]+(?:\.[0-9]+)?)/i)
+                          if (dwMatch) {
+                            const parsedQty = Number(dwMatch[1])
+                            const parsedRate = Number(dwMatch[2])
+                            if (parsedQty > 0 && parsedRate >= 0) return { qty: parsedQty, unitPrice: parsedRate }
+                          }
+                          const qtyMatch = String(rawName || "").match(/\(\s*x\s*([0-9]+(?:\.[0-9]+)?)\s*\)/i)
+                          if (qtyMatch) {
+                            const parsedQty = Number(qtyMatch[1])
+                            if (parsedQty > 0) return { qty: parsedQty, unitPrice: Math.round((totalNum / parsedQty) * 100) / 100 }
+                          }
+                          if (fallbackQty > 1 && fallbackUnitPrice !== undefined) {
+                            return { qty: fallbackQty, unitPrice: fallbackUnitPrice }
+                          }
+                          return { qty: 1, unitPrice: totalNum }
+                        }
+                        const resolvedItems = order.isTrialOrder
+                          ? [{
+                            sn: 1,
+                            itemName: order.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'Trial Package',
+                            referenceId: order.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
+                            qty: 1,
+                            price: 0,
+                            total: 0,
+                            isTaxable: false,
+                            isTscApplicable: false,
+                          }]
+                          : actualNonTaxItems.length > 0 && !isLegacySinglePackageRow
+                            ? actualNonTaxItems.map((item: any, idx: number) => {
+                              const refKey = item.referenceId ? String(item.referenceId).trim().toUpperCase() : ""
+                              const nameLower = String(item.itemName || "").trim().toLowerCase()
+                              const baseNameLower = nameLower.replace(/\s*\([^)]*\)\s*$/, "").trim()
+                              const configured = (refKey ? configuredByReference.get(refKey) : null)
+                                || configuredByName.get(nameLower)
+                                || configuredByName.get(baseNameLower)
+                                || configuredItems.find((c) => {
+                                  const cBase = String(c.name || "").trim().toLowerCase().replace(/\s*\([^)]*\)\s*$/, "").trim()
+                                  return cBase && (nameLower === cBase || nameLower.startsWith(`${cBase} (`))
+                                })
+                                || null
+                              const totalVal = Number(item.itemPrice || 0)
+                              const isExtraAdjustment = refKey === "ADJUSTMENT" || (configuredItems.length > 0 && !configured && !refKey && totalVal > 0)
+                              const { qty, unitPrice } = parseItemQtyAndRate(item.itemName, totalVal)
+                              return {
+                                sn: idx + 1,
+                                itemName: item.itemName,
+                                referenceId: item.referenceId || 'N/A',
+                                qty,
+                                price: unitPrice,
+                                total: totalVal,
+                                discountAmount: Number(item.discountAmount || 0),
+                                allowDiscount: configured ? configured.allowDiscount === true : false,
+                                isTaxable: isExtraAdjustment ? false : (configured ? configured.isTaxable !== false : true),
+                                isTscApplicable: isExtraAdjustment ? false : (configured ? configured.isTscApplicable === true : (totalVal > 0 && /internet/i.test(String(item.itemName || "")))),
+                              }
+                            })
+                            : configuredItems.length > 0
+                              ? configuredItems.map((item, idx) => {
+                                const totalVal = Number(item.amount || 0)
+                                const { qty, unitPrice } = parseItemQtyAndRate(item.name || "", totalVal, Number(item.qty || 1), item.unitPrice)
+                                return {
+                                  sn: idx + 1,
+                                  itemName: item.name || 'Package item',
+                                  referenceId: item.referenceId || 'N/A',
+                                  qty,
+                                  price: unitPrice,
+                                  total: totalVal,
+                                  discountAmount: 0,
+                                  allowDiscount: Boolean((item as any).allowDiscount),
+                                  isTaxable: item.isTaxable !== false,
+                                  isTscApplicable: item.isTscApplicable === true,
+                                }
+                              })
+                              : [
+                                {
+                                  sn: 1,
+                                  itemName: order.packagePrice?.packageName || customer.packagePrice?.packageName || customer.subscribedPkg?.packageName || 'ARR-100-MBPS',
+                                  referenceId: order.packagePrice?.referenceId || customer.packagePrice?.referenceId || customer.subscribedPkg?.referenceId || 'N/A',
+                                  qty: 1,
+                                  price: order.packagePrice?.price ?? order.totalAmount,
+                                  total: order.totalAmount,
+                                  isTaxable: true,
+                                  isTscApplicable: false,
+                                }
+                              ];
+                        const orderPlanLabel = (() => {
+                          const planName = order.packagePrice?.packagePlanDetails?.planName || order.packagePrice?.packageName || customer.subscribedPkg?.packagePlanDetails?.planName || customer.subscribedPkg?.packageName || ""
+                          const duration = order.packagePrice?.packageDuration || customer.subscribedPkg?.packageDuration || ""
+                          return [planName, duration].filter(Boolean).join(" - ")
+                        })()
+                        const formatDisplayItemName = (rawName: string, refId?: string) => {
+                          const clean = String(rawName || "").trim()
+                          if (orderPlanLabel && (/^internet$/i.test(clean) || (String(refId || "").toUpperCase() === "INT-INT" && !clean.includes("(")))) {
+                            return `${clean} (${orderPlanLabel})`
+                          }
+                          return clean
+                        }
+                        const discountItems = resolvedItems.filter((item) => String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0)
+                        const rawDisplayItems = resolvedItems
+                          .filter((item) => !(String(item.referenceId || "").toUpperCase() === "DISCOUNT" || Number(item.total || 0) < 0))
+                          .map((item, idx) => ({
+                            ...item,
+                            sn: idx + 1,
+                            itemName: formatDisplayItemName(item.itemName, item.referenceId)
+                          }))
+                        const totalDiscountAmount = Math.round(discountItems.reduce((sum, item) => sum + Math.abs(Number(item.total || 0)), 0) * 100) / 100
+                        const lineAlloc = allocateLineDiscountsUI(rawDisplayItems, totalDiscountAmount, billingTscPercentage)
+                        const displayItems = lineAlloc.lines
+                        const grossPositiveSubtotal = lineAlloc.subTotal
+                        const itemsSubtotal = lineAlloc.netSubTotal
+                        const itemsTsc = lineAlloc.tscTotal
+                        const taxableAmount = lineAlloc.taxableAmount
+                        const vatAmount = lineAlloc.vatAmount
+                        const computedTotalAmount = lineAlloc.netTotal
+                        const isCancelledOrder = Boolean(order.isCancelled || !order.isActive || String(order.paymentId || "").toUpperCase() === "CANCELLED")
+                        const hasTotalMismatch = !isCancelledOrder && !order.isTrialOrder && resolvedItems.length > 0 && Math.abs(computedTotalAmount - Number(order.totalAmount || 0)) > 0.05
+                        const needsDropWireSync = !isCancelledOrder && !order.isPaid && !order.isRenewalOrder && !order.isTrialOrder && Number(customer.dropWireMeters || 0) > 0 && !resolvedItems.some((it) => String(it.itemName || "").toLowerCase().includes(`${customer.dropWireMeters}m`))
+                        return (
+                          <div key={order.id} className={`p-4 rounded-lg border transition-colors ${isCancelledOrder ? "border-red-200 dark:border-red-900/60 bg-red-50/40 dark:bg-red-950/10 opacity-85" : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                            <div className="flex justify-between items-start mb-3">
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <FileText className="h-4 w-4 text-muted-foreground" />
+                                  <span className="font-medium">Order #{order.id}{order.invoiceId ? ` (Inv #${order.invoiceId})` : ""}</span>
+                                  {isCancelledOrder ? (
+                                    <Badge variant="destructive" className="bg-red-600 text-white">Cancelled</Badge>
+                                  ) : order.isPaid ? (
+                                    <Badge variant="default" className="bg-green-500">
+                                      Paid{(order as any).paymentMethodName ? ` (${(order as any).paymentMethodName})` : ""}
+                                    </Badge>
+                                  ) : ((order as any).isCredit || String((order as any).paymentId || "").toUpperCase().includes("CREDIT")) ? (
+                                    <Badge variant="secondary" className="bg-amber-500 text-white">
+                                      Credit Invoice{(order as any).paymentMethodName ? ` (${(order as any).paymentMethodName})` : ""}
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="secondary" className="bg-blue-500 text-white">
+                                      Pending / Unpaid
+                                    </Badge>
+                                  )}
+                                  {!isCancelledOrder && !order.isPaid && (
+                                    <>
+                                      {canPayInvoice && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+                                          onClick={async () => {
+                                            setPayOrderTarget(order)
+                                            setPayOrderReceipt("")
+                                            try {
+                                              const [years, methods] = await Promise.all([
+                                                apiRequest<any[]>("/billing/fiscal-years"),
+                                                apiRequest<any[]>("/billing/payment-methods?enabled=true")
+                                              ])
+                                              setRenewFiscalYearId(String((years || []).find(y => y.isActive)?.id || ""))
+                                              setRenewPaymentMethods(methods || [])
+                                              setPayOrderMethodId(String((methods || []).find(m => m.isDefault)?.id || methods?.[0]?.id || ""))
+                                            } catch {
+                                              toast.error("Failed to load payment methods")
+                                            }
+                                          }}
+                                        >
+                                          Pay Invoice
+                                        </Button>
+                                      )}
+                                      {canPayInvoice && !((order as any).isCredit || String((order as any).paymentId || "").toUpperCase().includes("CREDIT")) && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
+                                          onClick={async () => {
+                                            try {
+                                              await apiRequest(`/billing/invoices/${order.id}/mark-credit`, { method: "POST" })
+                                              toast.success("Marked as Credit invoice & synced to accounting")
+                                              const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                              if (updatedCustomer) setCustomer(updatedCustomer)
+                                            } catch (err: any) {
+                                              toast.error(err?.message || "Failed to mark as credit invoice")
+                                            }
+                                          }}
+                                        >
+                                          Mark as Credit
+                                        </Button>
+                                      )}
+                                      {canAdjustInvoice && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-6 px-2 text-xs border-blue-600 text-blue-700 hover:bg-blue-50"
+                                          onClick={() => setAdjustOrderTarget(order)}
+                                        >
+                                          Adjust / Discount
+                                        </Button>
+                                      )}
+                                      {canFullSettleFirstInvoice && (() => {
+                                        const activeOrders = (customer.orders || []).filter((o: any) => o.isActive !== false && !o.isDeleted)
+                                        const earliestId = activeOrders.length > 0 ? Math.min(...activeOrders.map((o: any) => Number(o.id))) : null
+                                        return earliestId !== null && Number(order.id) === earliestId
+                                      })() && (
+                                          <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-6 px-2 text-xs border-purple-600 text-purple-700 hover:bg-purple-50 dark:text-purple-400 dark:border-purple-500 dark:hover:bg-purple-950/40"
+                                            onClick={() => {
+                                              setFullSettleOrderTarget(order)
+                                              setFullSettleReason("")
+                                            }}
+                                          >
+                                            100% Settlement (Set 0)
+                                          </Button>
+                                        )}
+                                      {canApproveGateway && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant={order.approvedForOnlinePayment ? "default" : "outline"}
+                                          disabled={approvingOrderId === order.id}
+                                          className={`h-6 px-2 text-xs ${order.approvedForOnlinePayment ? "bg-indigo-600 text-white hover:bg-indigo-700" : "border-indigo-500 text-indigo-700 hover:bg-indigo-50"}`}
+                                          onClick={async () => {
+                                            try {
+                                              setApprovingOrderId(order.id)
+                                              await apiRequest(`/billing/orders/${order.id}/approve-payment`, {
+                                                method: "POST",
+                                                body: JSON.stringify({ approved: !order.approvedForOnlinePayment }),
+                                              })
+                                              toast.success(!order.approvedForOnlinePayment ? "Approved for online payment gateway" : "Removed from online payment gateway")
+                                              const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                              if (updatedCustomer) setCustomer(updatedCustomer)
+                                            } catch (err: any) {
+                                              toast.error(err?.message || "Failed to update gateway approval")
+                                            } finally {
+                                              setApprovingOrderId(null)
+                                            }
+                                          }}
+                                        >
+                                          {order.approvedForOnlinePayment ? "Approved for Gateway" : "Approve for Payment"}
+                                        </Button>
+                                      )}
+                                      {canAdjustInvoice && (hasTotalMismatch || needsDropWireSync || isLegacySinglePackageRow) && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          disabled={recalculatingOrderId === order.id}
+                                          className="h-6 px-2 text-xs border-amber-600 text-amber-700 hover:bg-amber-50"
+                                          onClick={async () => {
+                                            try {
+                                              setRecalculatingOrderId(order.id)
+                                              await apiRequest(`/billing/orders/${order.id}/recalculate`, { method: "POST" })
+                                              toast.success("Invoice drop wire and tax totals recalculated")
+                                              const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                              if (updatedCustomer) setCustomer(updatedCustomer)
+                                            } catch (err: any) {
+                                              toast.error(err?.message || "Failed to recalculate invoice")
+                                            } finally {
+                                              setRecalculatingOrderId(null)
+                                            }
+                                          }}
+                                        >
+                                          <RefreshCw className={`h-3 w-3 mr-1 ${recalculatingOrderId === order.id ? "animate-spin" : ""}`} />
+                                          Recalculate
+                                        </Button>
+                                      )}
+                                    </>
+                                  )}
+                                  {!isCancelledOrder && order.isPaid && !order.isTrialOrder && canPayInvoice && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={syncingBillingOrderId === order.id}
+                                      className="h-6 px-2 text-xs border-teal-600 text-teal-700 hover:bg-teal-50 dark:text-teal-400 dark:hover:bg-teal-950/30"
+                                      title="Sync customer status, package, expiration date & FreeRADIUS from this paid invoice"
+                                      onClick={async () => {
+                                        try {
+                                          setSyncingBillingOrderId(order.id)
+                                          await apiRequest(`/billing/orders/${order.id}/sync-billing`, { method: "POST" })
+                                          toast.success("Billing, package, status & expiration synced")
+                                          const updatedCustomer = await apiRequest<Customer>(`/customer/${customerId}`)
+                                          if (updatedCustomer) setCustomer(updatedCustomer)
+                                        } catch (err: any) {
+                                          toast.error(err?.message || "Failed to sync billing")
+                                        } finally {
+                                          setSyncingBillingOrderId(null)
+                                        }
+                                      }}
+                                    >
+                                      <RefreshCw className={`h-3 w-3 mr-1 ${syncingBillingOrderId === order.id ? "animate-spin" : ""}`} />
+                                      Sync Billing
+                                    </Button>
+                                  )}
+                                  {!isCancelledOrder && canAdjustOrderDates && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 px-2 text-xs border-indigo-600 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/30"
+                                      onClick={() => {
+                                        setAdjustDatesOrderTarget(order)
+                                        setAdjustStartDate(toNepalDateInput(order.packageStart || order.orderDate))
+                                        setAdjustEndDate(toNepalDateInput(order.packageEnd))
+                                        setAdjustSyncSub(true)
+                                      }}
+                                    >
+                                      <Calendar className="h-3 w-3 mr-1" />
+                                      Adjust Dates
+                                    </Button>
+                                  )}
+                                  {!isCancelledOrder && canCancelInvoice && (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-6 px-2 text-xs border-red-600 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                      onClick={() => {
+                                        setCancelOrderTarget(order)
+                                        setCancelReason("")
+                                        setCancelReleaseInvoiceNo(true)
+                                      }}
+                                    >
+                                      Cancel Invoice
+                                    </Button>
+                                  )}
+                                  <Badge variant="outline" className={isCancelledOrder ? "border-red-500 text-red-500" : (order.isActive ? "border-green-500 text-green-500" : "border-red-500 text-red-500")}>
+                                    {isCancelledOrder ? "Cancelled" : (order.isActive ? "Active" : "Inactive")}
+                                  </Badge>
+                                </div>
+                                <div className="text-sm text-muted-foreground mt-1">
+                                  Order Date: {formatDate(order.orderDate)} | Package: {order.packageStart} to {order.packageEnd}
+                                </div>
+                                {isCancelledOrder && (
+                                  <div className="mt-2 rounded-md border border-red-200 dark:border-red-800/70 bg-red-50/80 dark:bg-red-950/35 px-2.5 py-1.5 text-xs font-medium text-red-700 dark:text-red-300">
+                                    {order.cancelNote || "CANCELLED (No cancellation reason recorded)"}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="text-right">
+                                <div className="font-bold text-lg">{formatPrice(order.totalAmount)}</div>
+                                <div className="text-sm text-muted-foreground">{displayItems.length} items</div>
+                              </div>
+                            </div>
+
+                            <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+                              <div className="text-sm font-medium mb-2">Order Items:</div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left border-collapse">
+                                  <thead>
+                                    <tr className="border-b border-slate-200 dark:border-slate-700 text-xs font-semibold text-muted-foreground uppercase">
+                                      <th className="py-2 px-3 text-center">S.N.</th>
+                                      <th className="py-2 px-3">Item Name</th>
+                                      <th className="py-2 px-3">Reference ID</th>
+                                      <th className="py-2 px-3 text-center">Qty</th>
+                                      <th className="py-2 px-3 text-right">Unit Price</th>
+                                      {totalDiscountAmount > 0 && <th className="py-2 px-3 text-right">Discount</th>}
+                                      <th className="py-2 px-3 text-right">Total</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                                    {displayItems.map((item) => (
+                                      <tr key={item.sn} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
+                                        <td className="py-2.5 px-3 text-center font-mono text-xs">{item.sn}</td>
+                                        <td className="py-2.5 px-3 font-medium text-foreground">{item.itemName}</td>
+                                        <td className="py-2.5 px-3 font-mono text-xs text-muted-foreground">{item.referenceId}</td>
+                                        <td className="py-2.5 px-3 text-center">{item.qty}</td>
+                                        <td className="py-2.5 px-3 text-right font-mono">{formatPrice(item.price)}</td>
+                                        {totalDiscountAmount > 0 && (
+                                          <td className="py-2.5 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400">
+                                            {item.lineDiscount > 0 ? `-${formatPrice(item.lineDiscount)}` : "-"}
+                                          </td>
+                                        )}
+                                        <td className="py-2.5 px-3 text-right font-mono font-medium">
+                                          {formatPrice(totalDiscountAmount > 0 ? item.discountedTotal : item.total)}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                              {displayItems.length > 0 && !order.isTrialOrder && (
+                                <div className="ml-auto mt-3 grid max-w-sm grid-cols-2 gap-x-5 gap-y-1 border-t pt-3 text-sm">
+                                  <span className="text-muted-foreground">Subtotal</span><span className="text-right font-mono">{formatPrice(grossPositiveSubtotal)}</span>
+                                  {totalDiscountAmount > 0 && (
+                                    <>
+                                      <span className="text-emerald-600 dark:text-emerald-400">Discount</span>
+                                      <span className="text-right font-mono text-emerald-600 dark:text-emerald-400">-{formatPrice(totalDiscountAmount)}</span>
+                                    </>
+                                  )}
+                                  <span className="text-muted-foreground">TSC ({billingTscPercentage}%)</span><span className="text-right font-mono">{formatPrice(itemsTsc)}</span>
+                                  <span className="text-muted-foreground">Taxable Amount</span><span className="text-right font-mono">{formatPrice(taxableAmount)}</span>
+                                  <span className="text-muted-foreground">VAT (13%)</span><span className="text-right font-mono">{formatPrice(vatAmount)}</span>
+                                  <span className="font-semibold">Total Amount</span><span className="text-right font-mono font-semibold">{formatPrice(order.totalAmount)}</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center p-4 text-muted-foreground">No order history found</div>
+                  )}
+                  <div className="text-sm text-muted-foreground">
+                    Total Orders: {customer.orders.length} | Total Amount: {formatPrice(invoiceAmount)}
+                  </div>
+                </div>
+              </CardContainer>
+            </TabsContent>
+
+            <TabsContent value="devices" className="space-y-4">
+              <Dialog open={assignHardwareOpen} onOpenChange={setAssignHardwareOpen}>
+                <DialogContent className="w-[95vw] sm:w-[90vw] md:max-w-3xl lg:max-w-5xl max-h-[95vh] sm:max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <Cpu className="h-5 w-5" />
+                      {hardwareDialogMode === "change-olt" ? "Change OLT / PON" : "Fiber Network Provisioning"}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {hardwareDialogMode === "change-olt"
+                        ? "Move the existing ONT to another OLT or PON port. Autofind is available to locate the same device."
+                        : "Configure splitter, OLT, VLANs, and add devices. Use Autofind to discover and match ONT."}
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="space-y-6 py-4">
+                    {/* Connection Method */}
+                    <div className="space-y-4">
+                      <Label>Connection Method</Label>
+                      <RadioGroup
+                        value={hwProvisionDetails.useSplitter ? "splitter" : "direct"}
+                        onValueChange={(value) => {
+                          if (value === "splitter") {
+                            setHwProvisionDetails((prev) => ({ ...prev, useSplitter: true, useDirectOLT: false }))
+                          } else {
+                            setHwProvisionDetails((prev) => ({ ...prev, useSplitter: false, useDirectOLT: true }))
+                          }
+                        }}
+                        className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                      >
+                        <div className="flex items-center space-x-2 rounded-lg border p-4 cursor-pointer hover:bg-accent">
+                          <RadioGroupItem value="splitter" id="splitter-method" />
+                          <Label htmlFor="splitter-method" className="flex items-center cursor-pointer font-medium">
+                            <Split className="mr-2 h-5 w-5 text-primary" />
+                            Via Splitter
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2 rounded-lg border p-4 cursor-pointer hover:bg-accent">
+                          <RadioGroupItem value="direct" id="direct-method" />
+                          <Label htmlFor="direct-method" className="flex items-center cursor-pointer font-medium">
+                            <Server className="mr-2 h-5 w-5 text-primary" />
+                            Direct OLT Port
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+
+                    {/* Splitter selection */}
+                    {hwProvisionDetails.useSplitter && (
+                      <div className="space-y-2">
+                        <Label htmlFor="splitterId">Splitter</Label>
+                        <SearchableSelect
+                          options={splitters
+                            .filter(s => (s.availablePorts ?? 0) > 0 || s.id.toString() === hwProvisionDetails.splitterId)
+                            .map((splitter) => ({
+                              value: splitter.id.toString(),
+                              label: `${splitter.name} (${splitter.splitterId})`,
+                              description: `Ratio: ${splitter.splitRatio} | Ports: ${splitter.portCount} | Available: ${splitter.availablePorts ?? 0}`,
+                            }))}
+                          value={hwProvisionDetails.splitterId}
+                          onValueChange={(value) => {
+                            const val = Array.isArray(value) ? value[0] : value
+                            const selectedSplitter = splitters.find(s => s.id.toString() === val)
+                            if (selectedSplitter) {
+                              const ultimateOlt = findUltimateOltForSplitter(val)
+                              setHwProvisionDetails((prev) => ({
+                                ...prev,
+                                splitterId: val,
+                                oltId: ultimateOlt ? ultimateOlt.id.toString() : '',
+                              }))
+                            } else {
+                              setHwProvisionDetails((prev) => ({ ...prev, splitterId: val }))
+                            }
+                          }}
+                          placeholder={loadingSplitters ? "Loading splitters..." : "Select splitter with available ports"}
+                          disabled={loadingSplitters}
                         />
+                      </div>
+                    )}
+
+                    {/* Display selected splitter details with hierarchy */}
+                    {hwProvisionDetails.splitterId && hwProvisionDetails.useSplitter && (
+                      (() => {
+                        const selectedSplitter = splitters.find(s => s.id.toString() === hwProvisionDetails.splitterId)
+                        if (!selectedSplitter) return null
+                        const path = getSplitterPath(hwProvisionDetails.splitterId)
+                        const ultimateOlt = findUltimateOltForSplitter(hwProvisionDetails.splitterId)
+                        return (
+                          <div className="p-4 border rounded-lg bg-muted/50 space-y-3">
+                            <h4 className="font-medium text-sm">Selected Splitter Details</h4>
+                            <div className="grid grid-cols-2 gap-2 text-xs">
+                              <div>Name:</div><div>{selectedSplitter.name}</div>
+                              <div>ID:</div><div>{selectedSplitter.splitterId}</div>
+                              <div>Ratio:</div><div>{selectedSplitter.splitRatio}</div>
+                              <div>Type:</div><div>{selectedSplitter.splitterType || "N/A"}</div>
+                              <div>Ports:</div><div>{selectedSplitter.portCount} total, {selectedSplitter.availablePorts ?? 0} available</div>
+                              <div>Status:</div><div><Badge variant={selectedSplitter.status === "active" ? "default" : "destructive"}>{selectedSplitter.status}</Badge></div>
+                            </div>
+
+                            {/* Hierarchy Path */}
+                            {path.length > 1 && (
+                              <div className="mt-2">
+                                <Label className="text-[10px] text-muted-foreground uppercase tracking-wider">Splitter Hierarchy</Label>
+                                <div className="flex flex-wrap items-center gap-1 mt-1 text-xs">
+                                  {path.map((s, idx) => (
+                                    <React.Fragment key={s.id}>
+                                      {idx > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
+                                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${s.id === selectedSplitter.id ? 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-200' : 'bg-gray-100 dark:bg-gray-800'}`}>
+                                        {s.name}
+                                      </span>
+                                    </React.Fragment>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Ultimate OLT */}
+                            {ultimateOlt && (
+                              <div className="mt-3 p-3 bg-green-50/50 dark:bg-green-950/20 border border-green-200 dark:border-green-900/30 rounded-lg">
+                                <div className="flex items-center gap-2 mb-1.5">
+                                  <Server className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                  <span className="font-semibold text-xs text-green-800 dark:text-green-300">Ultimate OLT</span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-1 text-[11px]">
+                                  <span className="text-muted-foreground">Name:</span><span className="font-medium">{ultimateOlt.name}</span>
+                                  {resolveSplitterBoardPort(path) && (
+                                    <>
+                                      <span className="text-muted-foreground">Port:</span><span className="font-mono font-medium">{resolveSplitterBoardPort(path)}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })()
+                    )}
+
+                    {/* OLT selection for direct connection */}
+                    {!hwProvisionDetails.useSplitter && (
+                      <div className="space-y-2">
+                        <Label htmlFor="oltId">OLT</Label>
+                        <SearchableSelect
+                          options={olts.map((olt) => ({
+                            value: olt.id.toString(),
+                            label: olt.name,
+                            description: `${olt.model}`,
+                          }))}
+                          value={hwProvisionDetails.oltId}
+                          onValueChange={(value) => {
+                            const val = Array.isArray(value) ? value[0] : value
+                            handleHwProvisionChange("oltId", val)
+                          }}
+                          placeholder={loadingOlts ? "Loading OLTs..." : "Select OLT"}
+                          disabled={loadingOlts}
+                        />
+                      </div>
+                    )}
+
+                    {/* OLT Port Input – only for direct connection */}
+                    {!hwProvisionDetails.useSplitter && (
+                      <div className="space-y-2">
+                        <Label htmlFor="oltPort">OLT Port</Label>
+                        <Input
+                          id="oltPort"
+                          value={hwProvisionDetails.oltPort}
+                          onChange={(e) => handleHwProvisionChange("oltPort", e.target.value)}
+                          placeholder="e.g., 1/1/1"
+                        />
+                      </div>
+                    )}
+
+                    {hwProvisionDetails.useSplitter && (
+                      <div className="space-y-2">
+                        <Label htmlFor="splitterPort">Splitter Output Port</Label>
+                        <Input
+                          id="splitterPort"
+                          value={hwProvisionDetails.splitterPort}
+                          onChange={(e) => handleHwProvisionChange("splitterPort", e.target.value)}
+                          placeholder="e.g., 1-32"
+                        />
+                      </div>
+                    )}
+
+                    {/* VLAN Multi-Select */}
+                    {hwProvisionDetails.oltId && (
+                      (() => {
+                        const selectedOlt = olts.find(o => o.id.toString() === hwProvisionDetails.oltId)
+                        if (!selectedOlt || !selectedOlt.vlans || selectedOlt.vlans.length === 0) {
+                          return (
+                            <div className="text-sm text-muted-foreground">No VLANs available for this OLT.</div>
+                          )
+                        }
+                        return (
+                          <div className="space-y-2">
+                            <Label>Select VLANs</Label>
+                            <div className="border rounded-lg p-3 space-y-2 max-h-40 overflow-y-auto">
+                              {selectedOlt.vlans.map((vlan) => (
+                                <div key={vlan.id} className="flex items-center space-x-2">
+                                  <Checkbox
+                                    id={`vlan-${vlan.id}`}
+                                    checked={hwProvisionDetails.selectedVlanIds.includes(vlan.id.toString())}
+                                    onCheckedChange={(checked) => {
+                                      const newIds = checked
+                                        ? [...hwProvisionDetails.selectedVlanIds, vlan.id.toString()]
+                                        : hwProvisionDetails.selectedVlanIds.filter(id => id !== vlan.id.toString())
+                                      handleHwProvisionChange("selectedVlanIds", newIds)
+                                    }}
+                                  />
+                                  <Label htmlFor={`vlan-${vlan.id}`} className="text-sm cursor-pointer font-normal">
+                                    {vlan.vlanId} - {vlan.name} {vlan.description ? `(${vlan.description})` : ''}
+                                  </Label>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      })()
+                    )}
+
+                    {/* Profile Multi-Select */}
+                    {hwProvisionDetails.oltId && (
+                      (() => {
+                        const selectedOlt = olts.find(o => o.id.toString() === hwProvisionDetails.oltId)
+                        if (!selectedOlt || !selectedOlt.profiles || selectedOlt.profiles.length === 0) {
+                          return (
+                            <div className="text-sm text-muted-foreground">No profiles available for this OLT.</div>
+                          )
+                        }
+                        return (
+                          <div className="space-y-2">
+                            <Label>Select Profiles</Label>
+                            <div className="border rounded-lg p-3 space-y-2 max-h-40 overflow-y-auto">
+                              {selectedOlt.profiles.map((profile) => (
+                                <div key={profile.id} className="flex items-center space-x-2">
+                                  <Checkbox
+                                    id={`profile-${profile.id}`}
+                                    checked={hwProvisionDetails.selectedProfileIds.includes(profile.id.toString())}
+                                    onCheckedChange={(checked) => {
+                                      const newIds = checked
+                                        ? [...hwProvisionDetails.selectedProfileIds, profile.id.toString()]
+                                        : hwProvisionDetails.selectedProfileIds.filter(id => id !== profile.id.toString())
+                                      handleHwProvisionChange("selectedProfileIds", newIds)
+                                    }}
+                                  />
+                                  <Label htmlFor={`profile-${profile.id}`} className="text-sm cursor-pointer font-normal">
+                                    {profile.name} ({profile.type}) {profile.description ? `- ${profile.description}` : ''}
+                                  </Label>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )
+                      })()
+                    )}
+
+                    {hwProvisionDetails.oltId && (() => {
+                      const selectedOlt = olts.find(o => o.id.toString() === hwProvisionDetails.oltId)
+                      const loadFiles = selectedOlt?.loadFiles || []
+                      return (
+                        <div className="space-y-3 rounded-lg border p-3">
+                          <div className="flex items-center justify-between gap-4">
+                            <div>
+                              <Label>Load ONT configuration file</Label>
+                              <p className="text-xs text-muted-foreground">Runs after ONT registration and service-port creation.</p>
+                            </div>
+                            <Switch
+                              checked={hwProvisionDetails.loadOntConfig}
+                              disabled={loadFiles.length === 0}
+                              onCheckedChange={(checked) => setHwProvisionDetails(prev => ({
+                                ...prev,
+                                loadOntConfig: checked,
+                                selectedLoadFileId: checked ? (prev.selectedLoadFileId || loadFiles[0]?.id || "") : prev.selectedLoadFileId,
+                              }))}
+                            />
+                          </div>
+                          {hwProvisionDetails.loadOntConfig && (
+                            <Select value={hwProvisionDetails.selectedLoadFileId} onValueChange={(value) => handleHwProvisionChange("selectedLoadFileId", value)}>
+                              <SelectTrigger><SelectValue placeholder="Select ONT file" /></SelectTrigger>
+                              <SelectContent>
+                                {loadFiles.map(file => <SelectItem key={file.id} value={file.id}>{file.filename} ({file.tftpHost})</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          )}
+                          {loadFiles.length === 0 && <p className="text-xs text-muted-foreground">Add a load file in the selected OLT first.</p>}
+                        </div>
                       )
-                    })}
+                    })()}
+
+                    {/* Customer Devices Section */}
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-base font-semibold">{hardwareDialogMode === "change-olt" ? "Existing Device" : "Customer Devices"}</Label>
+                        {hardwareDialogMode === "add" && (
+                          <Button type="button" variant="outline" size="sm" onClick={() => {
+                            setHwEditingDeviceIndex(null)
+                            setHwDeviceDialogOpen(true)
+                          }}>
+                            <Plus className="h-4 w-4 mr-2" />
+                            Add Device
+                          </Button>
+                        )}
+                      </div>
+
+                      {hwDevices.length === 0 ? (
+                        <p className="text-sm text-muted-foreground italic">No devices added yet.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {hwDevices.map((device, index) => (
+                            <div key={index} className="flex items-start justify-between p-3 border rounded-lg bg-slate-50/50 dark:bg-slate-900/20">
+                              <div>
+                                <div className="font-semibold text-sm">{device.brand} {device.model}</div>
+                                <div className="text-xs text-muted-foreground mt-0.5">
+                                  {device.deviceType} • SN: {device.serialNumber} • MAC: {device.macAddress || "N/A"}
+                                  {device.ponSerial && <span> • PON-SN: {device.ponSerial}</span>}
+                                </div>
+                                {device.notes && <div className="text-xs text-gray-500 mt-1 italic">Notes: {device.notes}</div>}
+                              </div>
+                              {hardwareDialogMode === "add" && <div className="flex gap-2">
+                                <Button type="button" variant="ghost" size="sm" onClick={() => openDeviceDialogForEdit(index)}>
+                                  Edit
+                                </Button>
+                                <Button type="button" variant="ghost" size="sm" className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20" onClick={() => removeDevice(index)}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Autofind ONT Section */}
+                    {hwProvisionDetails.oltId && (
+                      <div className="space-y-4 border rounded-lg p-4 bg-muted/20">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-sm font-semibold">ONT Discovery</Label>
+                          {isAlreadyProvisioned && hardwareDialogMode !== "change-olt" ? (
+                            <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 hover:bg-green-100">
+                              PROVISIONED & ACTIVE
+                            </Badge>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={handleAutoFindOnt}
+                              disabled={
+                                isAutoFinding ||
+                                !hwProvisionDetails.oltId
+                              }
+                            >
+                              {isAutoFinding ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                              Autofind ONT
+                            </Button>
+                          )}
+                        </div>
+
+                        {isAlreadyProvisioned && hardwareDialogMode !== "change-olt" ? (
+                          <p className="text-xs text-muted-foreground">
+                            The ONT device is already successfully provisioned and active on the OLT network.
+                          </p>
+                        ) : (
+                          <>
+                            {/* Show the board port that will be used */}
+                            {hwProvisionDetails.useSplitter && hwProvisionDetails.splitterId && (
+                              <div className="text-xs text-muted-foreground">
+                                Using board port from splitter:{' '}
+                                <code className="bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded font-mono">
+                                  {(() => {
+                                    const path = getSplitterPath(hwProvisionDetails.splitterId);
+                                    return resolveSplitterBoardPort(path) || 'Not available';
+                                  })()}
+                                </code>
+                              </div>
+                            )}
+
+                            {hwProvisionDetails.useDirectOLT && hwProvisionDetails.oltPort ? (
+                              <div className="text-xs text-muted-foreground">
+                                Using entered OLT port:{' '}
+                                <code className="bg-gray-100 dark:bg-gray-800 px-1 py-0.5 rounded font-mono">
+                                  {hwProvisionDetails.oltPort}
+                                </code>
+                              </div>
+                            ) : hwProvisionDetails.useDirectOLT && !hwProvisionDetails.useSplitter ? (
+                              <div className="text-xs text-muted-foreground">
+                                No OLT port specified — Autofind will scan all service boards/ports and auto-fill standard f/s/p when an ONT is selected.
+                              </div>
+                            ) : null}
+
+                            {autoFindError && (
+                              <Alert variant="destructive" className="py-2.5">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertDescription className="text-xs">{autoFindError}</AlertDescription>
+                              </Alert>
+                            )}
+
+                            {discoveredOnts.length > 0 && (
+                              <div className="space-y-2">
+                                <Label htmlFor="discoveredOntSelect" className="text-xs font-medium">
+                                  Select Discovered ONT ({discoveredOnts.length} found)
+                                </Label>
+                                <SearchableSelect
+                                  options={discoveredOnts.map((ont) => {
+                                    const availableDevices = hwDevices.length > 0 ? hwDevices : (customer?.devices || [])
+                                    const norm = normalizeIdentifier(ont.ont_id_details)
+                                    const matched = availableDevices.find((d: any) => {
+                                      if (d.deviceType !== "ONT") return false
+                                      return [
+                                        d.macAddress,
+                                        d.serialNumber,
+                                        d.ponSerial,
+                                        convertToPonHex(d.serialNumber || "", d.brand || d.model),
+                                        convertToPonHex(d.ponSerial || "", d.brand || d.model),
+                                      ]
+                                        .map(normalizeIdentifier)
+                                        .filter(Boolean)
+                                        .includes(norm)
+                                    })
+                                    return {
+                                      value: ont.ont_id_details,
+                                      label: `${ont.ont_id_details} (on ${ont.interface})`,
+                                      description: matched
+                                        ? `Matched device: ${matched.brand || ""} ${matched.model || ""}`.trim()
+                                        : "Not in customer/assigned devices (cannot register)",
+                                    }
+                                  })}
+                                  value={selectedDiscoveredOnt?.ont_id_details || ''}
+                                  onValueChange={(value) => {
+                                    const val = Array.isArray(value) ? value[0] : value
+                                    handleSelectDiscoveredOnt(val)
+                                  }}
+                                  placeholder="Choose an ONT from the list"
+                                />
+                              </div>
+                            )}
+
+                            {matchedDeviceForOnt && selectedDiscoveredOnt && (
+                              <Alert className="bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-900/30 py-2.5">
+                                <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                <AlertDescription className="text-xs text-green-800 dark:text-green-200">
+                                  Matched with device: {matchedDeviceForOnt.brand} {matchedDeviceForOnt.model}
+                                  {matchedDeviceForOnt.ponSerial && ` (PON-SN: ${matchedDeviceForOnt.ponSerial})`}
+                                </AlertDescription>
+                              </Alert>
+                            )}
+                            {selectedDiscoveredOnt && !matchedDeviceForOnt && (
+                              <Alert variant="destructive" className="py-2.5">
+                                <AlertTriangle className="h-4 w-4" />
+                                <AlertDescription className="text-xs">
+                                  No matching device found. Please add a device with matching serial/MAC/PON-SN.
+                                </AlertDescription>
+                              </Alert>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setAssignHardwareOpen(false)}>Cancel</Button>
                     <Button
-                      type="button"
-                      size="sm"
-                      variant={notePinned ? "default" : "outline"}
-                      className="ml-2 h-7 px-2 text-xs"
-                      onClick={() => setNotePinned(p => !p)}
+                      onClick={handleHwProvisionSave}
+                      disabled={hwProvisionLoading || (discoveredOnts.length > 0 && (!selectedDiscoveredOnt || !matchedDeviceForOnt))}
                     >
-                      <Pin className="h-3.5 w-3.5 mr-1" />
-                      {notePinned ? "Pinned" : "Pin"}
+                      {hwProvisionLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                      {hardwareDialogMode === "change-olt" ? "Save OLT / PON Change" : "Device Provision"}
                     </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+              <DeviceDialog
+                open={hwDeviceDialogOpen}
+                onOpenChange={setHwDeviceDialogOpen}
+                device={hwEditingDeviceIndex !== null ? hwDevices[hwEditingDeviceIndex] : undefined}
+                onSave={handleDeviceSave}
+                customerBranchId={(customer as any)?.subBranchId || (customer as any)?.branchId || null}
+              />
+
+              <EditAssignedDeviceDialog
+                open={editDeviceOpen}
+                onOpenChange={setEditDeviceOpen}
+                device={editingDevice}
+                customerId={customer.id}
+                onSaveSuccess={fetchCustomerData}
+              />
+
+
+
+
+
+              <Dialog
+                open={deleteDeviceOpen}
+                onOpenChange={(open) => {
+                  setDeleteDeviceOpen(open)
+                  if (!open) {
+                    setDeletingDevice(null)
+                    setDeviceReceivedByUserId("")
+                    setDeviceReturnNote("")
+                  }
+                }}
+              >
+                <DialogContent className="w-[95vw] sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <RotateCcw className="h-4 w-4 text-destructive" />
+                      Return &amp; Remove Customer Device
+                    </DialogTitle>
+                    <DialogDescription>
+                      Remove {deletingDevice?.brand || ""} {deletingDevice?.model || ""} (Serial: {deletingDevice?.serialNumber || "N/A"}) from this customer and assign physical custody to the receiving staff member.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-2">
+                    <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                      <div>
+                        This will remove the device from the customer (OLT, TR-069 &amp; Profile), unlock its inventory batch, and assign it to the selected staff member&apos;s <strong>My Assigned Devices</strong>.
+                      </div>
+                      <div>
+                        Device history will record both <strong>Return Initiated By</strong> (you) and <strong>Device Received By</strong> (selected staff).
+                      </div>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="delete-device-receiver" className="text-xs font-semibold">
+                        Device Physically Received By (Staff User) <span className="text-destructive">*</span>
+                      </Label>
+                      <Select value={deviceReceivedByUserId} onValueChange={setDeviceReceivedByUserId}>
+                        <SelectTrigger id="delete-device-receiver">
+                          <SelectValue placeholder={staffReceiversLoading ? "Loading staff users..." : "Select staff user who received device *"} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {staffReceivers.map((u) => (
+                            <SelectItem key={u.id} value={String(u.id)}>
+                              {u.name}{u.roleName ? ` (${u.roleName})` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="delete-device-note" className="text-xs font-semibold">Return Remarks (Optional)</Label>
+                      <Textarea
+                        id="delete-device-note"
+                        value={deviceReturnNote}
+                        onChange={(e) => setDeviceReturnNote(e.target.value)}
+                        placeholder="e.g., Customer disconnected / replaced router..."
+                        rows={2}
+                      />
+                    </div>
+                  </div>
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setDeleteDeviceOpen(false)} disabled={actionLoading}>
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      onClick={confirmDeleteDevice}
+                      disabled={actionLoading || !deviceReceivedByUserId}
+                    >
+                      {actionLoading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1.5 h-4 w-4" />}
+                      Confirm Return &amp; Remove
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+
+
+
+
+
+              <ConfirmDialog
+                open={Boolean(rebootDevice)}
+                onOpenChange={(open) => { if (!open && !rebootingSerial) setRebootDevice(null) }}
+                title="Reboot ACS device?"
+                description={`Send a TR-069 reboot command to ${rebootDevice?.brand || "the"} ${rebootDevice?.model || "device"} (${rebootDevice?.serialNumber || "unknown serial"})? The customer's connection may be interrupted briefly.`}
+                confirmLabel="Reboot Device"
+                cancelLabel="Cancel"
+                onConfirm={handleRebootAcsDevice}
+              />
+
+              {(() => {
+                const unmatchedInventoryItems = (customer.inventoryItems || []).filter((item: any) =>
+                  !customer.devices.some((d) =>
+                    (d.inventoryItemId && Number(item.id) === Number(d.inventoryItemId)) ||
+                    (d.serialNumber && item.serialNumber && d.serialNumber === item.serialNumber) ||
+                    (d.macAddress && item.macAddress && d.macAddress === item.macAddress)
+                  )
+                );
+                const totalAssignedCount = customer.devices.length + unmatchedInventoryItems.length;
+                return (
+                  <CardContainer title="Assigned Hardware & Items" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="text-sm text-muted-foreground">{totalAssignedCount} item{totalAssignedCount === 1 ? "" : "s"} assigned</div>
+                      <Button onClick={() => { setHardwareDialogMode("add"); setChangeOltDeviceId(null); setAssignHardwareOpen(true) }}>
+                        <Plus className="mr-2 h-4 w-4" /> Add Hardware
+                      </Button>
+                    </div>
+                    {totalAssignedCount > 0 ? (
+                      <div className="space-y-3">
+                        {customer.devices.map((device, index) => {
+                          const hasInv = hasInventoryItem(device);
+                          const deviceKey = String(device.serialNumber || device.id)
+                          const isRemoving = removingDeviceKey === deviceKey
+                          return (
+                            <div key={`${device.serialNumber || device.macAddress || index}`} className={`flex flex-col gap-3 rounded-lg border p-4 transition-opacity sm:flex-row sm:items-center sm:justify-between ${isRemoving ? "pointer-events-none opacity-60" : ""}`}>
+                              <div className="space-y-1">
+                                <div className="font-medium flex items-center gap-2 flex-wrap">
+                                  {device.deviceType || "Device"} {device.brand || ""} {device.model || ""}
+                                  <Badge variant={device.provisioningStatus === "active" ? "default" : "secondary"}>
+                                    {device.provisioningStatus?.toUpperCase() || "PENDING"}
+                                  </Badge>
+                                  {hasInv && <Badge variant="outline" className="text-xs">Inventory Linked</Badge>}
+                                  {isRemoving && <Badge variant="secondary"><Loader2 className="mr-1 h-3 w-3 animate-spin" /> Removing...</Badge>}
+                                </div>
+                                <div className="text-xs text-muted-foreground">
+                                  Serial: <span className="font-mono">{device.serialNumber || "N/A"}</span> | MAC: <span className="font-mono">{device.macAddress || "N/A"}</span>
+                                  {device.ponSerial && ` | PON-SN: ${device.ponSerial}`}
+                                  {(device as any).quantity !== undefined && (device as any).quantity !== null && (device.deviceType === "DROPWIRE" || Number((device as any).quantity) > 1) && (
+                                    <> | Qty: <span className="font-medium">{(device as any).quantity}{device.deviceType === "DROPWIRE" ? " m" : ""}</span></>
+                                  )}
+                                </div>
+                                {device.notes && <div className="text-xs text-muted-foreground italic">Note: {device.notes}</div>}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {device.deviceType === "ONT" && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 text-xs gap-1.5"
+                                    onClick={() => {
+                                      setHardwareDialogMode("change-olt")
+                                      setChangeOltDeviceId(device.id)
+                                      setAssignHardwareOpen(true)
+                                    }}
+                                    disabled={actionLoading || isRemoving}
+                                  >
+                                    <Network className="h-3.5 w-3.5" />
+                                    Change OLT/PON
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                  onClick={() => {
+                                    setEditingDevice(device)
+                                    setEditDeviceOpen(true)
+                                  }}
+                                  disabled={actionLoading || isRemoving}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                  <span className="sr-only">Edit</span>
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={() => handleReturnOrDeleteDevice(device)}
+                                  disabled={actionLoading || isRemoving}
+                                >
+                                  {isRemoving ? <Loader2 className="h-4 w-4 animate-spin" /> : hasInv ? <RotateCcw className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}
+                                  <span className="sr-only">{hasInv ? "Return" : "Delete"}</span>
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        {unmatchedInventoryItems.map((item: any) => (
+                          <div key={`inv-${item.id}`} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="space-y-1">
+                              <div className="font-medium flex items-center gap-2 flex-wrap">
+                                {item.name || item.type || "Inventory Item"} {item.model ? `(${item.model})` : ""}
+                                <Badge variant="outline">Inventory Assigned</Badge>
+                                {item.type && <Badge variant="secondary">{item.type}</Badge>}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                Code: <span className="font-mono">{item.itemCode || `INV-${item.id}`}</span>
+                                {item.serialNumber && <> | SN: <span className="font-mono">{item.serialNumber}</span></>}
+                                {item.macAddress && <> | MAC: <span className="font-mono">{item.macAddress}</span></>}
+                                {item.quantity !== undefined && item.quantity !== null && <> | Qty: {item.quantity} {item.unit || ""}</>}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {canReturnToStock && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 text-xs text-destructive"
+                                  disabled={actionLoading}
+                                  onClick={() => {
+                                    setReturnHardwareItem(item)
+                                    setReturnHardwareOpen(true)
+                                  }}
+                                >
+                                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> Return
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">No hardware or inventory items assigned yet.</div>
+                    )}
+                  </CardContainer>
+                );
+              })()}
+
+              {(() => {
+                const acsOntDevices = customer.devices.filter((d) => {
+                  if (d.deviceType !== "ONT") return false;
+                  const serial = String(d.serialNumber ?? "").trim();
+                  return Boolean(
+                    serial &&
+                    serial.toLowerCase() !== "null" &&
+                    serial.toLowerCase() !== "undefined" &&
+                    serial.toUpperCase() !== "N/A"
+                  );
+                });
+                if (acsOntDevices.length === 0) return null;
+                return (
+                  <CardContainer title="ACS Device Information" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                    <Tabs defaultValue={String(acsOntDevices[0].serialNumber).trim()}>
+                      <TabsList className="w-full flex overflow-x-auto justify-start h-auto scrollbar-none mb-4 bg-muted p-1 rounded-lg">
+                        {acsOntDevices.map((device, idx) => {
+                          const serial = String(device.serialNumber).trim();
+                          const fallbackLabel = [device.brand, device.model].filter(Boolean).join(" ").trim();
+                          const label = serial || fallbackLabel;
+                          return (
+                            <TabsTrigger key={device.id ?? serial ?? idx} value={serial} className="flex-shrink-0">
+                              {label}
+                            </TabsTrigger>
+                          );
+                        })}
+                      </TabsList>
+                      {acsOntDevices.map((device, idx) => {
+                        const serial = String(device.serialNumber).trim();
+                        return (
+                          <TabsContent key={device.id ?? serial ?? idx} value={serial}>
+                            <div className="mb-3 flex justify-end">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="border-amber-500 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/20"
+                                onClick={() => setRebootDevice({ ...device, serialNumber: serial, notes: device.notes || "" })}
+                                disabled={rebootingSerial === serial}
+                              >
+                                {rebootingSerial === serial
+                                  ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  : <RotateCcw className="mr-2 h-4 w-4" />}
+                                Reboot Device
+                              </Button>
+                            </div>
+                            <Tabs defaultValue="basic-info">
+                              <TabsList className="w-full flex overflow-x-auto justify-start h-auto scrollbar-none mb-4 bg-muted p-1 rounded-lg">
+                                <TabsTrigger value="basic-info" className="flex-shrink-0">Basic Info</TabsTrigger>
+                                <TabsTrigger value="wan" className="flex-shrink-0">WAN Connections</TabsTrigger>
+                                <TabsTrigger value="wifi" className="flex-shrink-0">WiFi</TabsTrigger>
+                                <TabsTrigger value="lan" className="flex-shrink-0">LAN</TabsTrigger>
+                                <TabsTrigger value="neighbor-devices" className="flex-shrink-0">Connected Devices</TabsTrigger>
+                              </TabsList>
+                              <TabsContent value="basic-info"><TR069DeviceDetails deviceId={serial} /></TabsContent>
+                              <TabsContent value="wan"><TR069DeviceWanConnections deviceId={serial} /></TabsContent>
+                              <TabsContent value="wifi"><TR069DeviceWifi deviceId={serial} /></TabsContent>
+                              <TabsContent value="lan"><TR069DeviceLanInfo deviceId={serial} /></TabsContent>
+                              <TabsContent value="neighbor-devices"><TR069DeviceNeighbors deviceId={serial} /></TabsContent>
+                            </Tabs>
+                          </TabsContent>
+                        );
+                      })}
+                    </Tabs>
+                  </CardContainer>
+                );
+              })()}
+            </TabsContent>
+
+            <TabsContent value="usage" className="space-y-4">
+              <CardContainer title="Data Usage History" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <DataUsageHistory usernames={usernames} />
+              </CardContainer>
+            </TabsContent>
+
+            <TabsContent value="realtime" className="space-y-4">
+              <CardContainer title="Realtime Usage" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <RealtimeUsageChart usernames={usernames} />
+              </CardContainer>
+            </TabsContent>
+
+            <TabsContent value="documents" className="space-y-4">
+              <CardContainer title="Customer Documents" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <div className="space-y-4">
+                  <div className="flex justify-end">
+                    <Button size="sm" type="button" onClick={() => setDocumentUploadOpen(true)}><Upload className="mr-2 h-4 w-4" />Upload Document</Button>
+                  </div>
+                  {customer.documents.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {customer.documents.map((doc) => {
+                        const vStatus = String(doc.verificationStatus || "PENDING").toUpperCase();
+                        const vBadgeClass =
+                          vStatus === "APPROVED"
+                            ? "border-emerald-500 text-emerald-600 bg-emerald-500/10"
+                            : vStatus === "REJECTED"
+                              ? "border-rose-500 text-rose-600 bg-rose-500/10"
+                              : "border-amber-500 text-amber-600 bg-amber-500/10";
+                        return (
+                          <div key={doc.id} className="overflow-hidden rounded-lg border border-slate-200 bg-background dark:border-slate-700">
+                            <div className="h-40 bg-slate-100 dark:bg-slate-800">
+                              {isImageDocument(doc) && getDocumentPreviewUrl(doc) ? (
+                                <img src={getDocumentPreviewUrl(doc)} alt={doc.fileName} className="h-full w-full object-cover" />
+                              ) : isPdfDocument(doc) ? (
+                                <iframe src={getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true)} title={doc.fileName} className="h-full w-full bg-white" />
+                              ) : (
+                                <div className="flex h-full items-center justify-center text-muted-foreground">
+                                  <FileCheck className="h-10 w-10" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-4 space-y-2">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2">
+                                    {isImageDocument(doc) ? <ImageIcon className="h-4 w-4 text-primary shrink-0" /> : <FileText className="h-4 w-4 text-primary shrink-0" />}
+                                    <div className="truncate font-medium">{doc.fileName}</div>
+                                  </div>
+                                  <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                                    <Badge variant="secondary" className="text-xs">{doc.documentTag || doc.documentType}</Badge>
+                                    <Badge variant="outline" className={`text-xs ${vBadgeClass}`}>{vStatus}</Badge>
+                                  </div>
+                                </div>
+                              </div>
+                              {vStatus === "REJECTED" && doc.rejectionReason && (
+                                <div className="rounded bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-600">
+                                  Reason: {doc.rejectionReason}
+                                </div>
+                              )}
+                              <div className="text-xs text-muted-foreground">
+                                Uploaded: {formatDate(doc.uploadedAt)} • {formatFileSize(doc.size)}
+                              </div>
+                              <div className="flex gap-2">
+                                <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => window.open(getDocumentPreviewUrl(doc) || getDocumentDownloadUrl(doc, true), "_blank")}>
+                                  <ExternalLink className="mr-1 h-3.5 w-3.5" /> Preview
+                                </Button>
+                                <Button size="sm" variant="outline" className="h-8 flex-1 text-xs" onClick={() => {
+                                  window.open(getDocumentDownloadUrl(doc), "_blank")
+                                  toast.success(`Opening ${doc.fileName}`)
+                                }}>
+                                  <Download className="mr-1 h-3.5 w-3.5" /> Download
+                                </Button>
+                              </div>
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                {vStatus === "REJECTED" && (
+                                  <Button
+                                    size="sm"
+                                    variant="default"
+                                    className="h-8 flex-1 text-xs"
+                                    onClick={() => {
+                                      setReplaceDocumentId(doc.id);
+                                      const knownTypes = ["Citizenship", "NID", "Voter Card", "Passport", "PAN Card", "Driving License", "idProof", "addressProof", "photo"];
+                                      const tagVal = doc.documentTag || doc.documentType;
+                                      if (knownTypes.includes(tagVal)) {
+                                        setDocumentType(tagVal);
+                                      } else {
+                                        setDocumentType("custom");
+                                        setCustomDocumentTag(tagVal);
+                                      }
+                                      setDocumentUploadOpen(true);
+                                    }}
+                                  >
+                                    <Upload className="mr-1 h-3.5 w-3.5" /> Re-upload
+                                  </Button>
+                                )}
+                                {isAdminOrGlobalDocVerifier && (
+                                  <>
+                                    {vStatus !== "APPROVED" && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 flex-1 text-xs border-emerald-500 text-emerald-600 hover:bg-emerald-500/10"
+                                        disabled={verifyingDocId === doc.id}
+                                        onClick={() => handleVerifyDocument(doc.id, "APPROVED")}
+                                      >
+                                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
+                                      </Button>
+                                    )}
+                                    {vStatus !== "REJECTED" && (
+                                      <Button
+                                        size="sm"
+                                        variant="outline"
+                                        className="h-8 flex-1 text-xs border-rose-500 text-rose-600 hover:bg-rose-500/10"
+                                        disabled={verifyingDocId === doc.id}
+                                        onClick={() => { setRejectDialogDoc(doc); setRejectReason("") }}
+                                      >
+                                        <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
+                                      </Button>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center p-4 text-muted-foreground">No documents uploaded for this customer</div>
+                  )}
+                  <div className="text-sm text-muted-foreground">
+                    Total Documents: {customer.documents.length} |
+                    ID Proof: {customer.documents.filter(d => d.documentType === "idProof").length} |
+                    Address Proof: {customer.documents.filter(d => d.documentType === "addressProof").length} |
+                    Photos: {customer.documents.filter(d => d.documentType === "photo").length}
                   </div>
                 </div>
+              </CardContainer>
+            </TabsContent>
 
-                <Input
-                  placeholder="Optional title (e.g. Call back at 4 PM, ONT location on roof...)"
-                  value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                  disabled={savingNote}
-                />
-                <Textarea
-                  placeholder="Write a sticky note for this customer..."
-                  rows={3}
-                  value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
-                  disabled={savingNote}
-                />
-                <div className="flex justify-end gap-2">
-                  {editingNoteId && (
+            <TabsContent value="radius" className="space-y-4">
+              <CardContainer title="Active RADIUS Sessions" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-sm text-muted-foreground">Currently active PPPoE/Hotspot sessions on the RADIUS server.</p>
+                  <Button size="sm" variant="outline" onClick={fetchActiveSessions} disabled={activeSessionsLoading} className="gap-2">
+                    <RefreshCw className={`h-4 w-4 ${activeSessionsLoading ? 'animate-spin' : ''}`} />
+                    Refresh Sessions
+                  </Button>
+                </div>
+                {activeSessionsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    <span className="ml-2 text-muted-foreground">Loading active sessions...</span>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {activeSessions.length === 0 ? (
+                      <div className="text-center py-6 text-muted-foreground text-sm">
+                        No active sessions found on the RADIUS server.
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-200 dark:border-slate-700">
+                              <th className="text-left py-2 px-3 font-medium text-muted-foreground">Username</th>
+                              <th className="text-left py-2 px-3 font-medium text-muted-foreground">IP Address</th>
+                              <th className="text-left py-2 px-3 font-medium text-muted-foreground">NAS IP</th>
+                              <th className="text-left py-2 px-3 font-medium text-muted-foreground">Start Time</th>
+                              <th className="text-left py-2 px-3 font-medium text-muted-foreground">Uptime</th>
+                              <th className="text-left py-2 px-3 font-medium text-muted-foreground">Usage (DL/UL)</th>
+                              <th className="text-right py-2 px-3 font-medium text-muted-foreground">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {activeSessions.map((session: any, idx: number) => {
+                              const usageStr = `${session.data_out || "0 B"} / ${session.data_in || "0 B"}`;
+
+                              // Compute uptime from acctstarttime (started_at)
+                              let uptimeStr = "N/A";
+                              if (session.acctstarttime) {
+                                const diffSec = Math.floor((Date.now() - new Date(session.acctstarttime).getTime()) / 1000);
+                                uptimeStr = diffSec > 0 ? formatDuration(diffSec) : "00:00:00";
+                              }
+
+                              return (
+                                <tr key={session.acctsessionid || idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                  <td className="py-2 px-3 font-mono text-xs">{session.username}</td>
+                                  <td className="py-2 px-3 font-mono text-xs">
+                                    {session.framedipaddress && session.framedipaddress !== "N/A" ? (
+                                      <a
+                                        href={`http://${session.framedipaddress}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
+                                        title={`Open http://${session.framedipaddress} in new tab`}
+                                      >
+                                        {session.framedipaddress}
+                                        <ExternalLink className="h-3 w-3" />
+                                      </a>
+                                    ) : (
+                                      "N/A"
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-3 font-mono text-xs">{session.nasipaddress || "N/A"}</td>
+                                  <td className="py-2 px-3 text-xs">
+                                    {session.acctstarttime ? new Date(session.acctstarttime).toLocaleString() : "N/A"}
+                                  </td>
+                                  <td className="py-2 px-3 text-xs font-mono">
+                                    {uptimeStr}
+                                  </td>
+                                  <td className="py-2 px-3 text-xs font-mono">{usageStr}</td>
+                                  <td className="py-2 px-3 text-right">
+                                    <div className="flex justify-end gap-2">
+                                      <Button
+                                        size="sm"
+                                        variant="destructive"
+                                        className="h-7 px-2 text-xs"
+                                        onClick={() => handleDisconnectSessionId(session.acctsessionid)}
+                                        disabled={actionLoading}
+                                      >
+                                        Disconnect
+                                      </Button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    {customer?.connectionUsers && customer.connectionUsers.length > 0 && activeSessions.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                        {customer.connectionUsers.map((u) => {
+                          const userHasSession = activeSessions.some(s => s.username === u.username);
+                          if (!userHasSession) return null;
+                          return (
+                            <Button
+                              key={u.id}
+                              size="sm"
+                              variant="outline"
+                              className="text-xs text-red-600 hover:text-red-700 border-red-200 hover:bg-red-50 dark:border-red-900/30 dark:hover:bg-red-950/20"
+                              onClick={() => handleDisconnectAllSessions(u.username)}
+                              disabled={actionLoading}
+                            >
+                              Disconnect All Sessions for {u.username}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContainer>
+
+              <CardContainer title="Radius Login Details" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-sm text-muted-foreground">Authentication logs from RADIUS server for all connection users.</p>
+                  <Button size="sm" variant="outline" onClick={fetchRadiusAuthLogs} disabled={radiusAuthLoading} className="gap-2">
+                    <RefreshCw className={`h-4 w-4 ${radiusAuthLoading ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </Button>
+                </div>
+                {radiusAuthLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    <span className="ml-2 text-muted-foreground">Loading auth logs...</span>
+                  </div>
+                ) : (() => {
+                  const logsToRender = (radiusAuthLogs && radiusAuthLogs.length > 0)
+                    ? radiusAuthLogs
+                    : (customer?.connectionUsers && customer.connectionUsers.length > 0)
+                      ? customer.connectionUsers.map((user: any) => ({
+                        id: `virtual-${user.id}`,
+                        date: null,
+                        username: user.username,
+                        password: "N/A",
+                        mac: "N/A",
+                        calledId: "N/A",
+                        framedIp: "N/A",
+                        nasIp: "N/A",
+                        nasPort: "N/A",
+                        reply: "N/A",
+                        reason: "No radius logs found (using database profile)"
+                      }))
+                      : [];
+
+                  return (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-slate-200 dark:border-slate-700">
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Date</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Disconnect Time</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Usage (DL / UL)</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Username</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Password</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">MAC</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Called ID</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Framed IP</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">NAS IP</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">NAS Port</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Reply</th>
+                            <th className="text-left py-2 px-3 font-medium text-muted-foreground">Reason</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {logsToRender.length === 0 ? (
+                            <tr>
+                              <td colSpan={12} className="text-center py-8 text-muted-foreground">
+                                No connection user saved for this customer.
+                              </td>
+                            </tr>
+                          ) : (
+                            logsToRender.map((log: any, idx: number) => (
+                              <tr key={log.id || idx} className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                                <td className="py-2 px-3 whitespace-nowrap text-xs">
+                                  {log.date ? new Date(log.date).toLocaleString() : "N/A"}
+                                </td>
+                                <td className="py-2 px-3 whitespace-nowrap text-xs text-muted-foreground">
+                                  {log.disconnectTime ? new Date(log.disconnectTime).toLocaleString() : "—"}
+                                </td>
+                                <td className="py-2 px-3 whitespace-nowrap font-mono text-xs">
+                                  {log.downloadBytes || log.uploadBytes
+                                    ? `${((Number(log.downloadBytes || 0)) / (1024 * 1024)).toFixed(2)} MB / ${((Number(log.uploadBytes || 0)) / (1024 * 1024)).toFixed(2)} MB`
+                                    : "—"}
+                                </td>
+                                <td className="py-2 px-3 font-mono text-xs">{log.username}</td>
+                                <td className="py-2 px-3">
+                                  {log.reply === 'Access-Reject' ? (
+                                    <span className="font-mono text-xs bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-2 py-0.5 rounded">
+                                      {log.password}
+                                    </span>
+                                  ) : log.password === 'N/A' ? (
+                                    <span className="font-mono text-xs text-muted-foreground">N/A</span>
+                                  ) : (
+                                    <span className="font-mono text-xs text-muted-foreground">••••••••</span>
+                                  )}
+                                </td>
+                                <td className="py-2 px-3">
+                                  <div className="flex items-center gap-2 whitespace-nowrap">
+                                    <span className="font-mono text-xs">{log.mac || "N/A"}</span>
+                                    {log.macMismatch && (
+                                      <Badge variant="destructive" className="text-[10px] px-1.5 py-0">MAC Mismatch</Badge>
+                                    )}
+                                    {canMacReset &&
+                                      log.reply === "Access-Accept" &&
+                                      (log.boundMac || /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/.test(String(log.mac || ""))) &&
+                                      log.username && (
+                                        <Button
+                                          type="button"
+                                          size="sm"
+                                          variant="outline"
+                                          className="h-7 gap-1 px-2 text-xs"
+                                          disabled={bindingRadiusMac !== null}
+                                          onClick={() => bindRadiusMac(log.username, log.boundMac || log.mac, !log.boundMac)}
+                                          title={log.boundMac
+                                            ? `Remove Calling-Station-Id ${log.boundMac} from ${log.username}`
+                                            : `Bind ${log.mac} to ${log.username} as Calling-Station-Id`}
+                                        >
+                                          {bindingRadiusMac === `${log.username}:${log.boundMac ? "unbind" : "bind"}` ? (
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                          ) : (
+                                            <Link className="h-3 w-3" />
+                                          )}
+                                          {log.boundMac ? "Unbind MAC" : "Bind MAC"}
+                                        </Button>
+                                      )}
+                                  </div>
+                                </td>
+                                <td className="py-2 px-3 font-mono text-xs">{log.calledId || "N/A"}</td>
+                                <td className="py-2 px-3 font-mono text-xs">
+                                  {log.framedIp && log.framedIp !== "N/A" ? (
+                                    <a
+                                      href={`http://${log.framedIp}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
+                                      title={`Open http://${log.framedIp} in new tab`}
+                                    >
+                                      {log.framedIp}
+                                      <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  ) : (
+                                    "N/A"
+                                  )}
+                                </td>
+                                <td className="py-2 px-3 font-mono text-xs">{log.nasIp || "N/A"}</td>
+                                <td className="py-2 px-3 font-mono text-xs">{log.nasPort || "N/A"}</td>
+                                <td className="py-2 px-3">
+                                  {(() => {
+                                    const replyText = String(log.reply || "N/A").trim();
+                                    const replyLower = replyText.toLowerCase();
+                                    const badgeClass =
+                                      replyLower === "access-accept" || replyLower === "accounting (active)"
+                                        ? "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 hover:bg-emerald-100"
+                                        : replyLower === "access-reject" || replyLower === "expired" || replyLower === "disabled" || replyLower === "session ended"
+                                          ? "bg-red-100 text-red-800 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800 hover:bg-red-100"
+                                          : replyLower === "not dialed" || replyLower === "not provisioned" || replyLower.includes("stale")
+                                            ? "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800 hover:bg-amber-100"
+                                            : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700";
+                                    return (
+                                      <Badge variant="outline" className={`text-xs whitespace-nowrap font-medium ${badgeClass}`}>
+                                        {replyText}
+                                      </Badge>
+                                    );
+                                  })()}
+                                </td>
+                                <td className="py-2 px-3 text-xs text-foreground">{log.reason || "N/A"}</td>
+                              </tr>
+                            ))
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
+              </CardContainer>
+            </TabsContent>
+
+            <TabsContent value="nettv" className="space-y-4">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h3 className="text-lg font-semibold dark:text-white">NetTV Service Details</h3>
+                  <p className="text-sm text-muted-foreground">Linked username: <span className="font-mono font-medium text-foreground">{getLinkedNettvUsername(customer) || "Not linked"}</span></p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setNettvProvisionUsername(getLinkedNettvUsername(customer))
+                      setNettvDeviceOrderOpen(true)
+                    }}
+                    disabled={!getLinkedNettvUsername(customer)}
+                  >
+                    <Tv className="mr-2 h-4 w-4" /> Manage STB & Package
+                  </Button>
+                  {nettvDetails && (
                     <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={savingNote}
                       onClick={() => {
-                        setEditingNoteId(null)
-                        setNoteTitle("")
-                        setNoteContent("")
-                        setNoteColor("yellow")
-                        setNotePinned(false)
+                        setNettvPasswordForm({ password: "", conf_password: "" });
+                        setNettvPasswordOpen(true);
                       }}
+                      className="bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white shadow-sm border-0"
                     >
-                      Cancel Edit
+                      <Key className="mr-2 h-4 w-4" />
+                      Change Password
                     </Button>
                   )}
                   <Button
-                    type="button"
-                    size="sm"
-                    disabled={savingNote || !noteContent.trim()}
-                    onClick={handleSaveCustomerNote}
+                    onClick={handleSyncNettv}
+                    disabled={syncingNettv || loadingNettv || !getLinkedNettvUsername(customer)}
+                    className="bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white shadow-sm border-0"
                   >
-                    {savingNote ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Plus className="h-4 w-4 mr-1.5" />}
-                    {editingNoteId ? "Update Note" : "Add Sticky Note"}
+                    {syncingNettv ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCw className="mr-2 h-4 w-4" />}
+                    Sync NetTV Details
                   </Button>
                 </div>
               </div>
 
-              {notesLoading ? (
-                <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
-                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                  Loading sticky notes...
+              {loadingNettv ? (
+                <div className="flex flex-col items-center justify-center p-8 bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-100 dark:border-slate-800">
+                  <Loader2 className="h-8 w-8 animate-spin text-purple-600 mb-2" />
+                  <p className="text-slate-500 dark:text-slate-400">Loading NetTV subscriber details...</p>
                 </div>
-              ) : customerNotes.length === 0 ? (
-                <div className="text-center py-10 text-sm text-muted-foreground border border-dashed rounded-lg">
-                  No sticky notes yet. Add a note above to keep quick reminders on this customer profile.
+              ) : nettvMessage ? (
+                <div className="p-6 bg-amber-50 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300 rounded-lg border border-amber-200 dark:border-amber-900/50 flex items-center space-x-3">
+                  <AlertTriangle className="h-6 w-6 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium">NetTV Info</p>
+                    <p className="text-sm opacity-90">{nettvMessage}</p>
+                  </div>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {customerNotes.map((note: any) => {
-                    const cardTheme: Record<string, string> = {
-                      yellow: "bg-yellow-100/90 border-yellow-300 text-yellow-950 dark:bg-yellow-900/30 dark:border-yellow-700/60 dark:text-yellow-100",
-                      amber: "bg-amber-100/90 border-amber-300 text-amber-950 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-100",
-                      blue: "bg-sky-100/90 border-sky-300 text-sky-950 dark:bg-sky-900/30 dark:border-sky-700/60 dark:text-sky-100",
-                      green: "bg-emerald-100/90 border-emerald-300 text-emerald-950 dark:bg-emerald-900/30 dark:border-emerald-700/60 dark:text-emerald-100",
-                      pink: "bg-rose-100/90 border-rose-300 text-rose-950 dark:bg-rose-900/30 dark:border-rose-700/60 dark:text-rose-100",
-                      purple: "bg-violet-100/90 border-violet-300 text-violet-950 dark:bg-violet-900/30 dark:border-violet-700/60 dark:text-violet-100",
-                    }
-                    const theme = cardTheme[note.color] || cardTheme.yellow
-                    return (
-                      <div
-                        key={note.id}
-                        className={`relative rounded-xl border-2 p-4 shadow-sm flex flex-col justify-between gap-3 transition-shadow hover:shadow-md ${theme}`}
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-2 mb-1.5">
-                            <h4 className="font-semibold text-sm leading-snug break-words">
-                              {note.title || "Sticky Note"}
-                            </h4>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => handleToggleCustomerNotePin(note)}
-                                className={`p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${note.isPinned ? "text-amber-700 dark:text-amber-300" : "opacity-50"}`}
-                                title={note.isPinned ? "Unpin" : "Pin to top"}
-                              >
-                                <Pin className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingNoteId(note.id)
-                                  setNoteTitle(note.title || "")
-                                  setNoteContent(note.content || "")
-                                  setNoteColor(note.color || "yellow")
-                                  setNotePinned(Boolean(note.isPinned))
-                                }}
-                                className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 opacity-75 hover:opacity-100"
-                                title="Edit note"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCustomerNote(note.id)}
-                                className="p-1 rounded hover:bg-red-500/20 text-red-700 dark:text-red-300"
-                                title="Delete note"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+              ) : nettvDetails ? (
+                (() => {
+                  const sub = nettvDetails.subscriber || {};
+                  const details = sub.details || {};
+
+                  // Construct full name
+                  const fullName = details.fname
+                    ? `${details.fname || ""} ${details.mname || ""} ${details.lname || ""}`.trim()
+                    : sub.fname
+                      ? `${sub.fname} ${sub.lname || ""}`.trim()
+                      : "N/A";
+
+                  // Construct phone/mobile
+                  const phone = details.phone_no || details.mobile_no || sub.phone_no || sub.mobile_no || "N/A";
+
+                  // Construct address
+                  const address = details.address || sub.address || "N/A";
+                  const city = details.city || "N/A";
+                  const district = details.district || "N/A";
+                  const province = details.province_info?.name || details.province || "N/A";
+                  const country = details.country_info?.name || "Nepal";
+
+                  // Reseller info
+                  const reseller = sub.reseller || {};
+
+                  // User STBs list
+                  const userStbs = sub.user_stbs || nettvDetails.stbs || [];
+
+                  return (
+                    <div className="space-y-6">
+                      {/* Grid of basic info */}
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                        {/* Subscriber Account Details */}
+                        <CardContainer title="Subscriber Account Details" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-1">
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Username</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.username || "N/A"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">ERP ID</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.erp_id || "N/A"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Registration Type</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 capitalize">{sub.registration_type || "N/A"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Status</span>
+                              <Badge variant={sub.status === 1 ? "default" : "destructive"}>
+                                {sub.status === 1 ? "Active" : "Inactive"}
+                              </Badge>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Wallet Enabled</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.is_wallet_enable ? "Yes" : "No"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Remote Enabled</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{sub.is_remote_enable ? "Yes" : "No"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Balance</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">NPR {sub.balance ?? 0}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Due Amount</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">NPR {sub.due_amount ?? 0}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg col-span-1 md:col-span-2">
+                              <span className="text-xs text-muted-foreground block mb-1">Created / Updated</span>
+                              <span className="font-medium text-slate-600 dark:text-slate-400 text-xs">
+                                Created: {sub.created_at || "N/A"} | Updated: {sub.updated_at || "N/A"}
+                              </span>
                             </div>
                           </div>
-                          <p className="text-sm whitespace-pre-wrap break-words opacity-90">{note.content}</p>
-                        </div>
-                        <div className="pt-2 border-t border-black/10 dark:border-white/10 flex items-center justify-between text-[11px] opacity-75">
-                          <span>{note.createdBy?.name || note.createdBy?.email || "Staff"}</span>
-                          <span>{note.updatedAt ? new Date(note.updatedAt).toLocaleString() : ""}</span>
-                        </div>
+                        </CardContainer>
+
+                        {/* Subscriber Contact Details */}
+                        <CardContainer title="Subscriber Contact & Address" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-1">
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg col-span-1 md:col-span-2">
+                              <span className="text-xs text-muted-foreground block mb-1">Full Name</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{fullName}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Email</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate block">{sub.email || "N/A"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Phone Number</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{phone}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg col-span-1 md:col-span-2">
+                              <span className="text-xs text-muted-foreground block mb-1">Address</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{address}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">City / District</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{city} / {district}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Province / Country</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{province} / {country}</span>
+                            </div>
+                          </div>
+                        </CardContainer>
+
                       </div>
-                    )
-                  })}
+
+                      {/* Reseller Details */}
+                      {reseller.id && (
+                        <CardContainer title="Reseller Details" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
+                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 p-1">
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Reseller ID & Name</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{reseller.name} (#{reseller.id})</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Username / Profile</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">{reseller.username} ({reseller.profile || "N/A"})</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Contact Info</span>
+                              <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs">{reseller.mobile_no || "N/A"} | {reseller.email || "N/A"}</span>
+                            </div>
+                            <div className="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
+                              <span className="text-xs text-muted-foreground block mb-1">Reseller Balance</span>
+                              <Badge variant="secondary" className="font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
+                                NPR {reseller.credit_balance ?? 0}
+                              </Badge>
+                            </div>
+                          </div>
+                        </CardContainer>
+                      )}
+
+                      {/* Set Top Box List card */}
+                      <CardContainer title="Provisioned Set Top Boxes (STBs)" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
+                        {(!userStbs || userStbs.length === 0) ? (
+                          <p className="text-slate-500 dark:text-slate-400 p-4 text-center">No STBs provisioned for this subscriber.</p>
+                        ) : (
+                          <div className="space-y-6">
+                            {userStbs.map((stbItem: any, index: number) => {
+                              const mainStb = stbItem.stb || stbItem || {};
+                              const stbStatus = stbItem.status || mainStb.status || "N/A";
+                              const isActive = String(stbStatus) === "1" || String(stbStatus).toLowerCase() === "active";
+                              const pkgs = stbItem.stb_packages || mainStb.subscribed_packages || stbItem.subscribed_packages || stbItem.active_package || [];
+
+                              let maxExpiry = "N/A";
+                              pkgs.forEach((pkg: any) => {
+                                const exp = pkg.expiry_date || pkg.package_subscription_details?.[0]?.expiry_date;
+                                if (exp) {
+                                  if (maxExpiry === "N/A" || new Date(exp) > new Date(maxExpiry)) {
+                                    maxExpiry = exp;
+                                  }
+                                }
+                              });
+
+                              return (
+                                <div key={index} className="p-4 bg-slate-50/50 dark:bg-slate-800/30 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm space-y-4">
+                                  <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-800 pb-2">
+                                    <div className="flex items-center space-x-2">
+                                      <Tv className="h-5 w-5 text-purple-600" />
+                                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                        STB #{index + 1} ({stbItem.stb_label || stbItem.type || mainStb.model?.name || "OTT"})
+                                      </span>
+                                    </div>
+                                    <Badge variant={isActive ? "default" : "destructive"}>
+                                      {isActive ? "Active" : "Inactive"}
+                                    </Badge>
+                                  </div>
+
+                                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
+                                    <div>
+                                      <span className="text-xs text-muted-foreground block mb-1">Serial Number</span>
+                                      <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{mainStb.serial || "N/A"}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-muted-foreground block mb-1">MAC Address</span>
+                                      <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{mainStb.mac || "N/A"}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-muted-foreground block mb-1">Chip ID</span>
+                                      <span className="font-mono font-medium text-slate-800 dark:text-slate-200">{mainStb.chip_id || "N/A"}</span>
+                                    </div>
+                                    <div>
+                                      <span className="text-xs text-muted-foreground block mb-1">Expiry Date</span>
+                                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                                        {maxExpiry !== "N/A" ? new Date(maxExpiry).toLocaleDateString() : "N/A"}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* STB Packages list */}
+                                  <div className="space-y-2 pt-2">
+                                    <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">STB Packages</h4>
+                                    {pkgs.length === 0 ? (
+                                      <p className="text-xs text-slate-500 dark:text-slate-400">No active packages on this STB.</p>
+                                    ) : (
+                                      <div className="overflow-x-auto rounded-lg border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+                                        <table className="w-full text-left text-xs border-collapse">
+                                          <thead>
+                                            <tr className="border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40">
+                                              <th className="py-2.5 px-3 font-semibold">Package Name</th>
+                                              <th className="py-2.5 px-3 font-semibold">Price</th>
+                                              <th className="py-2.5 px-3 font-semibold">Expiry Date</th>
+                                              <th className="py-2.5 px-3 font-semibold">Status</th>
+                                            </tr>
+                                          </thead>
+                                          <tbody>
+                                            {pkgs.map((pkg: any, pkgIdx: number) => {
+                                              const expStr = pkg.expiry_date || pkg.package_subscription_details?.[0]?.expiry_date;
+                                              const isPkgActive = expStr ? new Date(expStr) > new Date() : (pkg.status === "Active" || pkg.status === 1);
+                                              return (
+                                                <tr key={pkgIdx} className="border-b border-slate-100 dark:border-slate-800 last:border-0 hover:bg-slate-50 dark:hover:bg-slate-800/20">
+                                                  <td className="py-2.5 px-3 font-medium text-slate-800 dark:text-slate-200">
+                                                    {pkg.package_config_name || pkg.name || `Pkg ID: ${pkg.package_id || pkg.id}`}
+                                                  </td>
+                                                  <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
+                                                    Rs. {pkg.price || pkg.package_price || 0}
+                                                  </td>
+                                                  <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
+                                                    {expStr ? new Date(expStr).toLocaleDateString() : "N/A"}
+                                                  </td>
+                                                  <td className="py-2.5 px-3">
+                                                    <Badge variant={isPkgActive ? "default" : "secondary"} className="text-[10px]">
+                                                      {isPkgActive ? "Active" : "Expired"}
+                                                    </Badge>
+                                                  </td>
+                                                </tr>
+                                              );
+                                            })}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </CardContainer>
+                      <CardContainer title="NetTV Orders" className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm">
+                        {nettvOrders.length === 0 ? <p className="p-4 text-center text-sm text-muted-foreground">No NetTV orders found for this subscriber.</p> : <div className="space-y-2 p-1">
+                          {nettvOrders.map((order: any, index: number) => <div key={order.id || index} className="grid gap-2 rounded-lg border bg-muted/20 p-3 text-sm sm:grid-cols-4">
+                            <div><span className="block text-xs text-muted-foreground">Order</span>#{order.id || order.order_id || index + 1}</div>
+                            <div><span className="block text-xs text-muted-foreground">Package</span>{order.package_name || order.name || order.package?.name || "N/A"}</div>
+                            <div><span className="block text-xs text-muted-foreground">Quantity / Amount</span>{order.qty || order.quantity || 1} · Rs. {order.amount || order.total || order.price || 0}</div>
+                            <div><span className="block text-xs text-muted-foreground">Status</span><Badge variant="secondary">{order.status || "Active"}</Badge></div>
+                          </div>)}
+                        </div>}
+                      </CardContainer>
+                    </div>
+                  );
+                })()
+              ) : (
+                <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-slate-100 dark:border-slate-800">
+                  <p className="text-slate-500 dark:text-slate-400">No NetTV details available. Click sync to retrieve.</p>
                 </div>
               )}
-            </div>
-          </CardContainer>
-        </TabsContent>
+            </TabsContent>
 
-        <TabsContent value="sms-logs" className="space-y-4">
-          <CustomerSmsLogsTab customerId={customer.id} />
-        </TabsContent>
+            <TabsContent value="support" className="space-y-4">
+              <CustomerTickets
+                customerId={customer.id}
+                customerName={[customer.lead?.firstName, customer.lead?.middleName, customer.lead?.lastName].filter(Boolean).join(" ").trim() || customer.customerUniqueId || `Customer #${customer.id}`}
+                customerUniqueId={customer.customerUniqueId}
+                branchId={customer.branchId}
+                subBranchId={customer.subBranchId}
+                branchName={customer.subBranch?.name || customer.branch?.name || null}
+              />
+            </TabsContent>
 
-        {canSeeTabAccounting && (
-          <TabsContent value="accounting" className="space-y-4">
-            <CardContainer
-              title="Accounting Customer Details"
-              description="Live customer record from the enabled Accounting provider (matched by Username or Customer ID)"
-            >
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {accountingProfile?.provider && (
-                      <Badge variant="outline">{accountingProfile.provider}</Badge>
-                    )}
-                    {accountingProfile?.matchedBy ? (
-                      <Badge className="bg-emerald-600 text-white">
-                        Matched by {accountingProfile.matchedBy === "customerUniqueId" ? "Customer ID" : accountingProfile.matchedBy}
-                      </Badge>
-                    ) : accountingProfile ? (
-                      <Badge variant="destructive">Not Found in Accounting</Badge>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
+            <TabsContent value="audit" className="space-y-4">
+              <CardContainer title="Customer & Lead Activity History" className="border border-slate-200/80 shadow-md">
+                <div className="p-4">
+                  <div className="flex justify-between items-center mb-6">
+                    <span className="text-xs text-slate-500">
+                      Complete audit trail of actions taken for this account by users and automated systems
+                    </span>
                     <Button
-                      type="button"
-                      size="sm"
                       variant="outline"
-                      onClick={() => fetchAccountingProfile(customer.id)}
-                      disabled={accountingLoading}
-                      className="gap-1.5"
-                    >
-                      {accountingLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                      Fetch
-                    </Button>
-                    <Button
-                      type="button"
                       size="sm"
-                      onClick={handleSyncAccountingProfile}
-                      disabled={accountingSyncing || accountingLoading || !accountingProfile?.accountingCustomer}
-                      className="gap-1.5"
+                      onClick={fetchAuditLogs}
+                      disabled={loadingAudit}
+                      className="bg-white border-slate-200"
                     >
-                      {accountingSyncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                      Sync Username &amp; Name
+                      <RotateCcw className={`h-3.5 w-3.5 mr-1.5 ${loadingAudit ? 'animate-spin' : ''}`} />
+                      Refresh
                     </Button>
                   </div>
+
+                  {loadingAudit ? (
+                    <div className="space-y-3 py-6">
+                      <div className="h-4 bg-slate-100 rounded w-1/4 animate-pulse"></div>
+                      <div className="h-4 bg-slate-100 rounded w-3/4 animate-pulse"></div>
+                      <div className="h-4 bg-slate-100 rounded w-1/2 animate-pulse"></div>
+                    </div>
+                  ) : auditLogs.length === 0 ? (
+                    <div className="text-center py-12 text-slate-500 border border-dashed rounded-lg">
+                      No activity log history recorded for this customer.
+                    </div>
+                  ) : (
+                    <div className="relative border-l border-slate-200 ml-3 pl-6 space-y-6">
+                      {auditLogs.map((log: any) => {
+                        let logDetails = {};
+                        try {
+                          logDetails = typeof log.details === 'string' ? JSON.parse(log.details) : log.details || {};
+                        } catch (e) {
+                          logDetails = { message: log.details };
+                        }
+                        return (
+                          <div key={log.id} className="relative group">
+                            <div className="absolute -left-[31px] top-1.5 w-3 h-3 rounded-full bg-indigo-500 border-2 border-white ring-4 ring-indigo-50 dark:ring-indigo-950/20 group-hover:bg-indigo-600 transition-colors" />
+
+                            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                              <div>
+                                <span className="font-semibold text-sm text-slate-800 dark:text-slate-200 uppercase">
+                                  {String(log.action).replace(/_/g, ' ')}
+                                </span>
+                                <span className="text-xs text-slate-400 ml-2">
+                                  by {log.user?.name || 'System'} ({log.user?.email || 'automated'})
+                                </span>
+                              </div>
+                              <span className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
+                                {new Date(log.timestamp).toLocaleString()}
+                              </span>
+                            </div>
+
+                            <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 font-mono overflow-x-auto max-w-full">
+                              <div className="font-bold text-slate-500 mb-1">Details:</div>
+                              <pre className="text-[11px] font-sans leading-relaxed whitespace-pre-wrap">
+                                {JSON.stringify(logDetails, null, 2)}
+                              </pre>
+                              {(log.ip || log.browser) && (
+                                <div className="mt-2 pt-1 border-t border-slate-200/50 text-[10px] text-slate-400 dark:text-slate-500 flex flex-wrap gap-x-4">
+                                  {log.ip && <span>IP: {log.ip}</span>}
+                                  {log.browser && <span className="truncate max-w-xs">Browser: {log.browser}</span>}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
+              </CardContainer>
+            </TabsContent>
 
-                {accountingLoading ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Local DB Customer</div>
-                      <div className="text-sm flex justify-between gap-2">
-                        <span className="text-muted-foreground">Full Name:</span>
-                        <span className="font-medium">{accountingProfile?.local?.fullName || `${customer.firstName} ${customer.middleName || ""} ${customer.lastName}`.replace(/\s+/g, " ").trim()}</span>
+            <TabsContent value="notes" className="space-y-4">
+              <CardContainer title="Sticky Notes" className="bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 border-0 shadow-md">
+                <div className="space-y-6">
+                  <div className="rounded-xl border border-amber-200/70 dark:border-amber-800/40 bg-amber-50/60 dark:bg-amber-950/15 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 font-semibold text-sm">
+                        <StickyNote className="h-4 w-4 text-amber-600" />
+                        {editingNoteId ? "Edit Sticky Note" : "Add New Sticky Note"}
                       </div>
-                      <div className="text-sm flex justify-between gap-2">
-                        <span className="text-muted-foreground">RADIUS Username:</span>
-                        <span className="font-mono font-medium">{accountingProfile?.local?.radiusUsername || customer.connectionUsers?.[0]?.username || "—"}</span>
-                      </div>
-                      <div className="text-sm flex justify-between gap-2">
-                        <span className="text-muted-foreground">Customer ID:</span>
-                        <span className="font-mono">{accountingProfile?.local?.customerUniqueId || customer.customerUniqueId || "—"}</span>
+                      <div className="flex items-center gap-1.5">
+                        {(["yellow", "amber", "blue", "green", "pink", "purple"] as const).map((clr) => {
+                          const dotClasses: Record<string, string> = {
+                            yellow: "bg-yellow-300 border-yellow-500",
+                            amber: "bg-amber-300 border-amber-500",
+                            blue: "bg-sky-300 border-sky-500",
+                            green: "bg-emerald-300 border-emerald-500",
+                            pink: "bg-rose-300 border-rose-500",
+                            purple: "bg-violet-300 border-violet-500",
+                          }
+                          return (
+                            <button
+                              key={clr}
+                              type="button"
+                              onClick={() => setNoteColor(clr)}
+                              className={`h-5 w-5 rounded-full border-2 transition-transform ${dotClasses[clr]} ${noteColor === clr ? "scale-125 ring-2 ring-offset-1 ring-slate-600" : "opacity-70 hover:opacity-100"}`}
+                              title={`Color: ${clr}`}
+                            />
+                          )
+                        })}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={notePinned ? "default" : "outline"}
+                          className="ml-2 h-7 px-2 text-xs"
+                          onClick={() => setNotePinned(p => !p)}
+                        >
+                          <Pin className="h-3.5 w-3.5 mr-1" />
+                          {notePinned ? "Pinned" : "Pin"}
+                        </Button>
                       </div>
                     </div>
 
-                    <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
-                      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Accounting Record</div>
-                      {accountingProfile?.accountingCustomer ? (
-                        <>
-                          <div className="text-sm flex justify-between gap-2">
-                            <span className="text-muted-foreground">Accounting ID:</span>
-                            <span className="font-mono font-medium">#{accountingProfile.accountingCustomer.Id ?? accountingProfile.accountingCustomer.id}</span>
-                          </div>
-                          <div className="text-sm flex justify-between gap-2">
-                            <span className="text-muted-foreground">Name:</span>
-                            <span className="font-medium">{accountingProfile.accountingCustomer.Name ?? accountingProfile.accountingCustomer.name ?? "—"}</span>
-                          </div>
-                          <div className="text-sm flex justify-between gap-2">
-                            <span className="text-muted-foreground">Username:</span>
-                            <span className="font-mono font-medium">{accountingProfile.accountingCustomer.Username ?? accountingProfile.accountingCustomer.UserName ?? accountingProfile.accountingCustomer.username ?? "—"}</span>
-                          </div>
-                          <div className="text-sm flex justify-between gap-2">
-                            <span className="text-muted-foreground">Phone:</span>
-                            <span>{accountingProfile.accountingCustomer.Phone ?? accountingProfile.accountingCustomer.phone ?? accountingProfile.accountingCustomer.Mobile ?? "—"}</span>
-                          </div>
-                        </>
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          No matching customer found in Accounting by RADIUS Username, Customer ID, Phone, or Name. Click Fetch after syncing an invoice.
-                        </p>
+                    <Input
+                      placeholder="Optional title (e.g. Call back at 4 PM, ONT location on roof...)"
+                      value={noteTitle}
+                      onChange={(e) => setNoteTitle(e.target.value)}
+                      disabled={savingNote}
+                    />
+                    <Textarea
+                      placeholder="Write a sticky note for this customer..."
+                      rows={3}
+                      value={noteContent}
+                      onChange={(e) => setNoteContent(e.target.value)}
+                      disabled={savingNote}
+                    />
+                    <div className="flex justify-end gap-2">
+                      {editingNoteId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={savingNote}
+                          onClick={() => {
+                            setEditingNoteId(null)
+                            setNoteTitle("")
+                            setNoteContent("")
+                            setNoteColor("yellow")
+                            setNotePinned(false)
+                          }}
+                        >
+                          Cancel Edit
+                        </Button>
                       )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={savingNote || !noteContent.trim()}
+                        onClick={handleSaveCustomerNote}
+                      >
+                        {savingNote ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : <Plus className="h-4 w-4 mr-1.5" />}
+                        {editingNoteId ? "Update Note" : "Add Sticky Note"}
+                      </Button>
                     </div>
                   </div>
-                )}
-              </div>
-            </CardContainer>
-          </TabsContent>
-        )}
-      </Tabs>
-      </div>
+
+                  {notesLoading ? (
+                    <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                      <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                      Loading sticky notes...
+                    </div>
+                  ) : customerNotes.length === 0 ? (
+                    <div className="text-center py-10 text-sm text-muted-foreground border border-dashed rounded-lg">
+                      No sticky notes yet. Add a note above to keep quick reminders on this customer profile.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {customerNotes.map((note: any) => {
+                        const cardTheme: Record<string, string> = {
+                          yellow: "bg-yellow-100/90 border-yellow-300 text-yellow-950 dark:bg-yellow-900/30 dark:border-yellow-700/60 dark:text-yellow-100",
+                          amber: "bg-amber-100/90 border-amber-300 text-amber-950 dark:bg-amber-900/30 dark:border-amber-700/60 dark:text-amber-100",
+                          blue: "bg-sky-100/90 border-sky-300 text-sky-950 dark:bg-sky-900/30 dark:border-sky-700/60 dark:text-sky-100",
+                          green: "bg-emerald-100/90 border-emerald-300 text-emerald-950 dark:bg-emerald-900/30 dark:border-emerald-700/60 dark:text-emerald-100",
+                          pink: "bg-rose-100/90 border-rose-300 text-rose-950 dark:bg-rose-900/30 dark:border-rose-700/60 dark:text-rose-100",
+                          purple: "bg-violet-100/90 border-violet-300 text-violet-950 dark:bg-violet-900/30 dark:border-violet-700/60 dark:text-violet-100",
+                        }
+                        const theme = cardTheme[note.color] || cardTheme.yellow
+                        return (
+                          <div
+                            key={note.id}
+                            className={`relative rounded-xl border-2 p-4 shadow-sm flex flex-col justify-between gap-3 transition-shadow hover:shadow-md ${theme}`}
+                          >
+                            <div>
+                              <div className="flex items-start justify-between gap-2 mb-1.5">
+                                <h4 className="font-semibold text-sm leading-snug break-words">
+                                  {note.title || "Sticky Note"}
+                                </h4>
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleToggleCustomerNotePin(note)}
+                                    className={`p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${note.isPinned ? "text-amber-700 dark:text-amber-300" : "opacity-50"}`}
+                                    title={note.isPinned ? "Unpin" : "Pin to top"}
+                                  >
+                                    <Pin className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingNoteId(note.id)
+                                      setNoteTitle(note.title || "")
+                                      setNoteContent(note.content || "")
+                                      setNoteColor(note.color || "yellow")
+                                      setNotePinned(Boolean(note.isPinned))
+                                    }}
+                                    className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 opacity-75 hover:opacity-100"
+                                    title="Edit note"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteCustomerNote(note.id)}
+                                    className="p-1 rounded hover:bg-red-500/20 text-red-700 dark:text-red-300"
+                                    title="Delete note"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                              <p className="text-sm whitespace-pre-wrap break-words opacity-90">{note.content}</p>
+                            </div>
+                            <div className="pt-2 border-t border-black/10 dark:border-white/10 flex items-center justify-between text-[11px] opacity-75">
+                              <span>{note.createdBy?.name || note.createdBy?.email || "Staff"}</span>
+                              <span>{note.updatedAt ? new Date(note.updatedAt).toLocaleString() : ""}</span>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </CardContainer>
+            </TabsContent>
+
+            <TabsContent value="sms-logs" className="space-y-4">
+              <CustomerSmsLogsTab customerId={customer.id} />
+            </TabsContent>
+
+            {canSeeTabAccounting && (
+              <TabsContent value="accounting" className="space-y-4">
+                <CardContainer
+                  title="Accounting Customer Details"
+                  description="Live customer record from the enabled Accounting provider (matched by Username or Customer ID)"
+                >
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {accountingProfile?.provider && (
+                          <Badge variant="outline">{accountingProfile.provider}</Badge>
+                        )}
+                        {accountingProfile?.matchedBy ? (
+                          <Badge className="bg-emerald-600 text-white">
+                            Matched by {accountingProfile.matchedBy === "customerUniqueId" ? "Customer ID" : accountingProfile.matchedBy}
+                          </Badge>
+                        ) : accountingProfile ? (
+                          <Badge variant="destructive">Not Found in Accounting</Badge>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => fetchAccountingProfile(customer.id)}
+                          disabled={accountingLoading}
+                          className="gap-1.5"
+                        >
+                          {accountingLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                          Fetch
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleSyncAccountingProfile}
+                          disabled={accountingSyncing || accountingLoading || !accountingProfile?.accountingCustomer}
+                          className="gap-1.5"
+                        >
+                          {accountingSyncing ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                          Sync Username &amp; Name
+                        </Button>
+                      </div>
+                    </div>
+
+                    {accountingLoading ? (
+                      <div className="flex justify-center py-8">
+                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
+                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Local DB Customer</div>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">Full Name:</span>
+                            <span className="font-medium">{accountingProfile?.local?.fullName || `${customer.firstName} ${customer.middleName || ""} ${customer.lastName}`.replace(/\s+/g, " ").trim()}</span>
+                          </div>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">RADIUS Username:</span>
+                            <span className="font-mono font-medium">{accountingProfile?.local?.radiusUsername || customer.connectionUsers?.[0]?.username || "—"}</span>
+                          </div>
+                          <div className="text-sm flex justify-between gap-2">
+                            <span className="text-muted-foreground">Customer ID:</span>
+                            <span className="font-mono">{accountingProfile?.local?.customerUniqueId || customer.customerUniqueId || "—"}</span>
+                          </div>
+                        </div>
+
+                        <div className="rounded-lg border p-4 space-y-2 bg-muted/20">
+                          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Accounting Record</div>
+                          {accountingProfile?.accountingCustomer ? (
+                            <>
+                              <div className="text-sm flex justify-between gap-2">
+                                <span className="text-muted-foreground">Accounting ID:</span>
+                                <span className="font-mono font-medium">#{accountingProfile.accountingCustomer.Id ?? accountingProfile.accountingCustomer.id}</span>
+                              </div>
+                              <div className="text-sm flex justify-between gap-2">
+                                <span className="text-muted-foreground">Name:</span>
+                                <span className="font-medium">{accountingProfile.accountingCustomer.Name ?? accountingProfile.accountingCustomer.name ?? "—"}</span>
+                              </div>
+                              <div className="text-sm flex justify-between gap-2">
+                                <span className="text-muted-foreground">Username:</span>
+                                <span className="font-mono font-medium">{accountingProfile.accountingCustomer.Username ?? accountingProfile.accountingCustomer.UserName ?? accountingProfile.accountingCustomer.username ?? "—"}</span>
+                              </div>
+                              <div className="text-sm flex justify-between gap-2">
+                                <span className="text-muted-foreground">Phone:</span>
+                                <span>{accountingProfile.accountingCustomer.Phone ?? accountingProfile.accountingCustomer.phone ?? accountingProfile.accountingCustomer.Mobile ?? "—"}</span>
+                              </div>
+                            </>
+                          ) : (
+                            <p className="text-sm text-muted-foreground">
+                              No matching customer found in Accounting by RADIUS Username, Customer ID, Phone, or Name. Click Fetch after syncing an invoice.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </CardContainer>
+              </TabsContent>
+            )}
+          </Tabs>
+        </div>
       </div>
     </div>
   )

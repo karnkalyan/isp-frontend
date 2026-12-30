@@ -1764,7 +1764,7 @@ import { TR069DeviceWanConnections } from "@/components/tr069/device-wan-connect
 // ==================== Main Component ====================
 export function AddCustomerForm() {
   const router = useRouter()
-  const { user } = useAuth()
+  const { user, hasPermission } = useAuth()
   const [isMounted, setIsMounted] = useState(false)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -1784,7 +1784,11 @@ export function AddCustomerForm() {
 
   const roleStr = typeof user?.role === 'string' ? user.role : (user?.role?.name || '')
   const normalizedRole = roleStr.toLowerCase()
-  const isAdmin = normalizedRole === "admin" || normalizedRole === "isp_admin" || normalizedRole === "administrator" || normalizedRole.startsWith("global ");
+  const isAdmin = Boolean((user as any)?.isPlatformSuperAdmin) || normalizedRole === "admin" || normalizedRole === "isp_admin" || normalizedRole === "administrator" || normalizedRole === "super_admin" || normalizedRole === "super admin" || normalizedRole === "superadmin" || normalizedRole.startsWith("global ");
+  const canSkipDropWire = isAdmin || hasPermission("customer_skip_dropwire");
+
+  const [skipDropWire, setSkipDropWire] = useState(false)
+  const [skipDropWireReason, setSkipDropWireReason] = useState("")
 
   const handleVerifySecretKey = useCallback(() => {
     if (typedSecretKey === systemSecretKey) {
@@ -3057,12 +3061,16 @@ export function AddCustomerForm() {
           String(d.deviceType || "").toUpperCase() === "DROPWIRE" &&
           (Boolean(d.inventoryItemId) || Boolean(String((d as any).accountingItemName || d.model || "").trim()))
         )
-        if (!hasOnt || !hasDropWire) {
-          newErrors.devices = !hasOnt && !hasDropWire
+        const dropWireBypassed = canSkipDropWire && skipDropWire
+        if (!hasOnt || (!hasDropWire && !dropWireBypassed)) {
+          newErrors.devices = !hasOnt && !hasDropWire && !dropWireBypassed
             ? "Both an ONT device and a Drop Wire item from inventory are compulsory"
             : !hasOnt
               ? "Please select an ONT device from inventory"
               : "Please select a Drop Wire item from inventory"
+          isValid = false
+        } else if (dropWireBypassed && !skipDropWireReason.trim()) {
+          newErrors.devices = "Please enter a reason why Drop Wire from inventory is not required (e.g. subscriber already has existing drop wire)"
           isValid = false
         }
       }
@@ -3188,6 +3196,10 @@ export function AddCustomerForm() {
 
       if (serviceDetails.subscribedPkgId) formData.append("subscribedPkgId", serviceDetails.subscribedPkgId)
       if (serviceDetails.dropWireMeters) formData.append("dropWireMeters", serviceDetails.dropWireMeters)
+      if (canSkipDropWire && skipDropWire) {
+        formData.append("skipDropWire", "true")
+        formData.append("skipDropWireReason", skipDropWireReason.trim())
+      }
 
       if (referenceDetails.membershipId) formData.append("membershipId", referenceDetails.membershipId)
       if (referenceDetails.installedById) formData.append("installedById", referenceDetails.installedById)
@@ -5111,7 +5123,9 @@ export function AddCustomerForm() {
                           <div className="flex items-center gap-2">
                             <Label>Customer Devices</Label>
                             <Badge variant={isResellerBranch ? "secondary" : "outline"} className="text-[10px]">
-                              {isResellerBranch ? "Reseller Branch: Optional" : "ONT & Drop Wire Compulsory"}
+                              {isResellerBranch
+                                ? "Reseller Branch: Optional"
+                                : (canSkipDropWire && skipDropWire ? "ONT Compulsory (Existing Drop Wire)" : "ONT & Drop Wire Compulsory")}
                             </Badge>
                           </div>
                           <Button type="button" variant="outline" size="sm" onClick={() => setDeviceDialogOpen(true)}>
@@ -5119,6 +5133,38 @@ export function AddCustomerForm() {
                             Add Device
                           </Button>
                         </div>
+
+                        {!isResellerBranch && canSkipDropWire && (
+                          <div className="rounded-lg border border-amber-200 bg-amber-50/60 dark:border-amber-800/60 dark:bg-amber-950/20 p-3 space-y-2.5">
+                            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={skipDropWire}
+                                onChange={(e) => {
+                                  setSkipDropWire(e.target.checked)
+                                  if (!e.target.checked) setSkipDropWireReason("")
+                                }}
+                                className="h-4 w-4 rounded border-input"
+                              />
+                              <span>Subscriber already has Drop Wire (Existing / Customer-owned — skip inventory Drop Wire)</span>
+                            </label>
+                            {skipDropWire && (
+                              <div className="space-y-1">
+                                <Label htmlFor="skipDropWireReason" className="text-xs font-semibold">
+                                  Reason for Existing / Customer-Owned Drop Wire <span className="text-red-500">*</span>
+                                </Label>
+                                <Input
+                                  id="skipDropWireReason"
+                                  value={skipDropWireReason}
+                                  onChange={(e) => setSkipDropWireReason(e.target.value)}
+                                  placeholder="e.g., Reused existing building fiber / Customer-owned drop wire"
+                                  className="h-8 text-xs bg-background"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         {errors.devices && <p className="text-sm text-red-500">{errors.devices}</p>}
 
                         {devices.length === 0 ? (
