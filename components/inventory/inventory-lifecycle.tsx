@@ -36,14 +36,19 @@ export function InventoryLifecycle() {
   const { selectedBranchId } = useBranch()
 
   useEffect(() => {
-    const fetchLifecycle = async () => {
+    let cancelled = false
+    const timer = setTimeout(async () => {
       setLoading(true)
       try {
         const params = new URLSearchParams({ includeLogs: "true" })
         if (selectedBranchId && String(selectedBranchId) !== "all") {
           params.set("branchId", String(selectedBranchId))
         }
+        if (search.trim()) {
+          params.set("search", search.trim())
+        }
         const response = await apiRequest(`/inventory?${params.toString()}`)
+        if (cancelled) return
         const list = Array.isArray(response)
           ? response
           : Array.isArray(response?.data)
@@ -57,11 +62,14 @@ export function InventoryLifecycle() {
       } catch (err) {
         console.error("Failed to fetch inventory lifecycle", err)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
+    }, search.trim() ? 300 : 0)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
     }
-    fetchLifecycle()
-  }, [selectedBranchId])
+  }, [selectedBranchId, search])
 
   const normalizeIdentifier = (value: any) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "")
   const searchTerm = search.toLowerCase().trim()
