@@ -34,6 +34,7 @@ import {
   ArrowRightLeft,
   Building2,
   CheckCircle2,
+  History,
   Layers,
   Loader2,
   Plus,
@@ -141,6 +142,25 @@ export function ItemBatchesDialog({
   const [returnTargetBranchId, setReturnTargetBranchId] = useState<string>("none")
   const [returnNote, setReturnNote] = useState<string>("")
   const [savingReturn, setSavingReturn] = useState(false)
+
+  // Per-batch history state
+  const [historyBatch, setHistoryBatch] = useState<BatchRow | null>(null)
+  const [batchLogs, setBatchLogs] = useState<any[]>([])
+  const [loadingBatchLogs, setLoadingBatchLogs] = useState(false)
+
+  const handleOpenBatchHistory = async (batch: BatchRow) => {
+    setHistoryBatch(batch)
+    setBatchLogs([])
+    setLoadingBatchLogs(true)
+    try {
+      const res: any = await apiRequest(`/inventory/batches/${batch.id}/logs`)
+      setBatchLogs(Array.isArray(res?.logs) ? res.logs : [])
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load batch history")
+    } finally {
+      setLoadingBatchLogs(false)
+    }
+  }
   const [allowLocalBatchCreation, setAllowLocalBatchCreation] = useState(false)
   const [showAddBatchForm, setShowAddBatchForm] = useState(false)
   const [savingNewBatch, setSavingNewBatch] = useState(false)
@@ -200,6 +220,8 @@ export function ItemBatchesDialog({
       setReturnMode("USER_CUSTODY")
       setReturnTargetBranchId("none")
       setReturnNote("")
+      setHistoryBatch(null)
+      setBatchLogs([])
       setShowAddBatchForm(false)
       setNewBatchNo("")
       setNewBatchSno("")
@@ -614,6 +636,58 @@ export function ItemBatchesDialog({
           </div>
         )}
 
+        {historyBatch && (
+          <div className="rounded-lg border bg-muted/20 p-3 space-y-2.5 max-h-60 overflow-y-auto">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="flex items-center gap-1.5">
+                <History className="h-3.5 w-3.5 text-primary" />
+                History for Batch #{historyBatch.accountingBatchId} ({historyBatch.batchNo || historyBatch.serialNumber || "Unit"})
+              </span>
+              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setHistoryBatch(null)}>
+                Close
+              </Button>
+            </div>
+            {loadingBatchLogs ? (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground py-2">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading history...
+              </div>
+            ) : batchLogs.length === 0 ? (
+              <div className="text-xs text-muted-foreground py-2">No history logs recorded for this batch unit yet.</div>
+            ) : (
+              <div className="space-y-2">
+                {batchLogs.map((log: any) => (
+                  <div key={log.id} className="rounded border bg-background p-2 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold capitalize">{String(log.toStatus || "").replace(/_/g, " ").toLowerCase()}</span>
+                      <span className="text-[10px] text-muted-foreground">{new Date(log.createdAt).toLocaleString()}</span>
+                    </div>
+                    {(log.actionByUser || log.toUser || log.toBranch) && (
+                      <div className="flex flex-wrap gap-1">
+                        {log.actionByUser && (
+                          <Badge variant="outline" className="text-[10px] font-normal">
+                            Action By: {log.actionByUser.name || log.actionByUser.email}
+                          </Badge>
+                        )}
+                        {log.toUser && (
+                          <Badge variant="secondary" className="text-[10px] font-normal bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            Received / Assigned To: {log.toUser.name || log.toUser.email}
+                          </Badge>
+                        )}
+                        {log.toBranch && (
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            Branch: {log.toBranch.name}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                    <div className="text-muted-foreground break-words">{log.note || "No notes."}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex-1 overflow-auto rounded-lg border">
           <Table>
             <TableHeader>
@@ -716,6 +790,15 @@ export function ItemBatchesDialog({
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          title="View Batch History"
+                          onClick={() => handleOpenBatchHistory(b)}
+                        >
+                          <History className="h-3.5 w-3.5" />
+                        </Button>
                         {!b.customerId ? (
                           <>
                             <Button

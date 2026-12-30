@@ -78,6 +78,8 @@ export function InventoryLifecycle() {
       item.itemGroup,
       item.unit,
       item.unitSymbol,
+      item.batchNo,
+      item.accountingBatchId ? `#${item.accountingBatchId}` : "",
       item.serialNumber,
       item.ponSerialNumber,
       item.macAddress,
@@ -91,6 +93,7 @@ export function InventoryLifecycle() {
     ].filter(Boolean).join(" ").toLowerCase()
 
     return searchable.includes(searchTerm)
+      || (identifierSearch && normalizeIdentifier(item.batchNo).includes(identifierSearch))
       || (identifierSearch && normalizeIdentifier(item.serialNumber).includes(identifierSearch))
       || (identifierSearch && normalizeIdentifier(item.ponSerialNumber).includes(identifierSearch))
       || (identifierSearch && normalizeIdentifier(item.macAddress).includes(identifierSearch))
@@ -179,14 +182,20 @@ export function InventoryLifecycle() {
                   <TableCell className="font-medium">
                     <div className="flex flex-col gap-1">
                       <span>{item.name}</span>
-                      <div>
+                      <div className="flex flex-wrap items-center gap-1">
                         <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                           {item.type}
                         </Badge>
+                        {item.recordKind === "BATCH" && (
+                          <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-mono">
+                            Batch #{item.accountingBatchId}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="font-mono text-xs">
+                    {item.batchNo && <div>Batch: {item.batchNo}</div>}
                     <div>SN: {item.serialNumber || "-"}</div>
                     {item.ponSerialNumber && <div>PON: {item.ponSerialNumber}</div>}
                     {item.macAddress && <div>MAC: {item.macAddress}</div>}
@@ -279,7 +288,7 @@ export function InventoryLifecycle() {
               Device Lifecycle History
             </DialogTitle>
             <DialogDescription>
-              Timeline tracking for {selectedItem?.name} (SN: {selectedItem?.serialNumber})
+              Timeline tracking for {selectedItem?.name}{selectedItem?.batchNo ? ` (Batch: ${selectedItem.batchNo})` : ` (SN: ${selectedItem?.serialNumber || "N/A"})`}
             </DialogDescription>
           </DialogHeader>
 
@@ -297,7 +306,26 @@ export function InventoryLifecycle() {
                         {new Date(log.createdAt).toLocaleString()}
                       </time>
                     </div>
-                    <div className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded border border-muted/50 mt-1">
+                    {(log.actionByUser || log.toUser || log.toBranch) && (
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        {log.actionByUser && (
+                          <Badge variant="outline" className="text-[10px] font-normal">
+                            Action By: {log.actionByUser.name || log.actionByUser.email}
+                          </Badge>
+                        )}
+                        {log.toUser && (
+                          <Badge variant="secondary" className="text-[10px] font-normal bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            Received / Assigned To: {log.toUser.name || log.toUser.email}
+                          </Badge>
+                        )}
+                        {log.toBranch && (
+                          <Badge variant="secondary" className="text-[10px] font-normal">
+                            Branch: {log.toBranch.name}
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                    <div className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded border border-muted/50 mt-1 break-words">
                       {log.note || 'No notes left during this action.'}
                     </div>
                     {idx === 0 && (
