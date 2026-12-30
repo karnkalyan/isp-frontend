@@ -27,15 +27,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { apiRequest } from "@/lib/api"
+import { useAuth } from "@/contexts/AuthContext"
 import { toast } from "react-hot-toast"
 import {
   AlertTriangle,
+  ArrowRightLeft,
   Building2,
   CheckCircle2,
   Layers,
   Loader2,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   UserCheck,
 } from "lucide-react"
@@ -89,7 +92,7 @@ interface ItemBatchesDialogProps {
     accountingItemId?: string | null
   } | null
   branches?: Array<{ id: number; name: string }>
-  users?: Array<{ id: number; name?: string | null; email?: string | null }>
+  users?: Array<{ id: number; name?: string | null; email?: string | null; customerId?: number | null; role?: any }>
   onBatchUpdated?: () => void
 }
 
@@ -101,6 +104,24 @@ export function ItemBatchesDialog({
   users = [],
   onBatchUpdated,
 }: ItemBatchesDialogProps) {
+  const { user, hasPermission } = useAuth()
+  const roleLower = String(typeof user?.role === "string" ? user.role : (user?.role as any)?.name || "").trim().toLowerCase()
+  const isGlobalAdminOrSupport =
+    Boolean((user as any)?.isPlatformSuperAdmin) ||
+    ["administrator", "admin", "isp_admin", "isp admin", "super_admin", "super admin", "superadmin"].includes(roleLower) ||
+    (!user?.branchId && (roleLower.startsWith("global") || roleLower.includes("support"))) ||
+    hasPermission("inventory_return_to_stock")
+
+  const staffUsers = React.useMemo(
+    () =>
+      (users || []).filter((u) => {
+        if (u.customerId !== null && u.customerId !== undefined) return false
+        const r = String(typeof u.role === "string" ? u.role : u.role?.name || "").trim().toLowerCase()
+        return r !== "customer"
+      }),
+    [users]
+  )
+
   const [batches, setBatches] = useState<BatchRow[]>([])
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
@@ -109,7 +130,17 @@ export function ItemBatchesDialog({
   const [assigningBatch, setAssigningBatch] = useState<BatchRow | null>(null)
   const [assignBranchId, setAssignBranchId] = useState<string>("none")
   const [assignUserId, setAssignUserId] = useState<string>("none")
+  const [reassignReceivedByUserId, setReassignReceivedByUserId] = useState<string>("")
+  const [reassignNote, setReassignNote] = useState<string>("")
   const [savingAssign, setSavingAssign] = useState(false)
+
+  // Return batch state (compulsory receivedByUserId)
+  const [returningBatch, setReturningBatch] = useState<BatchRow | null>(null)
+  const [returnReceivedByUserId, setReturnReceivedByUserId] = useState<string>("")
+  const [returnMode, setReturnMode] = useState<"USER_CUSTODY" | "BRANCH_STOCK" | "HEAD_OFFICE">("USER_CUSTODY")
+  const [returnTargetBranchId, setReturnTargetBranchId] = useState<string>("none")
+  const [returnNote, setReturnNote] = useState<string>("")
+  const [savingReturn, setSavingReturn] = useState(false)
   const [allowLocalBatchCreation, setAllowLocalBatchCreation] = useState(false)
   const [showAddBatchForm, setShowAddBatchForm] = useState(false)
   const [savingNewBatch, setSavingNewBatch] = useState(false)
@@ -162,6 +193,13 @@ export function ItemBatchesDialog({
     } else if (!open) {
       setSearch("")
       setAssigningBatch(null)
+      setReassignReceivedByUserId("")
+      setReassignNote("")
+      setReturningBatch(null)
+      setReturnReceivedByUserId("")
+      setReturnMode("USER_CUSTODY")
+      setReturnTargetBranchId("none")
+      setReturnNote("")
       setShowAddBatchForm(false)
       setNewBatchNo("")
       setNewBatchSno("")
@@ -213,6 +251,11 @@ export function ItemBatchesDialog({
 
   const handleSaveAssign = async () => {
     if (!assigningBatch) return
+    const isCustomerReassign = Boolean(assigningBatch.customerId || assigningBatch.status === "ASSIGNED_TO_CUSTOMER")
+    if (isCustomerReassign && !reassignReceivedByUserId) {
+      toast.error("Please select the staff user who physically received this device from the customer.")
+      return
+    }
     setSavingAssign(true)
     try {
       await apiRequest(`/inventory/batches/${assigningBatch.id}/assign`, {
@@ -220,16 +263,50 @@ export function ItemBatchesDialog({
         body: JSON.stringify({
           branchId: assignBranchId === "none" ? null : Number(assignBranchId),
           userId: assignUserId === "none" ? null : Number(assignUserId),
+          ...(isCustomerReassign ? { reassign: true, receivedByUserId: Number(reassignReceivedByUserId) } : {}),
+          ...(reassignNote.trim() ? { note: reassignNote.trim() } : {}),
         }),
       })
-      toast.success(`Batch #${assigningBatch.accountingBatchId} assignment updated`)
+      toast.success(`Batch #${assigningBatch.accountingBatchId} ${isCustomerReassign ? "reassigned" : "assignment updated"}`)
       setAssigningBatch(null)
+      setReassignReceivedByUserId("")
+      setReassignNote("")
       await fetchBatches(false)
       onBatchUpdated?.()
     } catch (err: any) {
       toast.error(err?.message || "Failed to assign batch")
     } finally {
       setSavingAssign(false)
+    }
+  }
+
+  const handleSaveReturn = async () => {
+    if (!returningBatch) return
+    if (!returnReceivedByUserId) {
+      toast.error("Please select the staff user who physically received this device.")
+      return
+    }
+    setSavingReturn(true)
+    try {
+      const res: any = await apiRequest(`/inventory/batches/${returningBatch.id}/return`, {
+        method: "POST",
+        body: JSON.stringify({
+          receivedByUserId: Number(returnReceivedByUserId),
+          returnMode,
+          targetBranchId: returnMode === "BRANCH_STOCK" && returnTargetBranchId !== "none" ? Number(returnTargetBranchId) : null,
+          note: returnNote.trim() || undefined,
+        }),
+      })
+      toast.success(res?.message || `Batch #${returningBatch.accountingBatchId} returned successfully`)
+      setReturningBatch(null)
+      setReturnReceivedByUserId("")
+      setReturnNote("")
+      await fetchBatches(false)
+      onBatchUpdated?.()
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to return batch")
+    } finally {
+      setSavingReturn(false)
     }
   }
 
@@ -376,16 +453,125 @@ export function ItemBatchesDialog({
           </div>
         )}
 
+        {returningBatch && (
+          <div className="rounded-lg border border-amber-300/80 bg-amber-50/50 dark:border-amber-800/70 dark:bg-amber-950/20 p-3 space-y-2.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="flex items-center gap-1.5 text-amber-900 dark:text-amber-200">
+                <RotateCcw className="h-3.5 w-3.5" />
+                Return Batch #{returningBatch.accountingBatchId} ({returningBatch.batchNo || returningBatch.serialNumber || "Unit"})
+                {returningBatch.customer?.customerUniqueId ? ` from ${returningBatch.customer.customerUniqueId}` : ""}
+              </span>
+              <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setReturningBatch(null)}>
+                Cancel
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <Select value={returnReceivedByUserId} onValueChange={setReturnReceivedByUserId}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Physically Received By (Staff) *" />
+                </SelectTrigger>
+                <SelectContent>
+                  {staffUsers.map((u) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.name || u.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={returnMode} onValueChange={(v) => setReturnMode(v as any)}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Return Custody Mode" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="USER_CUSTODY">Assign to Receiver (My Assigned)</SelectItem>
+                  <SelectItem value="BRANCH_STOCK">Direct to Branch Stock</SelectItem>
+                  <SelectItem value="HEAD_OFFICE">Direct to Head Office Stock</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {returnMode === "BRANCH_STOCK" ? (
+                <Select value={returnTargetBranchId} onValueChange={setReturnTargetBranchId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="Target Branch" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Receiver&apos;s Branch / Head Office</SelectItem>
+                    {branches.map((b) => (
+                      <SelectItem key={b.id} value={String(b.id)}>
+                        {b.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Input
+                  value={returnNote}
+                  onChange={(e) => setReturnNote(e.target.value)}
+                  placeholder="Return remarks (optional)"
+                  className="h-8 text-xs"
+                />
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              {returnMode === "BRANCH_STOCK" ? (
+                <Input
+                  value={returnNote}
+                  onChange={(e) => setReturnNote(e.target.value)}
+                  placeholder="Return remarks (optional)"
+                  className="h-8 text-xs flex-1 min-w-[200px]"
+                />
+              ) : (
+                <span className="text-[11px] text-muted-foreground">
+                  Logs both who performed this return and who physically received the device.
+                </span>
+              )}
+              <Button
+                size="sm"
+                className="h-8 text-xs bg-amber-600 hover:bg-amber-700 text-white"
+                disabled={savingReturn || !returnReceivedByUserId}
+                onClick={handleSaveReturn}
+              >
+                {savingReturn ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="mr-1.5 h-3.5 w-3.5" />}
+                Confirm Return
+              </Button>
+            </div>
+          </div>
+        )}
+
         {assigningBatch && (
           <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5">
             <div className="flex items-center justify-between text-xs font-semibold">
               <span>
-                Assign Batch #{assigningBatch.accountingBatchId} ({assigningBatch.batchNo || assigningBatch.serialNumber || "Unit"})
+                {assigningBatch.customerId ? "Reassign" : "Assign"} Batch #{assigningBatch.accountingBatchId} ({assigningBatch.batchNo || assigningBatch.serialNumber || "Unit"})
+                {assigningBatch.customer?.customerUniqueId ? ` — Currently on ${assigningBatch.customer.customerUniqueId}` : ""}
               </span>
               <Button size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setAssigningBatch(null)}>
                 Cancel
               </Button>
             </div>
+            {Boolean(assigningBatch.customerId || assigningBatch.status === "ASSIGNED_TO_CUSTOMER") && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <Select value={reassignReceivedByUserId} onValueChange={setReassignReceivedByUserId}>
+                  <SelectTrigger className="h-8 text-xs border-amber-400">
+                    <SelectValue placeholder="Physically Received From Customer By (Staff) *" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {staffUsers.map((u) => (
+                      <SelectItem key={u.id} value={String(u.id)}>
+                        {u.name || u.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input
+                  value={reassignNote}
+                  onChange={(e) => setReassignNote(e.target.value)}
+                  placeholder="Reassignment remarks (optional)"
+                  className="h-8 text-xs"
+                />
+              </div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <Select value={assignBranchId} onValueChange={setAssignBranchId}>
                 <SelectTrigger className="h-8 text-xs">
@@ -407,7 +593,7 @@ export function ItemBatchesDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No Specific User</SelectItem>
-                  {users.map((u) => (
+                  {staffUsers.map((u) => (
                     <SelectItem key={u.id} value={String(u.id)}>
                       {u.name || u.email}
                     </SelectItem>
@@ -415,9 +601,14 @@ export function ItemBatchesDialog({
                 </SelectContent>
               </Select>
 
-              <Button size="sm" className="h-8 text-xs" disabled={savingAssign} onClick={handleSaveAssign}>
+              <Button
+                size="sm"
+                className="h-8 text-xs"
+                disabled={savingAssign || (Boolean(assigningBatch.customerId) && !reassignReceivedByUserId)}
+                onClick={handleSaveAssign}
+              >
                 {savingAssign ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <UserCheck className="mr-1.5 h-3.5 w-3.5" />}
-                Save Assignment
+                {assigningBatch.customerId ? "Confirm Reassign" : "Save Assignment"}
               </Button>
             </div>
           </div>
@@ -439,7 +630,7 @@ export function ItemBatchesDialog({
                 )}
                 <TableHead className="w-[75px] text-right">Qty</TableHead>
                 <TableHead>Status / Location</TableHead>
-                <TableHead className="w-[95px] text-right">Action</TableHead>
+                <TableHead className="w-[160px] text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -524,20 +715,80 @@ export function ItemBatchesDialog({
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      {!b.customerId && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => {
-                            setAssigningBatch(b)
-                            setAssignBranchId(b.branchId ? String(b.branchId) : "none")
-                            setAssignUserId(b.userId ? String(b.userId) : "none")
-                          }}
-                        >
-                          Assign
-                        </Button>
-                      )}
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {!b.customerId ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => {
+                                setReturningBatch(null)
+                                setAssigningBatch(b)
+                                setAssignBranchId(b.branchId ? String(b.branchId) : "none")
+                                setAssignUserId(b.userId ? String(b.userId) : "none")
+                                setReassignReceivedByUserId("")
+                                setReassignNote("")
+                              }}
+                            >
+                              Assign
+                            </Button>
+                            {isGlobalAdminOrSupport && (b.userId || b.branchId) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                                onClick={() => {
+                                  setAssigningBatch(null)
+                                  setReturningBatch(b)
+                                  setReturnReceivedByUserId("")
+                                  setReturnMode("HEAD_OFFICE")
+                                  setReturnTargetBranchId("none")
+                                  setReturnNote("")
+                                }}
+                              >
+                                <RotateCcw className="h-3 w-3 mr-1" />
+                                Return
+                              </Button>
+                            )}
+                          </>
+                        ) : isGlobalAdminOrSupport ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                              onClick={() => {
+                                setAssigningBatch(null)
+                                setReturningBatch(b)
+                                setReturnReceivedByUserId("")
+                                setReturnMode("USER_CUSTODY")
+                                setReturnTargetBranchId(b.branchId ? String(b.branchId) : "none")
+                                setReturnNote("")
+                              }}
+                            >
+                              <RotateCcw className="h-3 w-3 mr-1" />
+                              Return
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => {
+                                setReturningBatch(null)
+                                setAssigningBatch(b)
+                                setAssignBranchId(b.branchId ? String(b.branchId) : "none")
+                                setAssignUserId("none")
+                                setReassignReceivedByUserId("")
+                                setReassignNote("")
+                              }}
+                            >
+                              <ArrowRightLeft className="h-3 w-3 mr-1" />
+                              Reassign
+                            </Button>
+                          </>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                   )

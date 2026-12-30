@@ -2057,6 +2057,11 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   const [editingDevice, setEditingDevice] = useState<any | null>(null)
   const [deleteDeviceOpen, setDeleteDeviceOpen] = useState(false)
   const [deletingDevice, setDeletingDevice] = useState<any | null>(null)
+  const [staffReceivers, setStaffReceivers] = useState<Array<{ id: number; name?: string | null; email?: string | null; roleName?: string | null }>>([])
+  const [staffReceiversLoading, setStaffReceiversLoading] = useState(false)
+  const [deviceReceivedByUserId, setDeviceReceivedByUserId] = useState<string>("")
+  const [deviceReturnNote, setDeviceReturnNote] = useState<string>("")
+  const [deviceReturnFaulty, setDeviceReturnFaulty] = useState<boolean>(false)
 
   // Form states
   const [newUsername, setNewUsername] = useState("")
@@ -3021,7 +3026,17 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
       for (const dev of newDevices) {
         await apiRequest(`/inventory/${dev.inventoryItemId}/assign`, {
           method: "PUT",
-          body: JSON.stringify({ customerId: customer.id })
+          body: JSON.stringify({
+            customerId: customer.id,
+            accountingBatchId: (dev as any).accountingBatchId ? Number((dev as any).accountingBatchId) : undefined,
+            serialNumber: dev.serialNumber || undefined,
+            macAddress: dev.macAddress || undefined,
+            ponSerial: dev.ponSerial || undefined,
+            ponVendorIdIncluded: dev.ponVendorIdIncluded !== false,
+            deviceType: dev.deviceType || undefined,
+            qty: (dev as any).quantity ? Number((dev as any).quantity) : 1,
+            notes: dev.notes || undefined,
+          })
         })
       }
 
@@ -4282,8 +4297,37 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
 
 
 
-  const confirmReturnHardware = async (note: string, isFaulty: boolean) => {
+  useEffect(() => {
+    if (!(deleteDeviceOpen || returnHardwareOpen)) return
+    if (staffReceivers.length > 0) return
+    setStaffReceiversLoading(true)
+    apiRequest<any>("/users", { suppressToast: true })
+      .then((data) => {
+        const raw = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : [])
+        const filtered = raw
+          .filter((u: any) => {
+            if (u?.customerId !== null && u?.customerId !== undefined) return false
+            const roleName = String(typeof u?.role === "string" ? u.role : u?.role?.name || "").trim().toLowerCase()
+            return roleName !== "customer"
+          })
+          .map((u: any) => ({
+            id: Number(u.id),
+            name: u.name || u.email || `User #${u.id}`,
+            email: u.email || null,
+            roleName: typeof u?.role === "string" ? u.role : (u?.role?.name || null)
+          }))
+        setStaffReceivers(filtered)
+      })
+      .catch(() => {})
+      .finally(() => setStaffReceiversLoading(false))
+  }, [deleteDeviceOpen, returnHardwareOpen, staffReceivers.length])
+
+  const confirmReturnHardware = async () => {
     if (!returnHardwareItem) return
+    if (!deviceReceivedByUserId) {
+      toast.error("Please select the staff user who physically received this device.")
+      return
+    }
     const removalKey = String(returnHardwareItem.serialNumber || returnHardwareItem.id)
     try {
       setActionLoading(true)
@@ -4300,12 +4344,17 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
       await apiRequest(`/inventory/${returnHardwareItem.id}/return`, {
         method: "PUT",
         body: JSON.stringify({
-          status: isFaulty ? "FAULTY" : "IN_STOCK",
-          note: note || `Returned from customer ${customer?.customerUniqueId || customerId}`,
+          status: deviceReturnFaulty ? "FAULTY" : "ASSIGNED_TO_USER",
+          receivedByUserId: Number(deviceReceivedByUserId),
+          note: deviceReturnNote.trim() || `Returned from customer ${customer?.customerUniqueId || customerId}`,
         }),
       })
-      toast.success("Hardware returned and TR-069 link removed successfully", { id: "device-removal" })
+      toast.success("Hardware returned and assigned to receiver's custody", { id: "device-removal" })
       setReturnHardwareItem(null)
+      setReturnHardwareOpen(false)
+      setDeviceReceivedByUserId("")
+      setDeviceReturnNote("")
+      setDeviceReturnFaulty(false)
       fetchCustomerData()
     } catch (error: any) {
       toast.error(error.message || "Failed to return hardware", { id: "device-removal" })
@@ -4329,8 +4378,11 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
   }
 
   const handleReturnOrDeleteDevice = (device: any) => {
+    setDeviceReceivedByUserId("")
+    setDeviceReturnNote("")
+    setDeviceReturnFaulty(false)
     const matchingItem = getMatchingInventoryItem(device)
-    if (matchingItem) {
+    if (matchingItem && !device.accountingBatchId) {
       setReturnHardwareItem(matchingItem)
       setReturnHardwareOpen(true)
     } else {
@@ -4341,20 +4393,32 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
 
   const confirmDeleteDevice = async () => {
     if (!deletingDevice || !customer) return
+    if (!deviceReceivedByUserId) {
+      toast.error("Please select the staff user who physically received this device.")
+      return
+    }
     const targetDevice = deletingDevice
     const removalKey = String(targetDevice.serialNumber || targetDevice.id)
     try {
       setActionLoading(true)
       setRemovingDeviceKey(removalKey)
-      toast.loading("Please wait while the device is removed from the OLT, customer and TR-069...", { id: "device-removal" })
-      await apiRequest(`/customer/${customer.id}/devices/${targetDevice.id}`, {
-        method: "DELETE"
+      toast.loading("Please wait while the device is removed from the OLT, customer, TR-069 and returned to inventory custody...", { id: "device-removal" })
+      const qs = new URLSearchParams({ receivedByUserId: String(deviceReceivedByUserId) })
+      if (deviceReturnNote.trim()) qs.set("note", deviceReturnNote.trim())
+      const res: any = await apiRequest(`/customer/${customer.id}/devices/${targetDevice.id}?${qs.toString()}`, {
+        method: "DELETE",
+        body: JSON.stringify({
+          receivedByUserId: Number(deviceReceivedByUserId),
+          note: deviceReturnNote.trim() || undefined,
+        }),
       })
-      toast.success("Device deleted and TR-069 link removed successfully", { id: "device-removal" })
+      toast.success(res?.message || "Device returned to staff custody and unlocked from customer", { id: "device-removal" })
       setDeletingDevice(null)
+      setDeviceReceivedByUserId("")
+      setDeviceReturnNote("")
       fetchCustomerData()
     } catch (error: any) {
-      toast.error(error.message || "Failed to delete device", { id: "device-removal" })
+      toast.error(error.message || "Failed to return/remove device", { id: "device-removal" })
     } finally {
       setActionLoading(false)
       setRemovingDeviceKey(null)
@@ -6441,23 +6505,84 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
 
 
 
-      <ConfirmDialog
+      <Dialog
         open={returnHardwareOpen}
         onOpenChange={(open) => {
           setReturnHardwareOpen(open)
-          if (!open) setReturnHardwareItem(null)
+          if (!open) {
+            setReturnHardwareItem(null)
+            setDeviceReceivedByUserId("")
+            setDeviceReturnNote("")
+            setDeviceReturnFaulty(false)
+          }
         }}
-        title="Return hardware?"
-        description={`Return ${returnHardwareItem?.serialNumber || returnHardwareItem?.name || "this hardware"} from this customer before deleting or reassigning it.`}
-        confirmLabel="Return Hardware"
-        cancelLabel="Cancel"
-        showInput
-        inputLabel="Return note"
-        inputPlaceholder="Reason or office/staff return note"
-        showCheckbox
-        checkboxLabel="Mark device as faulty"
-        onConfirm={confirmReturnHardware}
-      />
+      >
+        <DialogContent className="w-[95vw] sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <RotateCcw className="h-4 w-4 text-amber-600" />
+              Return Hardware from Customer
+            </DialogTitle>
+            <DialogDescription>
+              Return {returnHardwareItem?.serialNumber || returnHardwareItem?.name || "this hardware"} from this customer and assign physical custody to the receiving staff member.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-3 text-xs text-amber-900 dark:text-amber-200">
+              Both your user account (<strong>Return Initiated By</strong>) and the selected staff member (<strong>Device Received By</strong>) will be recorded in device history. The device will appear in the receiver&apos;s <strong>My Assigned Devices</strong> until returned to their branch.
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="return-hw-receiver" className="text-xs font-semibold">
+                Device Physically Received By (Staff User) <span className="text-destructive">*</span>
+              </Label>
+              <Select value={deviceReceivedByUserId} onValueChange={setDeviceReceivedByUserId}>
+                <SelectTrigger id="return-hw-receiver">
+                  <SelectValue placeholder={staffReceiversLoading ? "Loading staff users..." : "Select staff user who received device *"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {staffReceivers.map((u) => (
+                    <SelectItem key={u.id} value={String(u.id)}>
+                      {u.name}{u.roleName ? ` (${u.roleName})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="return-hw-note" className="text-xs font-semibold">Return Note (Optional)</Label>
+              <Textarea
+                id="return-hw-note"
+                value={deviceReturnNote}
+                onChange={(e) => setDeviceReturnNote(e.target.value)}
+                placeholder="Reason or condition of returned hardware..."
+                rows={2}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={deviceReturnFaulty}
+                onChange={(e) => setDeviceReturnFaulty(e.target.checked)}
+                className="rounded border-input"
+              />
+              <span>Mark device as faulty</span>
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReturnHardwareOpen(false)} disabled={actionLoading}>
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmReturnHardware}
+              disabled={actionLoading || !deviceReceivedByUserId}
+              className="bg-amber-600 hover:bg-amber-700 text-white"
+            >
+              {actionLoading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1.5 h-4 w-4" />}
+              Confirm Return
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={portalPasswordOpen} onOpenChange={setPortalPasswordOpen}>
         <DialogContent className="w-[95vw] sm:max-w-md max-h-[90vh] overflow-y-auto">
@@ -8641,19 +8766,79 @@ export function CustomerProfile({ customerId: customerIdProp, defaultTab }: Cust
 
 
 
-          <ConfirmDialog
+          <Dialog
             open={deleteDeviceOpen}
             onOpenChange={(open) => {
               setDeleteDeviceOpen(open)
-              if (!open) setDeletingDevice(null)
+              if (!open) {
+                setDeletingDevice(null)
+                setDeviceReceivedByUserId("")
+                setDeviceReturnNote("")
+              }
             }}
-            title="Delete device?"
-            description={`Are you sure you want to delete the device ${deletingDevice?.brand || ""} ${deletingDevice?.model || ""} (Serial: ${deletingDevice?.serialNumber || "N/A"})? This action cannot be undone.`}
-            confirmLabel="Delete Device"
-            cancelLabel="Cancel"
-            variant="destructive"
-            onConfirm={confirmDeleteDevice}
-          />
+          >
+            <DialogContent className="w-[95vw] sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <RotateCcw className="h-4 w-4 text-destructive" />
+                  Return &amp; Remove Customer Device
+                </DialogTitle>
+                <DialogDescription>
+                  Remove {deletingDevice?.brand || ""} {deletingDevice?.model || ""} (Serial: {deletingDevice?.serialNumber || "N/A"}) from this customer and assign physical custody to the receiving staff member.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4 py-2">
+                <div className="rounded-lg border bg-amber-50/60 dark:bg-amber-950/20 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                  <div>
+                    This will remove the device from the customer (OLT, TR-069 &amp; Profile), unlock its inventory batch, and assign it to the selected staff member&apos;s <strong>My Assigned Devices</strong>.
+                  </div>
+                  <div>
+                    Device history will record both <strong>Return Initiated By</strong> (you) and <strong>Device Received By</strong> (selected staff).
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="delete-device-receiver" className="text-xs font-semibold">
+                    Device Physically Received By (Staff User) <span className="text-destructive">*</span>
+                  </Label>
+                  <Select value={deviceReceivedByUserId} onValueChange={setDeviceReceivedByUserId}>
+                    <SelectTrigger id="delete-device-receiver">
+                      <SelectValue placeholder={staffReceiversLoading ? "Loading staff users..." : "Select staff user who received device *"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {staffReceivers.map((u) => (
+                        <SelectItem key={u.id} value={String(u.id)}>
+                          {u.name}{u.roleName ? ` (${u.roleName})` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="delete-device-note" className="text-xs font-semibold">Return Remarks (Optional)</Label>
+                  <Textarea
+                    id="delete-device-note"
+                    value={deviceReturnNote}
+                    onChange={(e) => setDeviceReturnNote(e.target.value)}
+                    placeholder="e.g., Customer disconnected / replaced router..."
+                    rows={2}
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDeleteDeviceOpen(false)} disabled={actionLoading}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="destructive"
+                  onClick={confirmDeleteDevice}
+                  disabled={actionLoading || !deviceReceivedByUserId}
+                >
+                  {actionLoading ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <RotateCcw className="mr-1.5 h-4 w-4" />}
+                  Confirm Return &amp; Remove
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
 
 
