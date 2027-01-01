@@ -278,7 +278,7 @@ function PrintableInvoice({
 
         <div className="mt-8 grid grid-cols-2 gap-6 text-sm">
           <div className="grid grid-cols-[110px_1fr] gap-y-2">
-            <div className="font-bold">Username:</div><div>{invoice?.customerId || "-"}</div>
+            <div className="font-bold">Username:</div><div>{invoice?.username || invoice?.customerId || "-"}</div>
             <div className="font-bold">Address:</div><div>{invoice?.customerAddress || "-"}</div>
             <div className="font-bold">TPIN</div><div>{invoice?.customerPan || "-"}</div>
           </div>
