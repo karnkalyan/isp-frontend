@@ -32,7 +32,8 @@ import {
     RefreshCw,
     RotateCcw,
     ShieldCheck,
-    Eye
+    Eye,
+    FileText
 } from "lucide-react"
 import { apiRequest } from "@/lib/api"
 import { useAuth } from "@/contexts/AuthContext"
@@ -250,6 +251,58 @@ export function InventoryOverview() {
     const [returnBatchTargetBranchId, setReturnBatchTargetBranchId] = useState("none")
     const [returnBatchNote, setReturnBatchNote] = useState("")
     const [savingBatchReturn, setSavingBatchReturn] = useState(false)
+
+    // Purchase Invoices (Accounting) tab state
+    const [purchaseInvoices, setPurchaseInvoices] = useState<any[]>([])
+    const [loadingPurchaseInvoices, setLoadingPurchaseInvoices] = useState(false)
+    const [syncingPurchaseInvoices, setSyncingPurchaseInvoices] = useState(false)
+    const [purchaseSearch, setPurchaseSearch] = useState("")
+    const [purchasePage, setPurchasePage] = useState(1)
+    const [purchasePagination, setPurchasePagination] = useState<{ page: number; limit: number; total: number; totalPages: number }>({
+        page: 1, limit: 25, total: 0, totalPages: 1
+    })
+    const [selectedPurchaseInvoice, setSelectedPurchaseInvoice] = useState<any>(null)
+
+    const fetchPurchaseInvoices = async (opts?: { page?: number; search?: string }) => {
+        setLoadingPurchaseInvoices(true)
+        try {
+            const p = opts?.page ?? purchasePage
+            const q = opts?.search ?? purchaseSearch
+            const params = new URLSearchParams({ page: String(p), limit: "25" })
+            if (q && q.trim()) params.set("search", q.trim())
+            const res: any = await apiRequest(`/inventory/purchase-invoices?${params.toString()}`)
+            setPurchaseInvoices(Array.isArray(res?.data) ? res.data : [])
+            if (res?.pagination) setPurchasePagination(res.pagination)
+        } catch (err: any) {
+            toast({ title: "Purchase Invoices", description: err?.message || "Failed to load purchase invoices", variant: "destructive" })
+        } finally {
+            setLoadingPurchaseInvoices(false)
+        }
+    }
+
+    const handleSyncPurchaseInvoices = async () => {
+        try {
+            setSyncingPurchaseInvoices(true)
+            const res: any = await apiRequest("/inventory/sync-purchase-invoices", { method: "POST" })
+            toast({
+                title: "Purchase Invoices Synced",
+                description: `Processed ${res?.invoiceCount ?? 0} purchase bills (${res?.itemsCreated ?? 0} new items, ${res?.batchesUpserted ?? 0} batches synced).`
+            })
+            await Promise.all([fetchInventory(), fetchAllBatches(), fetchPurchaseInvoices()])
+        } catch (err: any) {
+            toast({ title: "Sync Failed", description: err?.message || "Failed to sync purchase invoices", variant: "destructive" })
+        } finally {
+            setSyncingPurchaseInvoices(false)
+        }
+    }
+
+    useEffect(() => {
+        if (inventoryTab !== "purchase") return
+        const timer = setTimeout(() => {
+            fetchPurchaseInvoices()
+        }, purchaseSearch ? 250 : 0)
+        return () => clearTimeout(timer)
+    }, [inventoryTab, purchasePage, purchaseSearch])
 
     const fetchAllBatches = async (opts?: { page?: number; limit?: number; search?: string; status?: string }) => {
         setLoadingAllBatches(true)
@@ -842,6 +895,10 @@ export function InventoryOverview() {
                             <Layers className="h-4 w-4" />
                             Hardware Breakdown ({typeBreakdowns.length})
                         </TabsTrigger>
+                        <TabsTrigger value="purchase" className="gap-2 px-4">
+                            <FileText className="h-4 w-4" />
+                            Purchase Invoices ({purchasePagination.total || purchaseInvoices.length})
+                        </TabsTrigger>
                     </TabsList>
 
                     {(selectedTypeFilter !== "ALL" || selectedGroupFilter !== "ALL") && (
@@ -1091,6 +1148,20 @@ export function InventoryOverview() {
                                                         <Badge variant="outline" className="mt-1 text-[10px]">
                                                             {group.records.length} assignment records
                                                         </Badge>
+                                                    )}
+                                                    {Array.isArray(item.matchedBatches) && item.matchedBatches.length > 0 && (
+                                                        <div className="mt-1 flex flex-wrap gap-1">
+                                                            {item.matchedBatches.map((mb: any) => (
+                                                                <Badge
+                                                                    key={mb.id}
+                                                                    variant="outline"
+                                                                    className="text-[10px] font-mono cursor-pointer border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                                                    onClick={() => setBatchModalItem(item)}
+                                                                >
+                                                                    Batch: {mb.batchNo || `#${mb.accountingBatchId}`}{mb.serialNumber ? ` • SN: ${mb.serialNumber}` : ""}
+                                                                </Badge>
+                                                            ))}
+                                                        </div>
                                                     )}
                                                 </div>
                                             </div>
@@ -2000,7 +2071,198 @@ export function InventoryOverview() {
                         </div>
                     </div>
                 </TabsContent>
+
+                {/* TAB 4: Accounting Purchase Invoices */}
+                <TabsContent value="purchase" className="m-0 space-y-4">
+                    <CardContainer title="Purchase Invoices (Accounting)">
+                        <div className="flex flex-col md:flex-row gap-3 mb-4">
+                            <div className="relative flex-1">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                    placeholder="Search by Bill No (e.g. BILL-00265-83/84), Vendor, Party Bill, Item, BatchNo, SNO, or PON..."
+                                    className="pl-10"
+                                    value={purchaseSearch}
+                                    onChange={(e) => { setPurchaseSearch(e.target.value); setPurchasePage(1); }}
+                                />
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => fetchPurchaseInvoices()}
+                                    disabled={loadingPurchaseInvoices}
+                                >
+                                    <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loadingPurchaseInvoices ? "animate-spin" : ""}`} />
+                                    Refresh
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    onClick={handleSyncPurchaseInvoices}
+                                    disabled={syncingPurchaseInvoices}
+                                    className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                                >
+                                    {syncingPurchaseInvoices ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-1.5" />}
+                                    Sync Purchase Invoices to Inventory
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="rounded-lg border overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="bg-slate-50/70 dark:bg-slate-900/70">
+                                        <TableHead>Bill No</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Vendor / Party Bill</TableHead>
+                                        <TableHead>Branch / FinTag</TableHead>
+                                        <TableHead>Items &amp; Batches</TableHead>
+                                        <TableHead className="text-right">Net Amount</TableHead>
+                                        <TableHead className="text-right">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {loadingPurchaseInvoices ? (
+                                        <TableRow>
+                                            <TableCell colSpan={7} className="h-32 text-center">
+                                                <div className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                                                    <Loader2 className="h-4 w-4 animate-spin" /> Loading purchase invoices...
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : purchaseInvoices.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={7} className="h-32 text-center text-sm text-muted-foreground">
+                                                No purchase invoices found.
+                                            </TableCell>
+                                        </TableRow>
+                                    ) : (
+                                        purchaseInvoices.map((inv) => {
+                                            const totalBatches = inv.details.reduce((sum: number, d: any) => sum + (d.batches?.length || 0), 0)
+                                            return (
+                                                <TableRow key={inv.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
+                                                    <TableCell className="font-mono text-xs font-semibold">
+                                                        <div>{inv.displayDocumentNo || `#${inv.id}`}</div>
+                                                        <Badge variant="outline" className="mt-1 text-[10px] font-normal">{inv.invoiceType || "Credit"}</Badge>
+                                                    </TableCell>
+                                                    <TableCell className="text-xs">
+                                                        <div>{inv.date ? new Date(inv.date).toLocaleDateString() : "—"}</div>
+                                                        {inv.dueDate && (
+                                                            <div className="text-[10px] text-muted-foreground">Due: {new Date(inv.dueDate).toLocaleDateString()}</div>
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs">
+                                                        <div className="font-medium">{inv.vendor || "—"}</div>
+                                                        {inv.partyBillNo && <div className="text-[10px] font-mono text-muted-foreground">Party Bill: {inv.partyBillNo}</div>}
+                                                    </TableCell>
+                                                    <TableCell className="text-xs">
+                                                        <div className="flex flex-wrap gap-1">
+                                                            {(inv.finTagDetail || []).map((f: any, idx: number) => (
+                                                                <Badge key={idx} variant="secondary" className="text-[10px] font-normal">
+                                                                    {f.finTag}
+                                                                </Badge>
+                                                            ))}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="text-xs">
+                                                        <div className="font-medium">{inv.details.length} item(s) • {totalBatches} batch(es)</div>
+                                                        <div className="text-[11px] text-muted-foreground truncate max-w-[240px]">
+                                                            {inv.details.map((d: any) => `${d.itemName} (${d.quantity})`).join(", ")}
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell className="text-right font-mono text-xs font-semibold">
+                                                        NPR {Number(inv.netAmount || 0).toLocaleString()}
+                                                    </TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            className="h-7 px-2 text-xs gap-1"
+                                                            onClick={() => setSelectedPurchaseInvoice(inv)}
+                                                        >
+                                                            <Eye className="h-3.5 w-3.5" />
+                                                            Details
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )
+                                        })
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+
+                        {purchasePagination.total > 0 && (
+                            <div className="flex items-center justify-between pt-4 border-t mt-4 text-xs text-muted-foreground">
+                                <span>
+                                    Page {purchasePage} of {purchasePagination.totalPages} ({purchasePagination.total} bills)
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                    <Button size="sm" variant="outline" disabled={purchasePage <= 1} onClick={() => setPurchasePage(p => Math.max(1, p - 1))}>
+                                        Previous
+                                    </Button>
+                                    <Button size="sm" variant="outline" disabled={purchasePage >= purchasePagination.totalPages} onClick={() => setPurchasePage(p => Math.min(purchasePagination.totalPages, p + 1))}>
+                                        Next
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+                    </CardContainer>
+                </TabsContent>
             </Tabs>
+
+            {/* Purchase Invoice Detail Modal */}
+            <Dialog open={Boolean(selectedPurchaseInvoice)} onOpenChange={(open) => { if (!open) setSelectedPurchaseInvoice(null) }}>
+                <DialogContent className="w-[95vw] sm:max-w-4xl max-h-[88vh] overflow-y-auto">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <FileText className="h-5 w-5 text-primary" />
+                            Purchase Bill {selectedPurchaseInvoice?.displayDocumentNo || `#${selectedPurchaseInvoice?.id}`}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Vendor: {selectedPurchaseInvoice?.vendor || "—"} | Party Bill: {selectedPurchaseInvoice?.partyBillNo || "—"} | Date: {selectedPurchaseInvoice?.date || "—"}
+                        </DialogDescription>
+                    </DialogHeader>
+                    {selectedPurchaseInvoice && (
+                        <div className="space-y-4">
+                            {selectedPurchaseInvoice.remarks && (
+                                <div className="rounded-md border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                                    {selectedPurchaseInvoice.remarks}
+                                </div>
+                            )}
+                            <div className="space-y-3">
+                                {selectedPurchaseInvoice.details.map((d: any, idx: number) => (
+                                    <div key={idx} className="rounded-lg border p-3 space-y-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <div>
+                                                <div className="font-semibold text-sm">{d.itemName}</div>
+                                                <div className="text-xs text-muted-foreground">{d.description || `Item ID: ${d.itemId}`}</div>
+                                            </div>
+                                            <div className="text-right font-mono text-xs">
+                                                <div>Qty: {d.quantity} {d.itemUnit} × NPR {Number(d.rate || 0).toLocaleString()}</div>
+                                                <div className="font-semibold text-foreground">Amount: NPR {Number(d.amount || 0).toLocaleString()}</div>
+                                            </div>
+                                        </div>
+                                        {Array.isArray(d.batches) && d.batches.length > 0 && (
+                                            <div className="flex flex-wrap gap-1.5 pt-1 border-t">
+                                                {d.batches.map((b: any, bIdx: number) => (
+                                                    <Badge key={bIdx} variant="secondary" className="font-mono text-[10px] font-normal">
+                                                        #{b.batchId}: {b.batchNo}
+                                                    </Badge>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-4 border-t pt-3 text-xs">
+                                <span>SubTotal: <strong>NPR {Number(selectedPurchaseInvoice.subTotal || 0).toLocaleString()}</strong></span>
+                                <span>VAT: <strong>NPR {Number(selectedPurchaseInvoice.vat || 0).toLocaleString()}</strong></span>
+                                <span className="text-sm">Net Total: <strong className="text-primary">NPR {Number(selectedPurchaseInvoice.netAmount || 0).toLocaleString()}</strong></span>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             {/* Bulk Assign Devices Dialog */}
             <Dialog open={bulkAssignOpen} onOpenChange={setBulkAssignOpen}>
